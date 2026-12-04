@@ -21,37 +21,17 @@ struct SettingsPage: View {
                     AccentPicker()
                 }
 
-                // The version sits in the footer, as on the other pages.
+                // Three equal buttons. The version and what a check found sit in the footer, as on the
+                // other pages. (⌘Q quits, from the app's menu.)
                 Card {
-                    row("Updates") { UpdateStatus() }
-                    // Only for testers: shown while ⌥ Option is held in Settings, or once it's on.
-                    if model.updater.betaUpdates || optionHeld {
-                        Divider()
-                        toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
-                                                                 set: { model.updater.betaUpdates = $0 }))
-                    }
-                    Divider()
-                    // The heading already says Decibel, so these need no labels of their own. (⌘Q quits,
-                    // from the app's menu.)
                     HStack(spacing: 8) {
+                        UpdateButton()
                         actionButton("Share") { ShareDecibel.showMenu() }
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                     }
-                    .padding(.top, 2)
                 }
             }
             .padding(12)
-        }
-        .onAppear {
-            flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
-                let held = event.modifierFlags.contains(.option)
-                if held != optionHeld { withAnimation(.smooth(duration: 0.2)) { optionHeld = held } }
-                return event
-            }
-        }
-        .onDisappear {
-            if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
-            flagsMonitor = nil
         }
     }
 
@@ -65,8 +45,6 @@ struct SettingsPage: View {
     /// Every button in Settings has this width, so they line up.
     static let buttonWidth: CGFloat = 100
 
-    @State private var optionHeld = NSEvent.modifierFlags.contains(.option)
-    @State private var flagsMonitor: Any?
 
     private func row(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
         HStack {
@@ -178,36 +156,23 @@ struct ColorWheel: View {
     }
 }
 
-/// "Up to date" / "Check" / "Install 2.2" in the About section.
-private struct UpdateStatus: View {
+/// "Update" checks (the footer says what it found); "Install" when a newer version is there.
+private struct UpdateButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let updater = model.updater
-        Group {
-            switch updater.state {
-            case .checking:
-                ProgressView().controlSize(.small)
-            case .installing:
-                Text("Installing…").font(.system(size: 13)).foregroundStyle(.secondary)
-            case .available(let version):
-                HStack(spacing: 8) {
-                    Text(Updater.displayVersion(version)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize()
-                    button("Install", prominent: true) { await updater.install(beforeQuit: { model.flush() }) }
-                }
-            case .upToDate:
-                Text("Up to date").font(.system(size: 13)).fixedSize().foregroundStyle(.secondary)
-            case .failed:
-                button("Try again") { await updater.check() }
-            case .idle:
-                button("Check now") { await updater.check() }
-            }
+        switch updater.state {
+        case .available:
+            Button("Install") { Task { await updater.install(beforeQuit: { model.flush() }) } }
+                .buttonStyle(.pill(.prominent, wide: true))
+        case .checking, .installing:
+            Button {} label: { ProgressView().controlSize(.small) }
+                .buttonStyle(.pill(.normal, wide: true))
+                .disabled(true)
+        case .idle, .upToDate, .failed:
+            Button("Update") { Task { await updater.check() } }
+                .buttonStyle(.pill(.normal, wide: true))
         }
-        .frame(minWidth: SettingsPage.buttonWidth, minHeight: 28)
-    }
-
-    private func button(_ title: String, prominent: Bool = false, action: @escaping () async -> Void) -> some View {
-        Button(title) { Task { await action() } }
-            .buttonStyle(.pill(prominent ? .prominent : .normal, minWidth: SettingsPage.buttonWidth))
     }
 }

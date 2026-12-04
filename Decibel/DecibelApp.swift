@@ -124,12 +124,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             exit(0)
         }
 
+        Updater.forgetBetaSettings()
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
+        // We size the popover ourselves, from the content's height. Left to the hosting controller, the
+        // content view grew before the window did, so the whole panel poked up past its top edge and then
+        // came back down (Show hidden). Now the window takes the new height in one step, top edge fixed.
         let host = NSHostingController(rootView: PanelView().environment(model))
-        host.sizingOptions = [.preferredContentSize]   // the panel grows/shrinks with its content
+        host.sizingOptions = []
         popover.contentViewController = host
+        popover.contentSize = NSSize(width: PanelView.width, height: host.view.fittingSize.height)
+        PanelView.onHeight = { [weak self] height in
+            guard let self, abs(self.popover.contentSize.height - height) > 0.5 else { return }
+            self.popover.contentSize = NSSize(width: PanelView.width, height: height)
+        }
 
         statusItem = StatusItemController()
         statusItem.onResize = { [weak self] in
@@ -342,3 +351,4 @@ enum GameHubProbe {
         }
     }
 }
+

@@ -223,10 +223,6 @@ enum SelfTest {
         check("beta versions", Updater.isNewer("2.8-beta.1", than: "2.7.1") && Updater.isNewer("2.8-beta.2", than: "2.8-beta.1")
               && Updater.isNewer("2.8", than: "2.8-beta.2") && !Updater.isNewer("2.8-beta.3", than: "2.8")
               && !Updater.isNewer("2.7", than: "2.8-beta.1"), "2.7.1 < 2.8-beta.1 < 2.8-beta.2 < 2.8")
-        let feed = #"<link rel="alternate" type="text/html" href="https://github.com/ml450/decibel/releases/tag/v2.8-beta.1"/>"#
-            + #"<link href="https://github.com/ml450/decibel/releases/tag/v2.7"/>"#
-        check("releases feed", Updater.versions(inFeed: feed) == ["2.8-beta.1", "2.7"]
-              && Updater.displayVersion("2.8-beta.1") == "2.8 beta 1", "finds v2.8-beta.1 and v2.7")
 
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0

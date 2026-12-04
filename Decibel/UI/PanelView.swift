@@ -4,6 +4,8 @@ import SwiftUI
 /// The menu bar panel (Dropbox-sized popover). Its height follows the content.
 struct PanelView: View {
     static let width: CGFloat = 360
+    /// The content's height whenever it changes; the app sizes the popover to it.
+    @MainActor static var onHeight: ((CGFloat) -> Void)?
 
     @Environment(AppModel.self) private var model
     /// Height of the Hearing tab; the Loudness tab takes the same, so switching never resizes the panel.
@@ -53,8 +55,10 @@ struct PanelView: View {
         .animation(.smooth(duration: 0.3), value: model.page)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
-        // Pinned to the top: when the panel grows, the window takes its new height at once while the
-        // content animates into it. Centred, the content would sit low and then drift up (a bounce).
+        .onHeightChange { Self.onHeight?($0) }   // the popover takes this height (see AppDelegate)
+        // Pinned to the top. The window takes a new height a few frames after the content does; until
+        // then taller content must hang off the bottom (minHeight 0), not be centred, which pushed the
+        // whole panel up and then back down when it grew (Show hidden).
         .frame(maxHeight: .infinity, alignment: .top)
         // No background of our own: the popover's material (arrow included) shows through as one surface.
     }

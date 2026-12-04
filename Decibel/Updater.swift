@@ -23,26 +23,10 @@ final class Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    /// Also offer test versions (GitHub pre-releases such as 2.8-beta.1), not just the finished ones.
-    /// Turns itself off once a finished version is installed, so the setting (and its row) go away with
-    /// the betas; ⌥ Option in Settings shows it again for the next round.
-    var betaUpdates = Updater.betaUpdatesAtLaunch() {
-        didSet {
-            UserDefaults.standard.set(betaUpdates, forKey: "betaUpdates")
-            Task { await check(userInitiated: false) }
-        }
-    }
-
-    private static func betaUpdatesAtLaunch() -> Bool {
-        let defaults = UserDefaults.standard
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        let previous = defaults.string(forKey: "lastLaunchedVersion")
-        if previous != version { defaults.set(version, forKey: "lastLaunchedVersion") }
-        // No record means the version before had no such record either: one of the betas that had the switch.
-        if previous != version, previous?.contains("-beta") ?? true, !version.contains("-beta") {
-            defaults.set(false, forKey: "betaUpdates")
-        }
-        return defaults.bool(forKey: "betaUpdates")
+    /// Betas are for testing before a release; installed copies only ever get finished versions.
+    /// Clears the settings the 2.8 betas kept for that.
+    static func forgetBetaSettings() {
+        ["betaUpdates", "lastLaunchedVersion"].forEach(UserDefaults.standard.removeObject(forKey:))
     }
 
     /// "2.8 beta 1" for "2.8-beta.1".
@@ -75,7 +59,7 @@ final class Updater {
         if userInitiated { state = .checking }
         lastCheck = Date()
         do {
-            let latest = try await (betaUpdates ? Self.newestVersionIncludingBetas() : Self.latestVersion())
+            let latest = try await Self.latestVersion()
             if Self.isNewer(latest, than: currentVersion) {
                 downloadURL = URL(string: "https://github.com/\(Self.repo)/releases/download/v\(latest)/\(Self.assetName)")
                 state = .available(version: latest)
@@ -103,24 +87,6 @@ final class Updater {
             throw UpdateError("No release found")
         }
         return final.lastPathComponent.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-    }
-
-    /// The newest release of any kind, betas included, from the releases feed (also not rate-limited).
-    static func newestVersionIncludingBetas() async throws -> String {
-        // A changing query skips GitHub's cache, which otherwise served the previous beta for minutes.
-        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom?t=\(Int(Date().timeIntervalSince1970))")!)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let feed = String(data: data, encoding: .utf8),
-              let newest = versions(inFeed: feed).max(by: { isNewer($1, than: $0) }) else {
-            throw UpdateError("No release found")
-        }
-        return newest
-    }
-
-    /// Version numbers from the feed's links to …/releases/tag/vX.
-    nonisolated static func versions(inFeed feed: String) -> [String] {
-        feed.matches(of: #/releases/tag/v([0-9][0-9A-Za-z.\-]*)/#).map { String($0.output.1) }
     }
 
     /// Downloads the zip, verifies it is a validly signed Decibel, swaps it in and relaunches.
