@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Default offsets the user set for single devices ("Set Default Offset"), in place of the kind's.
+/// Default offsets the user set for single devices ("Set as Default"), in place of the kind's.
 /// Observable, so the wheel's marker and the reset button follow a change.
 @Observable
 final class OffsetDefaults {

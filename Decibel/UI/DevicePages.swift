@@ -112,7 +112,7 @@ struct DeviceEditPage: View {
                         .padding(.top, 24)
                         .overlay(alignment: .top) {
                             if !atDefault {
-                                Button("Set Default Offset") {
+                                Button("Set as Default") {
                                     OffsetDefaults.shared.set(profile.offset == profile.kind.defaultOffset ? nil : profile.offset,
                                                               for: profile.uid)
                                     profile.calibrated = false
@@ -297,7 +297,7 @@ private struct HeaderLevel: View {
     }
 }
 
-/// A small accent-tinted capsule, for an action offered in place (like "Set Default Offset").
+/// A small accent-tinted capsule, for an action offered in place (like "Set as Default").
 private struct TintedPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
