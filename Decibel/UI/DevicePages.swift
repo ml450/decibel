@@ -136,6 +136,7 @@ struct DeviceEditPage: View {
             TextField(profile.name, text: $nameDraft)
                 .textFieldStyle(.plain)
                 .font(.headline)
+                .modifier(RenameField())
                 .focused($nameFocused)
                 .onSubmit { commitName() }
                 .onExitCommand { clickAway.stop(); editingName = false }

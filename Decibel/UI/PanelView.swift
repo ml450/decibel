@@ -799,6 +799,7 @@ private struct DevicesCard: View {
                     TextField(p.name, text: $draft)
                         .textFieldStyle(.plain)
                         .font(.callout.weight(.medium))
+                        .modifier(RenameField())
                         .focused($nameFocused)
                         .onSubmit { commitRename() }
                         .onExitCommand { clickAway.stop(); renaming = nil }
@@ -1152,4 +1153,18 @@ private struct HoldTrash: View {
 
     /// Fully there after the first 12 % of the hold.
     private static let fadeShare = 8.0
+}
+
+/// A name being edited: a rounded box with an accent outline, so it's plain that it can be typed in.
+/// It reaches out past the text (negative padding), so the text and the row don't move.
+struct RenameField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
+            .padding(.horizontal, -6)
+            .padding(.vertical, -3)
+    }
 }
