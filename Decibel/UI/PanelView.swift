@@ -28,7 +28,11 @@ struct PanelView: View {
                     // jumps when switching; they crossfade with a short slide instead.
                     ZStack(alignment: .top) {
                         tab(HomePage().onHeightChange { hearingHeight = $0 }, selected: model.page == .home, from: -1)
-                        tab(LoudnessTab().frame(height: hearingHeight), selected: model.page == .loudness, from: 1)
+                        // Same height as Hearing, but it never sizes the stack itself: Hearing does, so
+                        // when Hearing animates to a new height (Show hidden) the footer moves with it
+                        // instead of jumping ahead to where it will end up.
+                        tab(LoudnessTab().frame(height: hearingHeight).frame(height: 0, alignment: .top),
+                            selected: model.page == .loudness, from: 1)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
                     Divider()
@@ -805,6 +809,7 @@ private struct DevicesCard: View {
             }
         } label: {
             Text("\(showHidden ? "Hide" : "Show") \(count) hidden")
+                .contentTransition(.identity)   // one label sliding with the rows, not two crossfading
                 .foregroundStyle(Theme.accent)
                 .opacity(toggleHovered ? 0.7 : 1)
                 .contentShape(Rectangle())
