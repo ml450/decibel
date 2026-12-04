@@ -9,13 +9,16 @@ struct PanelTabs: View {
     /// The labels are drawn three times: grey, brighter under the hover pill, and white under the accent
     /// thumb. So the colour changes exactly where the pills are as they move, and no label ever
     /// switches style mid-animation (which flickered for a frame or two).
-    /// Hovering another tab slides a soft pill out from under the thumb to cover just that tab.
+    /// Hovering the tab next to the thumb grows a soft pill out of it to cover both, so they read as one
+    /// shape; a tab further away gets the pill on its own, so the tab between stays as it is.
     var body: some View {
         let current = Self.index(of: model.page)
         let hoverIndex = hovered.map(Self.index(of:))
         let hoverOn = hoverIndex != nil && hoverIndex != current
-        // The hover pill waits under the thumb and slides out to the hovered tab alone.
-        let hoverAt = hoverOn ? hoverIndex! : current
+        let span: (Int, Int) = {
+            guard hoverOn, let h = hoverIndex else { return (current, current) }
+            return abs(h - current) == 1 ? (min(h, current), max(h, current)) : (h, h)
+        }()
         ZStack {
             labels(interactive: true).foregroundStyle(.secondary)
             labels(interactive: false).foregroundStyle(.primary)
@@ -29,7 +32,7 @@ struct PanelTabs: View {
         }
         .background {
             ZStack {
-                segment(hoverAt, through: hoverAt)
+                segment(span.0, through: span.1)
                     .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
                     .opacity(hoverOn ? 1 : 0)
                 segment(current, through: current).foregroundStyle(Theme.accent)
@@ -39,6 +42,7 @@ struct PanelTabs: View {
         .background(Capsule().fill(Color.secondary.opacity(0.12)))
         .animation(.snappy(duration: 0.25), value: current)
         .animation(.snappy(duration: 0.2), value: hoverOn)
+        .animation(.snappy(duration: 0.2), value: hoverIndex)   // gliding from one hovered tab to the next
     }
 
     private func labels(interactive: Bool) -> some View {
