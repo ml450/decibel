@@ -93,7 +93,8 @@ final class Updater {
 
     /// The newest release of any kind, betas included, from the releases feed (also not rate-limited).
     static func newestVersionIncludingBetas() async throws -> String {
-        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom")!)
+        // A changing query skips GitHub's cache, which otherwise served the previous beta for minutes.
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom?t=\(Int(Date().timeIntervalSince1970))")!)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200, let feed = String(data: data, encoding: .utf8),
