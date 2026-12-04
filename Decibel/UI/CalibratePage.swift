@@ -308,12 +308,17 @@ private struct MatchSession: View {
             return
         }
         let refOffset = model.profiles[reference.uid]?.offset ?? reference.offset
-        let refGain = 70 - refOffset - refDB - MatchPlayer.noiseLevel
-        let gain = refGain + (refOffset + refDB) - (value + db)
+        var refGain = 70 - refOffset - refDB - MatchPlayer.noiseLevel
+        var gain = refGain + (refOffset + refDB) - (value + db)
+        // If either would come near clipping, both go down together: the match only depends on the
+        // difference between them, so the result stays right, just at a softer level. (Capping one alone
+        // made it quieter than the wheel assumed and pushed the answer off.)
         let ceiling = -15 - MatchPlayer.noiseLevel   // noise peaks ~12 dB over its level
-        problem = gain > ceiling ? "Turn \(profile.displayName) up a little."
-            : refGain > ceiling ? "Turn \(reference.displayName) up a little." : nil
-        let r = Float(pow(10, min(refGain, ceiling) / 20)), x = Float(pow(10, min(gain, ceiling) / 20))
+        let excess = max(refGain, gain) - ceiling
+        if excess > 0 { refGain -= excess; gain -= excess }
+        // Only when it's getting hard to hear: ask for the one holding it back to be turned up.
+        problem = excess > 20 ? "Turn \(gain >= refGain ? profile.displayName : reference.displayName) up for a clearer sound." : nil
+        let r = Float(pow(10, refGain / 20)), x = Float(pow(10, gain / 20))
         let refLeft = phase == 1
         player.gains[0].left = refLeft ? r : 0
         player.gains[0].right = refLeft ? 0 : r
