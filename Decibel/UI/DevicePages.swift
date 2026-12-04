@@ -50,15 +50,19 @@ struct DeviceEditPage: View {
                     .onChange(of: profile.kind) { _, kind in
                         if !profile.calibrated { profile.offset = kind.defaultOffset }
                     }
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Text("Offset")
                         Spacer()
-                        TextField("", value: $profile.offset, format: .number.precision(.fractionLength(1)))
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60).multilineTextAlignment(.trailing)
-                        Stepper("", value: $profile.offset, in: 40...140, step: 0.5).labelsHidden()
-                        Text("dB").foregroundStyle(.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(Format.wheelValue(profile.offset))
+                                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .contentTransition(.numericText(value: profile.offset))
+                            Text("dB").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+                        }
+                        .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
+                    ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
                     Text("Estimated dB(A) for a full-scale signal at maximum volume. "
                          + (profile.calibrated ? "Custom value." : "Default for \(profile.kind.label.lowercased()): \(Int(profile.kind.defaultOffset)) dB."))
                         .font(.caption).foregroundStyle(.secondary)

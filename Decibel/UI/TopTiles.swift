@@ -41,7 +41,7 @@ struct DeviceTile: View {
             }
             Spacer(minLength: 0)
             if model.volume.hasControl {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     VolumeButton()
                     ThinSlider(value: model.volume.muted ? 0 : model.volume.scalar,
                                onChange: { model.setVolume($0) })
@@ -135,36 +135,46 @@ struct NowPlayingTile: View {
     }
 }
 
-/// Speaker icon with 0–3 waves by volume (crossed out when muted); click to mute or unmute.
+/// The speaker as macOS draws it; click to mute or unmute.
 struct VolumeButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let v = model.volume
         if model.isSnapshot {
-            icon(v)   // ImageRenderer can't draw AppKit-backed buttons
+            VolumeIcon(volume: v)   // ImageRenderer can't draw AppKit-backed buttons
         } else {
-            Button { model.toggleMute() } label: { icon(v) }
+            Button { model.toggleMute() } label: { VolumeIcon(volume: v) }
                 .buttonStyle(.borderless)
                 .help(v.muted ? "Unmute" : "Mute")
         }
     }
+}
 
-    private func icon(_ v: VolumeInfo) -> some View {
-        Image(systemName: Self.symbol(v))
-            .font(.system(size: 10))
-            .foregroundStyle(.secondary)
-            .frame(width: 16, alignment: .leading)   // fixed, so the slider doesn't move as waves come and go
-            .contentTransition(.symbolEffect(.replace))
-    }
+/// Apple's speaker: all three waves are always there and light up with the volume (so the icon never
+/// changes width), and muting draws a slash through it.
+struct VolumeIcon: View {
+    let volume: VolumeInfo
+    var size: CGFloat = 13
+    var style: HierarchicalShapeStyle = .secondary
 
-    static func symbol(_ v: VolumeInfo) -> String {
-        if v.muted { return "speaker.slash.fill" }
-        switch v.scalar {
-        case ..<0.01: return "speaker.fill"
-        case ..<0.34: return "speaker.wave.1.fill"
-        case ..<0.67: return "speaker.wave.2.fill"
-        default: return "speaker.wave.3.fill"
+    static func isOff(_ v: VolumeInfo) -> Bool { v.muted || v.scalar < 0.005 }
+
+    var body: some View {
+        let off = Self.isOff(volume)
+        let image = Image(systemName: off ? "speaker.slash.fill" : "speaker.wave.3.fill",
+                          variableValue: off ? nil : volume.scalar)
+        Group {
+            if #available(macOS 15, *) {
+                image.contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
+            } else {
+                image.contentTransition(.symbolEffect(.replace))
+            }
         }
+        .font(.system(size: size))
+        .foregroundStyle(style)
+        .frame(width: size * 1.7, alignment: .leading)   // the slashed speaker is narrower; keep the slider still
+        .animation(.smooth(duration: 0.25), value: off)
+        .animation(.smooth(duration: 0.15), value: volume.scalar)
     }
 }

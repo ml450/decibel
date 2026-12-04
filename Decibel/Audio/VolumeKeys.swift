@@ -162,10 +162,7 @@ private struct HUDView: View {
     var body: some View {
         let v = state.volume
         HStack(spacing: 10) {
-            Image(systemName: VolumeButton.symbol(v))
-                .font(.system(size: 14, weight: .medium))
-                .frame(width: 20)
-                .contentTransition(.symbolEffect(.replace))
+            VolumeIcon(volume: v, size: 15, style: .primary)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.primary.opacity(0.15))
