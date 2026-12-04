@@ -38,7 +38,8 @@ final class Updater {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let previous = defaults.string(forKey: "lastLaunchedVersion")
         if previous != version { defaults.set(version, forKey: "lastLaunchedVersion") }
-        if let previous, previous != version, previous.contains("-beta"), !version.contains("-beta") {
+        // No record means the version before had no such record either: one of the betas that had the switch.
+        if previous != version, previous?.contains("-beta") ?? true, !version.contains("-beta") {
             defaults.set(false, forKey: "betaUpdates")
         }
         return defaults.bool(forKey: "betaUpdates")
