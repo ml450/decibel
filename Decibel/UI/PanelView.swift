@@ -171,7 +171,7 @@ struct LevelsCard: View {
     @State private var holdBegan = Date.distantPast
     /// The press that just deleted a bar (or was cancelled by moving) is spent until the button comes up.
     @State private var pressSpent = false
-    private static let holdDuration = 3.0
+    private static let holdDuration = 4.0
     /// Any other click during a hold (a right-click, say) cancels it.
     @State private var holdInterrupt = RightClickWatcher()
 

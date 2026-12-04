@@ -40,6 +40,15 @@ enum DeviceKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// "Headphones", "Mac Speakers": for "Use for All …".
+    var pluralTitle: String {
+        switch self {
+        case .macSpeakers: "Mac Speakers"
+        case .headphones: "Headphones"
+        case .externalSpeakers: "External Speakers"
+        }
+    }
+
     /// The offset new and untuned devices of this kind use: the user's own, if they set one.
     var defaultOffset: Double { OffsetDefaults.shared.custom[self] ?? builtInOffset }
 

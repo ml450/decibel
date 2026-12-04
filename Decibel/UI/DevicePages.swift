@@ -81,7 +81,8 @@ struct DeviceEditPage: View {
                                     profile.offset = profile.kind.defaultOffset
                                     profile.calibrated = false
                                 } label: {
-                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
+                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
+                                        .frame(width: 24, height: 22)
                                 }
                                 .buttonStyle(IconButton())
                                 .accessibilityLabel("Reset offset")
@@ -102,9 +103,23 @@ struct DeviceEditPage: View {
                     if model.device?.uid == profile.uid {
                         VolumeCaption().padding(.top, -6)
                     }
+                    // Turned away from the default, a button over the marker makes this value the one
+                    // every untuned device of the kind uses (and where reset goes).
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
+                        .padding(.top, 24)
+                        .overlay(alignment: .top) {
+                            if !atDefault {
+                                Button("Use for All \(profile.kind.pluralTitle)") {
+                                    model.setDefaultOffset(profile.offset, for: profile.kind)
+                                    profile.calibrated = false
+                                }
+                                .buttonStyle(TintedPill())
+                                .transition(.opacity)
+                            }
+                        }
+                        .animation(.easeInOut(duration: 0.25), value: atDefault)
+                        .padding(.top, -6)
                 }
-                .contextMenu { defaultMenu }
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
                     GameHubCard()
@@ -175,25 +190,6 @@ struct DeviceEditPage: View {
     }
 
     private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }
-
-    /// The default (the wheel's dot, where reset goes) is the user's to choose, per kind of device.
-    @ViewBuilder private var defaultMenu: some View {
-        let kind = profile.kind
-        if !atDefault {
-            Button("Make \(Format.wheelValue(profile.offset)) dB the Default for \(kind.label)") {
-                model.setDefaultOffset(profile.offset, for: kind)
-                profile.calibrated = false
-            }
-        }
-        if kind.defaultOffset != kind.builtInOffset {
-            Button("Restore Default of \(Format.wheelValue(kind.builtInOffset)) dB") {
-                let wasDefault = atDefault
-                model.setDefaultOffset(nil, for: kind)
-                if wasDefault || !profile.calibrated { profile.offset = kind.defaultOffset }
-                profile.calibrated = profile.offset != kind.defaultOffset
-            }
-        }
-    }
 
     private var builtInSpeakers: Bool {
         DeviceProfile.guessKind(name: profile.name, transport: profile.transport) == .macSpeakers
@@ -269,6 +265,19 @@ private struct IconButton: ButtonStyle {
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.12), value: hovering)
         }
+    }
+}
+
+/// A small accent-tinted capsule, for an action offered in place (like "Use for All Headphones").
+private struct TintedPill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 10)
+            .frame(height: 20)
+            .background(Theme.accent.opacity(configuration.isPressed ? 0.28 : 0.16), in: Capsule())
+            .contentShape(Capsule())
     }
 }
 
