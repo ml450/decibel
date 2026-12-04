@@ -79,7 +79,8 @@ final class Updater {
     /// Reads the newest tag from the redirect github.com/<repo>/releases/latest → …/releases/tag/vX.Y.Z.
     /// Unlike api.github.com this isn't limited to 60 requests an hour per network, so a whole office can check.
     static func latestVersion() async throws -> String {
-        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases/latest")!)
+        // A throwaway query skips GitHub's cache, which can point at the previous release for a few minutes.
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases/latest?t=\(Int(Date().timeIntervalSince1970))")!)
         request.httpMethod = "HEAD"
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (_, response) = try await URLSession.shared.data(for: request)
