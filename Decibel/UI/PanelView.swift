@@ -435,7 +435,8 @@ final class PeriodScroller {
 }
 
 /// Small pill tabs instead of a full-width segmented control. The pointer gets a soft grey pill;
-/// next to the selected tab it joins the accent one, apart from it it stays a pill of its own.
+/// next to the selected tab it grows out of the accent one (and shrinks back into it), apart from it
+/// it fades in on its own. Each tab has its own pill, so moving across never drags one shape along.
 private struct RangeTabs: View {
     @Binding var range: TimeRange
     @State private var frames: [TimeRange: CGRect] = [:]
@@ -445,14 +446,16 @@ private struct RangeTabs: View {
 
     var body: some View {
         let selected = frames[range]
-        let hover = hovered.flatMap { h in h == range ? nil : frames[h] }
         labels(.secondary, interactive: true)
             .background(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    if let hover {
-                        Self.pill(merged(hover, selected))
-                            .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                            .transition(.opacity)
+                    ForEach(TimeRange.allCases) { r in
+                        if let f = frames[r] {
+                            let on = isHovered(r)
+                            Self.pill(on ? merged(f, selected) : resting(f, selected))
+                                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                                .opacity(on ? 1 : 0)
+                        }
                     }
                     if let selected { Self.pill(selected).foregroundStyle(Theme.accent) }
                 }
@@ -462,7 +465,13 @@ private struct RangeTabs: View {
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
                     labels(.primary, interactive: false)
-                        .mask(alignment: .topLeading) { if let hover { Self.pill(hover) } }
+                        .mask(alignment: .topLeading) {
+                            ZStack(alignment: .topLeading) {
+                                ForEach(TimeRange.allCases) { r in
+                                    if let f = frames[r] { Self.pill(f).opacity(isHovered(r) ? 1 : 0) }
+                                }
+                            }
+                        }
                     labels(.white, interactive: false)
                         .mask(alignment: .topLeading) { if let selected { Self.pill(selected) } }
                 }
@@ -503,10 +512,24 @@ private struct RangeTabs: View {
         }
     }
 
+    private func isHovered(_ r: TimeRange) -> Bool { hovered == r && r != range }
+
+    private func adjacent(_ a: CGRect, _ b: CGRect?) -> Bool {
+        guard let b else { return false }
+        return abs(a.maxX - b.minX) < 1 || abs(b.maxX - a.minX) < 1
+    }
+
     /// Next to the selected tab, the hover pill reaches under the accent one so the two read as one shape.
     private func merged(_ hover: CGRect, _ selected: CGRect?) -> CGRect {
-        guard let selected, abs(hover.maxX - selected.minX) < 1 || abs(selected.maxX - hover.minX) < 1 else { return hover }
+        guard let selected, adjacent(hover, selected) else { return hover }
         return hover.union(selected)
+    }
+
+    /// Where a tab's hover pill waits: tucked under the accent pill when it's a neighbour (so it grows
+    /// out of it), otherwise on its own tab (so it just fades).
+    private func resting(_ hover: CGRect, _ selected: CGRect?) -> CGRect {
+        guard let selected, adjacent(hover, selected) else { return hover }
+        return selected
     }
 
     private static func pill(_ rect: CGRect) -> some View {
