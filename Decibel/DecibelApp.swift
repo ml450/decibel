@@ -238,8 +238,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var panelChrome: CGFloat = 0
 
     /// The window follows the panel's height. Closed, it just takes it. Open, its bottom edge glides there
-    /// with the same timing as the panel's own animations (top edge fixed under the menu bar), so the edge
-    /// moves with the rows instead of jumping ahead or snapping after them.
+    /// along with the panel's own animations (top edge fixed under the menu bar), so the edge moves with
+    /// the rows instead of jumping ahead or snapping after them.
     private func resizePanel(to height: CGFloat) {
         let size = NSSize(width: PanelView.width, height: height)
         guard popover.isShown, let window = popover.contentViewController?.view.window else {
@@ -257,9 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let newHeight = height + chrome
         frame.origin.y = frame.maxY - newHeight
         frame.size.height = newHeight
+        // The edge must never cut into the panel: growing, it runs a little ahead of the content (quicker,
+        // fast start); shrinking, a little behind it (slower, gentle start).
+        let growing = height > current
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.35
-            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1)   // like .smooth
+            ctx.duration = growing ? 0.26 : 0.45
+            ctx.timingFunction = growing ? CAMediaTimingFunction(controlPoints: 0.1, 0.9, 0.2, 1)
+                                         : CAMediaTimingFunction(controlPoints: 0.45, 0, 0.2, 1)
             ctx.allowsImplicitAnimation = true
             window.animator().setFrame(frame, display: true)
         }, completionHandler: { [weak self] in
