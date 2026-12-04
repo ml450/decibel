@@ -522,20 +522,22 @@ private struct StepRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let ears = step.ears {
-                    ear("L", ears.left, colour: Color(white: 0.55))
-                    ear("R", ears.right, colour: Color(red: 0.86, green: 0.2, blue: 0.2))
+                    ear("r", ears.right, colour: Color(red: 0.86, green: 0.2, blue: 0.2))
+                    ear("l", ears.left, colour: Color(white: 0.55))
                 }
             }
         }
     }
 
     /// A small round badge, like the L and R marks inside headphones, then the headset's name.
+    /// SF Symbols' lettered circles: the letter is truly centred, and they size with the text.
     private func ear(_ side: String, _ name: String, colour: Color) -> some View {
-        HStack(spacing: 6) {
-            Text(side).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 17, height: 17)
-                .background(Circle().fill(colour))
-            Text(name).font(.system(size: 13)).foregroundStyle(.secondary)
+        HStack(spacing: 5) {
+            Image(systemName: "\(side).circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, colour)
+            Text(name).foregroundStyle(.secondary)
         }
+        .font(.system(size: 13))
     }
 }
