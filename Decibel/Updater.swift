@@ -24,11 +24,24 @@ final class Updater {
     }
 
     /// Also offer test versions (GitHub pre-releases such as 2.8-beta.1), not just the finished ones.
-    var betaUpdates = UserDefaults.standard.bool(forKey: "betaUpdates") {
+    /// Turns itself off once a finished version is installed, so the setting (and its row) go away with
+    /// the betas; ⌥ Option in Settings shows it again for the next round.
+    var betaUpdates = Updater.betaUpdatesAtLaunch() {
         didSet {
             UserDefaults.standard.set(betaUpdates, forKey: "betaUpdates")
             Task { await check(userInitiated: false) }
         }
+    }
+
+    private static func betaUpdatesAtLaunch() -> Bool {
+        let defaults = UserDefaults.standard
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let previous = defaults.string(forKey: "lastLaunchedVersion")
+        if previous != version { defaults.set(version, forKey: "lastLaunchedVersion") }
+        if let previous, previous != version, previous.contains("-beta"), !version.contains("-beta") {
+            defaults.set(false, forKey: "betaUpdates")
+        }
+        return defaults.bool(forKey: "betaUpdates")
     }
 
     /// "2.8 beta 1" for "2.8-beta.1".
