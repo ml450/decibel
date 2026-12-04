@@ -47,7 +47,10 @@ struct DeviceEditPage: View {
                         Text(profile.transport.label).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    KindMenu(kind: $profile.kind)
+                    // The Mac's own speakers are what they are; everything else is speakers or headphones.
+                    if !(builtInSpeakers && profile.kind == .macSpeakers) {
+                        KindSwitch(kind: $profile.kind, speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers)
+                    }
                 }
                 .padding(.bottom, 2)
                 // How loud it's been first; the setting behind the numbers below it.
@@ -115,6 +118,10 @@ struct DeviceEditPage: View {
 
     private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }
 
+    private var builtInSpeakers: Bool {
+        DeviceProfile.guessKind(name: profile.name, transport: profile.transport) == .macSpeakers
+    }
+
     /// Waits for the wheel to settle, so a spin is one write rather than dozens.
     private func scheduleSave() {
         saveTask?.cancel()
@@ -133,22 +140,53 @@ struct DeviceEditPage: View {
     }
 }
 
-/// Headphones / Mac speakers / External speakers, as a pill.
-private struct KindMenu: View {
+/// Speakers or headphones, as a sliding switch: the accent thumb sits under the chosen icon, and a
+/// click slides it to the other one.
+private struct KindSwitch: View {
     @Binding var kind: DeviceKind
+    /// What the speaker side means for this device (the Mac's own, or external).
+    let speakers: DeviceKind
+    @State private var hovering = false
+    @Environment(\.colorScheme) private var scheme
+
+    private static let half: CGFloat = 34
+    private static let inset: CGFloat = 3
 
     var body: some View {
-        Menu {
-            ForEach(DeviceKind.allCases) { option in
-                Toggle(isOn: Binding(get: { kind == option }, set: { if $0 { kind = option } })) {
-                    Label(option.label, systemImage: option.symbol)
-                }
-            }
+        let headphones = kind == .headphones
+        Button {
+            kind = headphones ? speakers : .headphones
         } label: {
-            PillLabel(title: kind.label)
+            ZStack(alignment: .leading) {
+                // The same clear grey as the pills, a touch lighter on hover.
+                Capsule().fill(Color.primary.opacity(scheme == .dark ? (hovering ? 0.17 : 0.12) : (hovering ? 0.1 : 0.065)))
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: Self.half, height: 32 - Self.inset * 2)
+                    .offset(x: Self.inset + (headphones ? Self.half : 0))
+                HStack(spacing: 0) {
+                    icon("speaker.wave.2.fill", on: !headphones)
+                    icon("headphones", on: headphones)
+                }
+                .padding(.horizontal, Self.inset)
+            }
+            .frame(width: Self.half * 2 + Self.inset * 2, height: 32)
+            .contentShape(Capsule())
         }
-        .pillMenu()
-        .help("Type of device")
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.spring(response: 0.3, dampingFraction: 0.78), value: headphones)
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(headphones ? "Headphones. Click for speakers." : "Speakers. Click for headphones.")
+        .accessibilityLabel("Type")
+        .accessibilityValue(headphones ? "Headphones" : "Speakers")
+    }
+
+    private func icon(_ symbol: String, on: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
+            .frame(width: Self.half, height: 26)
     }
 }
 
