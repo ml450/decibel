@@ -50,6 +50,10 @@ struct DeviceEditPage: View {
                     KindMenu(kind: $profile.kind)
                 }
                 .padding(.bottom, 2)
+                // How loud it's been first; the setting behind the numbers below it.
+                if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
+                    LevelsCard(summary: model.deviceSummary)
+                }
                 Card {
                     HStack(alignment: .firstTextBaseline) {
                         // Reset sits by the label, where it stays put whatever the value's width.
@@ -86,9 +90,6 @@ struct DeviceEditPage: View {
                         Divider()
                         VolumeSourceRow()
                     }
-                }
-                if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
-                    LevelsCard(summary: model.deviceSummary)
                 }
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
