@@ -385,8 +385,20 @@ private struct MatchSession: View {
                 }
             }
             HStack(spacing: 8) {
-                Button(phase == 0 ? "Back" : "Stop") { finish(save: false); done() }
-                    .buttonStyle(.pill(.normal, wide: true))
+                // Pass 2 can step back to pass 1 (the ears as they were, its value back on the wheel).
+                Button(phase == 0 ? "Back" : phase == 1 ? "Stop" : "Back") {
+                    if phase == 2 {
+                        withAnimation(.smooth(duration: 0.25)) {
+                            phase = 1
+                            if let first = firstPass { value = first }
+                            firstPass = nil
+                        }
+                        update(profile: profile, refDevice: refDevice, device: device)
+                    } else {
+                        finish(save: false); done()
+                    }
+                }
+                .buttonStyle(.pill(.normal, wide: true))
                 Button(phase == 0 ? "Start" : phase == 1 ? "Swap Ears" : "Save") {
                     advance(profile: profile, refDevice: refDevice, device: device)
                 }
