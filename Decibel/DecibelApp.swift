@@ -230,6 +230,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func popoverDidShow(_ notification: Notification) {
+        // While open, size changes (a page, hidden devices) apply at once: AppKit animating the window while
+        // SwiftUI animates the content made the whole panel bounce. Opening and closing still animate.
+        popover.animates = false
         darkenPopoverGlass()
         model.nowPlaying.startPolling()
         // `.transient` only closes when macOS notices we lost focus, which doesn't always happen when you
@@ -242,7 +245,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        popover.animates = true
+        return true
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        popover.animates = true
         statusItem.holdWidth = false
         model.nowPlaying.stopPolling()
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }

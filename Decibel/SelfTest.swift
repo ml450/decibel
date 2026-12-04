@@ -136,6 +136,12 @@ enum SelfTest {
             let after = try store.summary(for: .week, now: now)
             check("removing a device forgets its history", try store.devices().count == 1
                   && after.devices[mac.uid] == nil && after.seconds == 90, "\(after.seconds) s left")
+            let minute = DateInterval(start: Date(timeIntervalSince1970: TimeInterval(m0 + 60)), duration: 60)
+            try store.deleteMinutes(in: minute, device: "someone-else")
+            let untouched = try store.summary(for: .week, now: now).seconds
+            try store.deleteMinutes(in: minute, device: profile.uid)
+            let reset = try store.summary(for: .week, now: now).seconds
+            check("resetting a bar forgets only that time", untouched == 90 && reset == 60, "\(untouched) → \(reset) s")
         } catch {
             check("storage", false, error.localizedDescription)
         }

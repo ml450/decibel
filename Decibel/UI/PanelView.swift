@@ -146,6 +146,8 @@ struct LevelsCard: View {
     let summary: RangeSummary
     /// Share the hovered bar with the Devices list (home page only).
     var publishesHover = false
+    /// The device the chart is about (its own page); nil = every device.
+    var device: String? = nil
     @State private var selection: Date?
     /// Scrolling over the chart moves back and forth in time, like the Health app.
     @State private var scroller = PeriodScroller()
@@ -252,6 +254,12 @@ struct LevelsCard: View {
                                 selection = nil
                             }
                         }
+                }
+            }
+            // Right-click a bar to forget it (a day of testing, say), after asking.
+            .contextMenu {
+                if let selected {
+                    Button("Reset \(bucketLabel(selected.start))…") { confirmReset(selected) }
                 }
             }
             .frame(height: 104)
@@ -411,6 +419,37 @@ final class PeriodScroller {
 
     private func bucketLabel(_ date: Date) -> String { Format.bucketLabel(date, range: model.range) }
 
+    private func confirmReset(_ bucket: Bucket) {
+        let range = model.range
+        guard let interval = Calendar.current.dateInterval(of: range.bucket, for: bucket.start) else { return }
+        let name = device.flatMap { model.profiles[$0]?.displayName }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Reset \(Self.describe(interval, bucket: range.bucket))?"
+        alert.informativeText = "Decibel forgets the \(Format.duration(bucket.seconds)) of listening recorded then"
+            + (name.map { " on \($0)" } ?? "") + ", at \(Format.db(bucket.avgDB)) dB on average. This can't be undone."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Reset").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        withAnimation(.smooth(duration: 0.3)) { model.resetListening(in: interval, device: device) }
+    }
+
+    /// "Friday 4 December", "Friday 4 December, 15–16", "the week of 1 December", "December 2026".
+    private static func describe(_ interval: DateInterval, bucket: Calendar.Component) -> String {
+        let day = interval.start.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        switch bucket {
+        case .hour:
+            return "\(day), \(interval.start.formatted(.dateTime.hour()))–\(interval.end.formatted(.dateTime.hour()))"
+        case .weekOfYear, .weekOfMonth:
+            return "the week of \(interval.start.formatted(.dateTime.day().month(.wide)))"
+        case .month:
+            return interval.start.formatted(.dateTime.month(.wide).year())
+        default:
+            return day
+        }
+    }
+
     @AxisContentBuilder
     private func xAxis(_ range: TimeRange) -> some AxisContent {
         switch range {
@@ -551,6 +590,7 @@ private struct RangeFrames: PreferenceKey {
 private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
     @State private var showHidden = false
+    @State private var eyeHovered = false
     /// The device being renamed in place, and the name typed so far.
     @State private var renaming: String?
     @State private var draft = ""
@@ -585,6 +625,8 @@ private struct DevicesCard: View {
                     Text(Format.bucketLabel(hovered, range: model.range)).foregroundStyle(Theme.accent)
                         .contentTransition(.numericText())
                 }
+                Spacer(minLength: 8)
+                if hiddenCount > 0 { eyeButton(hiddenCount) }
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
@@ -599,19 +641,28 @@ private struct DevicesCard: View {
                     .contextMenu { menu(p) }
                 }
             }
-            if hiddenCount > 0 {
-                Button(showHidden ? "Hide hidden devices" : "Show \(hiddenCount) hidden") {
-                    withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
-                }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-            }
         }
         .onChange(of: nameFocused) { _, focused in
             if !focused, renaming != nil { commitRename() }   // clicking elsewhere keeps the name
         }
+    }
+
+    /// Shows or hides the hidden devices: a crossed-out eye while they're hidden, an open one while shown.
+    private func eyeButton(_ count: Int) -> some View {
+        Button {
+            withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
+        } label: {
+            Image(systemName: showHidden ? "eye" : "eye.slash")
+                .contentTransition(.symbolEffect(.replace))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(eyeHovered ? Color.primary : Color.secondary)
+                .frame(width: 22, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { eyeHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: eyeHovered)
+        .help(showHidden ? "Hide hidden devices" : "Show \(count) hidden \(count == 1 ? "device" : "devices")")
     }
 
     private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
@@ -628,7 +679,12 @@ private struct DevicesCard: View {
                 } else {
                     Text(p.displayName).font(.callout.weight(.medium)).lineLimit(1)
                 }
-                connectionLabel(p)
+                HStack(spacing: 5) {
+                    connectionLabel(p)
+                    if p.hidden {
+                        Image(systemName: "eye.slash").font(.caption2).foregroundStyle(.secondary).help("Hidden")
+                    }
+                }
             }
             Spacer()
             if let u {

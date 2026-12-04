@@ -3,43 +3,65 @@ import SwiftUI
 /// "Hearing | Loudness" at the top of the panel.
 struct PanelTabs: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovered: PanelPage?
 
-    /// The labels are drawn twice, grey and white, and the white ones only show through the accent
-    /// thumb. So the colour changes exactly where the thumb is as it slides, and no label ever
+    /// The labels are drawn three times: grey, brighter under the hover pill, and white under the accent
+    /// thumb. So the colour changes exactly where the pills are as they move, and no label ever
     /// switches style mid-animation (which flickered for a frame or two).
+    /// Hovering the other tab grows a soft pill out of the thumb to cover it, like the D/W/M tabs.
     var body: some View {
         let onLoudness = model.page == .loudness
+        let hoverOn = hovered != nil && hovered != (onLoudness ? .loudness : .home)
         ZStack {
-            labels.foregroundStyle(.secondary)
-            labels.foregroundStyle(.white)
-                .mask { thumb(onLoudness) }
+            labels(interactive: true).foregroundStyle(.secondary)
+            labels(interactive: false).foregroundStyle(.primary)
+                .mask { half(onLoudness ? 0 : 1).opacity(hoverOn ? 1 : 0) }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            labels(interactive: false).foregroundStyle(.white)
+                .mask { half(onLoudness ? 1 : 0) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .background { thumb(onLoudness).foregroundStyle(Theme.accent) }
+        .background {
+            ZStack {
+                // Waits under the thumb; when hovered it spans both tabs, so the two read as one shape.
+                GeometryReader { geo in
+                    Capsule()
+                        .frame(width: hoverOn ? geo.size.width : geo.size.width / 2)
+                        .offset(x: hoverOn || !onLoudness ? 0 : geo.size.width / 2)
+                }
+                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                .opacity(hoverOn ? 1 : 0)
+                half(onLoudness ? 1 : 0).foregroundStyle(Theme.accent)
+            }
+        }
         .padding(2)
         .background(Capsule().fill(Color.secondary.opacity(0.12)))
         .animation(.snappy(duration: 0.25), value: onLoudness)
+        .animation(.snappy(duration: 0.2), value: hoverOn)
     }
 
-    private var labels: some View {
+    private func labels(interactive: Bool) -> some View {
         HStack(spacing: 0) {
-            tab("Hearing", symbol: "ear", page: .home)
-            tab("Loudness", symbol: "waveform", page: .loudness, live: model.loudnessRunning)
+            tab("Hearing", symbol: "ear", page: .home, interactive: interactive)
+            tab("Loudness", symbol: "waveform", page: .loudness, live: model.loudnessRunning, interactive: interactive)
         }
     }
 
-    /// The selected half.
-    private func thumb(_ onLoudness: Bool) -> some View {
+    /// One half of the track: 0 = Hearing, 1 = Loudness.
+    private func half(_ index: Int) -> some View {
         GeometryReader { geo in
             Capsule()
                 .frame(width: geo.size.width / 2)
-                .offset(x: onLoudness ? geo.size.width / 2 : 0)
+                .offset(x: CGFloat(index) * geo.size.width / 2)
         }
     }
 
-    private func tab(_ title: String, symbol: String, page: PanelPage, live: Bool = false) -> some View {
-        HStack(spacing: 5) {
+    @ViewBuilder
+    private func tab(_ title: String, symbol: String, page: PanelPage, live: Bool = false, interactive: Bool) -> some View {
+        let label = HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
             Text(title)
             if live && model.page != page {
@@ -49,10 +71,18 @@ struct PanelTabs: View {
         .font(.system(size: 12, weight: .semibold))
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
-        .contentShape(Capsule())
-        .onTapGesture { withAnimation(.snappy(duration: 0.25)) { model.page = page } }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(model.page == page ? [.isButton, .isSelected] : .isButton)
+        if interactive {
+            label
+                .contentShape(Capsule())
+                .onHover { inside in
+                    if inside { hovered = page } else if hovered == page { hovered = nil }
+                }
+                .onTapGesture { withAnimation(.snappy(duration: 0.25)) { model.page = page } }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(model.page == page ? [.isButton, .isSelected] : .isButton)
+        } else {
+            label
+        }
     }
 }
 

@@ -30,6 +30,9 @@ struct DeviceEditPage: View {
     @Environment(AppModel.self) private var model
     @State private var profile: DeviceProfile
     @State private var saveTask: Task<Void, Never>?
+    @State private var editingName = false
+    @State private var nameDraft = ""
+    @FocusState private var nameFocused: Bool
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
@@ -50,7 +53,7 @@ struct DeviceEditPage: View {
                                  symbol: profile.symbol)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(profile.displayName).font(.headline).lineLimit(1)
+                        name
                         Text("\(profile.kind.label) · \(profile.transport.label)")
                             .font(.subheadline).foregroundStyle(.secondary)
                             .contentTransition(.opacity)
@@ -61,7 +64,7 @@ struct DeviceEditPage: View {
                 .padding(.bottom, 2)
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
-                    LevelsCard(summary: model.deviceSummary)
+                    LevelsCard(summary: model.deviceSummary, device: profile.uid)
                 }
                 Card {
                     HStack(alignment: .firstTextBaseline) {
@@ -120,6 +123,45 @@ struct DeviceEditPage: View {
             save()
             if model.statsDevice == profile.uid { model.statsDevice = nil }
         }
+    }
+
+    /// Double-click the name to rename it (here in Decibel; Return keeps it, Esc cancels, empty restores it).
+    @ViewBuilder
+    private var name: some View {
+        if editingName {
+            TextField(profile.name, text: $nameDraft)
+                .textFieldStyle(.plain)
+                .font(.headline)
+                .focused($nameFocused)
+                .onSubmit { commitName() }
+                .onExitCommand { editingName = false }
+                .onChange(of: nameFocused) { _, focused in
+                    if !focused, editingName { commitName() }   // clicking elsewhere keeps the name
+                }
+        } else {
+            Text(profile.displayName).font(.headline).lineLimit(1)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { startRename() }
+                .contextMenu {
+                    Button("Rename…") { startRename() }
+                    if profile.customName != nil {
+                        Button("Use “\(profile.name)”") { profile.customName = nil }
+                    }
+                }
+                .help("Double-click to rename")
+        }
+    }
+
+    private func startRename() {
+        nameDraft = profile.displayName
+        editingName = true
+        DispatchQueue.main.async { nameFocused = true }
+    }
+
+    private func commitName() {
+        editingName = false
+        let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        profile.customName = trimmed.isEmpty || trimmed == profile.name ? nil : trimmed
     }
 
     private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }

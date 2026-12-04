@@ -746,6 +746,20 @@ final class AppModel {
         reloadStats()
     }
 
+    /// Forgets the listening in one bar of the chart (say, a day of testing), on one device or all.
+    func resetListening(in interval: DateInterval, device uid: String?) {
+        flush()
+        pending = pending.filter { key, _ in
+            let t = Date(timeIntervalSince1970: TimeInterval(key.minute))
+            return !(interval.start <= t && t < interval.end && (uid == nil || key.uid == uid))
+        }
+        do { try store.deleteMinutes(in: interval, device: uid) } catch {
+            log.error("Resetting listening failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        firstListeningLoaded = false
+        reloadStats()
+    }
 
     // MARK: Persistence & stats
 

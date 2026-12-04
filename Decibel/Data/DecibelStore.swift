@@ -95,6 +95,14 @@ final class DecibelStore {
         try db.run("DELETE FROM devices WHERE uid = ?", [.text(uid)])
     }
 
+    /// Forgets the listening in a stretch of time (a bar on the chart), on one device or all of them.
+    func deleteMinutes(in interval: DateInterval, device: String? = nil) throws {
+        var params: [SQLValue] = [.int(Int64(interval.start.timeIntervalSince1970)),
+                                  .int(Int64(interval.end.timeIntervalSince1970))]
+        if let device { params.append(.text(device)) }
+        try db.run("DELETE FROM minutes WHERE ts >= ? AND ts < ?\(device == nil ? "" : " AND device_uid = ?")", params)
+    }
+
     // MARK: Minutes
 
     struct MinuteKey: Hashable {
