@@ -26,6 +26,7 @@ struct CalibratePage: View {
             }
         }
         .padding(12)
+        .frame(maxHeight: .infinity, alignment: .top)
         .onAppear(perform: setUp)
         // The tab stays laid out, so a device page's Calibrate button arrives here as a change.
         .onChange(of: model.calibratePreselect) { applyPreselect() }
@@ -69,14 +70,14 @@ struct CalibratePage: View {
             let ref = all.first { $0.uid == referenceUID } ?? all[0]
             let others = all.filter { $0.uid != ref.uid }
             let target = others.first { $0.uid == targetUID } ?? others[0]
-            SectionCard(title: "Reference") {
+            fillCard("Reference") {
                 HeadsetCarousel(items: all, selected: ref.uid) { uid in
                     referenceUID = uid
                 } tile: { p, centred in
                     tile(p, isReference: true, centred: centred)
                 }
             }
-            SectionCard(title: "Calibrate") {
+            fillCard("Calibrate") {
                 HeadsetCarousel(items: others, selected: target.uid) { uid in
                     targetUID = uid
                 } tile: { p, centred in
@@ -94,47 +95,75 @@ struct CalibratePage: View {
         }
     }
 
+    /// The two cards share the tab's height between them, the carousel centred in each.
+    private func fillCard(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            content()
+            Spacer(minLength: 4)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     /// A headset as a large tile: icon, name, offset. The wired reference also picks its model here.
     private func tile(_ p: DeviceProfile, isReference: Bool, centred: Bool) -> some View {
         VStack(spacing: 6) {
-            DeviceIcon(symbol: p.symbol, size: 48)
-            Text(p.displayName).font(.system(size: 14, weight: .semibold))
+            DeviceIcon(symbol: p.symbol, size: 64)
+            Text(p.displayName).font(.system(size: 16, weight: .semibold))
                 .multilineTextAlignment(.center).lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(Format.wheelValue(p.offset)) dB").font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            if isReference && centred && p.transport == .builtIn {
-                modelMenu(p)
-            }
+            Text("\(Format.wheelValue(p.offset)) dB").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            // Every tile keeps this line, so both cards are the same height and never change it.
+            if isReference && centred && p.transport == .builtIn { ohmSwitch(p) } else { Color.clear.frame(height: 24) }
         }
         .frame(width: carouselTileWidth)
-        .padding(.vertical, 14)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 
-    /// Which DT 990 PRO this is: sets its offset from the spec sheet. ("Other" keeps the offset it has.)
-    private func modelMenu(_ p: DeviceProfile) -> some View {
+    /// Which DT 990 PRO this is, 80 or 250 Ω: sets its offset from the spec sheet.
+    private func ohmSwitch(_ p: DeviceProfile) -> some View {
         let current = model.calibrationReference?.uid == p.uid ? model.calibrationReference?.model : nil
-        return Menu {
-            ForEach(ReferenceHeadphones.allCases) { h in
-                Button("\(h.name) · \(Format.wheelValue(h.offset)) dB") {
-                    model.setCalibratedOffset(h.offset, for: p.uid)
-                    model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
-                }
-            }
-            Divider()
-            Button("Other · keep \(Format.wheelValue(p.offset)) dB") {
-                model.calibrationReference = CalibrationReference(uid: p.uid, model: nil)
-            }
-        } label: {
-            Text(current?.shortName ?? "Choose model")
+        return OhmSwitch(selected: current) { h in
+            model.setCalibratedOffset(h.offset, for: p.uid)
+            model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
         }
-        .menuStyle(.button)
-        .controlSize(.small)
-        .fixedSize()
     }
 }
 
-private let carouselTileWidth: CGFloat = 150
+/// "80 Ω | 250 Ω" with an accent thumb that slides between them, like the D/W/M picker.
+private struct OhmSwitch: View {
+    let selected: ReferenceHeadphones?
+    let pick: (ReferenceHeadphones) -> Void
+    @Namespace private var thumb
+
+    private static let order: [ReferenceHeadphones] = [.dt990Pro80, .dt990Pro250]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.order) { h in
+                let on = selected == h
+                Text("\(Int(h.impedance)) Ω")
+                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(on ? Color.white : Color.secondary)
+                    .frame(width: 56, height: 20)
+                    .background {
+                        if on { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "thumb", in: thumb) }
+                    }
+                    .contentShape(Capsule())
+                    .onTapGesture { withAnimation(.snappy(duration: 0.25)) { pick(h) } }
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+        .frame(height: 24)
+    }
+}
+
+private let carouselTileWidth: CGFloat = 190
 
 /// One headset at a time, its neighbours peeking in smaller and fainter at the sides; page with the
 /// arrows, a sideways swipe, or a click on a neighbour. Dots under it show where you are.
@@ -144,7 +173,7 @@ private struct HeadsetCarousel<Tile: View>: View {
     let select: (String) -> Void
     @ViewBuilder let tile: (DeviceProfile, Bool) -> Tile
 
-    private static var spacing: CGFloat { 140 }
+    private static var spacing: CGFloat { 170 }
 
     @State private var drag: CGFloat = 0
     @State private var hovering = false
@@ -186,7 +215,8 @@ private struct HeadsetCarousel<Tile: View>: View {
                 if inside { watchScroll() } else { scroll.stop() }
             }
             .onDisappear { scroll.stop() }
-            if items.count > 1 {
+            // Dots even for a single choice, so both cards read the same.
+            if !items.isEmpty {
                 HStack(spacing: 10) {
                     arrow("chevron.left", to: index - 1)
                     HStack(spacing: 6) {
