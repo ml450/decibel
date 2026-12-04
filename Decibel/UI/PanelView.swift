@@ -681,9 +681,10 @@ private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
     @State private var showHidden = false
     @State private var toggleHovered = false
+    @Environment(\.colorScheme) private var scheme
     /// Hidden rows fade in after the panel has grown, and out before it shrinks, so it never bounces.
     @State private var hiddenFade = 1.0
-    /// The row under the pointer, and the one whose menu is open (it gets a ring, like in the Finder).
+    /// The row under the pointer, and the one whose menu is open (it gets a soft highlight).
     @State private var hoveredRow: String?
     @State private var menuRow: String?
     @State private var rightClicks = RightClickWatcher()
@@ -827,11 +828,11 @@ private struct DevicesCard: View {
         .opacity(dimmed ? 0.45 : 1)
     }
 
-    /// Marks the device the open menu is about, like the Finder's ring around a right-clicked file.
+    /// Marks the device the open menu is about.
     private var menuRing: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Theme.accent.opacity(0.12))
-            .strokeBorder(Theme.accent, lineWidth: 2)
+        // A soft grey highlight, the same as the tabs' hover pill, like a menu bar menu's selected row.
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
             .padding(.horizontal, -6)
             .padding(.vertical, -4)
     }
