@@ -91,6 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.page = .device(uid)
                 model.statsDevice = uid
             }
+            if args.contains("--page"), args.contains("wired") {
+                model.applyWiredDemo()
+            }
+            if args.contains("--page"), args.contains("calibrate"), let uid = model.device?.uid {
+                model.page = .calibrate(uid)
+            }
             if let a = args.firstIndex(of: "--accent"), a + 1 < args.count, let c = AccentChoice(rawValue: args[a + 1]) {
                 Appearance.shared.persists = false
                 Appearance.shared.accent = c

@@ -46,6 +46,13 @@ struct PanelView: View {
                     FooterBar(showsSettings: false)
                 }
                 .transition(Self.pageTransition)
+            case .calibrate(let uid):
+                VStack(spacing: 0) {
+                    CalibratePage(uid: uid)
+                    Divider()
+                    FooterBar()
+                }
+                .transition(Self.pageTransition)
             case .device(let uid):
                 // The device page keeps the footer (version and Settings), like the tabs.
                 VStack(spacing: 0) {

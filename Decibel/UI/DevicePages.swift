@@ -79,6 +79,17 @@ struct DeviceEditPage: View {
                         Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(alignment: .trailing) {
+                              HStack(spacing: 10) {
+                                // Headsets can be worked out (wired) or matched by ear against wired ones.
+                                if profile.kind == .headphones {
+                                    Button("Calibrate") {
+                                        model.backPage = .device(profile.uid)
+                                        model.page = .calibrate(profile.uid)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.accent)
+                                }
                                 if !atDefault {
                                     Button {
                                         profile.offset = profile.defaultOffset
@@ -91,6 +102,7 @@ struct DeviceEditPage: View {
                                     .accessibilityLabel("Reset offset")
                                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
                                 }
+                              }
                             }
                             .animation(.snappy(duration: 0.2), value: atDefault)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {

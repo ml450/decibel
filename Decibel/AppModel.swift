@@ -9,7 +9,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String)
+    case home, loudness, settings, device(String), calibrate(String)
 }
 
 enum CaptureState: Equatable {
@@ -281,6 +281,14 @@ final class AppModel {
         page = .device(p.uid)
     }
 
+    /// Headphones on the Mac's jack, for `--snapshot --page calibrate wired`.
+    func applyWiredDemo() {
+        let p = DeviceProfile(uid: "demo-jack", name: "External Headphones", transport: .builtIn,
+                              kind: .headphones, offset: 100, calibrated: false)
+        profiles[p.uid] = p
+        device = OutputDevice(id: 0, uid: p.uid, name: p.name, transport: p.transport)
+    }
+
     var currentProfile: DeviceProfile? { device.flatMap { profiles[$0.uid] } }
 
     func start() {
@@ -402,6 +410,7 @@ final class AppModel {
     // MARK: Levels
 
     private func handleSecond(_ dbfs: Double?) {
+        if calibrating { setLive(dbfs: nil, spl: nil); return }
         lastLevelAt = Date()
         if dbfs != nil { lastSoundAt = lastLevelAt }
         guard let dbfs, let device, let profile = profiles[device.uid] else {
@@ -712,6 +721,35 @@ final class AppModel {
             }
         }
         onLiveChange?()
+    }
+
+    // MARK: Calibration
+
+    /// While matching headsets by ear the test noise is playing; it isn't listening, so it isn't logged.
+    var calibrating = false
+    /// The wired headphones others are matched against.
+    var calibrationReference: CalibrationReference? = AppModel.loadReference() {
+        didSet {
+            if let data = try? JSONEncoder().encode(calibrationReference) {
+                UserDefaults.standard.set(data, forKey: "calibrationReference")
+            }
+        }
+    }
+
+    private static func loadReference() -> CalibrationReference? {
+        guard let data = UserDefaults.standard.data(forKey: "calibrationReference") else { return nil }
+        return try? JSONDecoder().decode(CalibrationReference?.self, from: data)
+    }
+
+    /// The volume Decibel uses for a device (the GameHub's wheel included), for any connected output.
+    func volumeInfo(for device: OutputDevice) -> VolumeInfo { readVolume(device) }
+
+    /// A measured or worked-out offset: kept as the device's own, never moved by new defaults.
+    func setCalibratedOffset(_ offset: Double, for uid: String) {
+        guard var p = profiles[uid] else { return }
+        p.offset = offset
+        p.calibrated = true
+        save(p)
     }
 
     func save(_ profile: DeviceProfile) {

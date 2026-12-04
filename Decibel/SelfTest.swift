@@ -224,6 +224,14 @@ enum SelfTest {
               && Updater.isNewer("2.8", than: "2.8-beta.2") && !Updater.isNewer("2.8-beta.3", than: "2.8")
               && !Updater.isNewer("2.7", than: "2.8-beta.1"), "2.7.1 < 2.8-beta.1 < 2.8-beta.2 < 2.8")
 
+        // Calibration: the reference offsets follow from the spec sheet, and the noise sits at a sane level.
+        check("DT 990 PRO 250 Ω offset", ReferenceHeadphones.dt990Pro250.offset == 114.5, "\(ReferenceHeadphones.dt990Pro250.offset) dB")
+        check("DT 990 PRO 80 Ω offset", ReferenceHeadphones.dt990Pro80.offset == 112, "\(ReferenceHeadphones.dt990Pro80.offset) dB")
+        let fullScale = LevelMeter.dbfs(of: [sine(1000, amplitude: 1, seconds: 1, sampleRate: sr)])
+        check("full-scale sine reads −3 dBFS", abs(fullScale + 3.01) < 0.05, String(format: "%.2f dBFS", fullScale))
+        check("match noise level", MatchPlayer.noiseLevel > -40 && MatchPlayer.noiseLevel < -10,
+              String(format: "%.1f dBFS(A)", MatchPlayer.noiseLevel))
+
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0
     }
