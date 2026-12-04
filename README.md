@@ -77,6 +77,7 @@ Launch at login is turned on automatically the first time the app runs from `/Ap
 /Applications/Decibel.app/Contents/MacOS/Decibel --selftest
 /Applications/Decibel.app/Contents/MacOS/Decibel --volumes        # each output's volume and where it comes from
 /Applications/Decibel.app/Contents/MacOS/Decibel --gamehub 30     # listen to the GameHub for 30 s, changing nothing
+/Applications/Decibel.app/Contents/MacOS/Decibel --hud-demo       # show the GameHub volume bubble going down and up
 ```
 
 The self-test checks the A-weighting filter against IEC 61672 values, the 1 s meter and the −60 dBFS silence floor, the default device profiles, the SPL formula, the dose maths, a SQLite round-trip on a temporary database, the loudness meter against EBU Tech 3341/3342 cases, true peak, and update version comparison.

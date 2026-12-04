@@ -44,6 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             GameHubProbe.run(seconds: seconds)
             return
         }
+        // `--hud-demo`: the volume bubble the GameHub's keys show, going down, off and up again.
+        if CommandLine.arguments.contains("--hud-demo") {
+            VolumeHUD.runDemo()
+            return
+        }
         if CommandLine.arguments.contains("--uninstall-dry-run") {
             Uninstaller.uninstall(keepHistory: !CommandLine.arguments.contains("--delete-history"), dryRun: true)
             exit(0)
@@ -105,9 +110,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.hoveredBucket = model.summary.buckets[n].start
             }
             // Stand-in for the popover material, which ImageRenderer can't draw.
-            let renderer = ImageRenderer(content: PanelView().environment(model)
-                .background(dark ? Color(white: 0.16) : Color(white: 0.93))
-                .environment(\.colorScheme, dark ? .dark : .light))
+            let renderer = args.contains("--page") && args.contains("hud")
+                ? ImageRenderer(content: AnyView(VolumeHUD.snapshot(dark: dark)))
+                : ImageRenderer(content: AnyView(PanelView().environment(model)
+                    .background(dark ? Color(white: 0.16) : Color(white: 0.93))
+                    .environment(\.colorScheme, dark ? .dark : .light)))
             renderer.scale = 3
             if let tiff = renderer.nsImage?.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {

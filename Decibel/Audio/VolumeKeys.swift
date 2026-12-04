@@ -106,48 +106,159 @@ final class VolumeKeys {
     private var lastTaken = false
 }
 
-/// A small volume bubble under the menu bar, for keys that macOS's own one can't show.
+/// A volume bubble under the menu bar, drawn like macOS's own (a glass pill, the speaker and sixteen
+/// segments), for outputs whose keys macOS's bubble can't show.
 @MainActor
 final class VolumeHUD {
+    static let size = NSSize(width: 300, height: 64)
+    /// How far above its place it starts, so it drops in from the menu bar.
+    private static let lift: CGFloat = 10
+
     private var panel: NSPanel?
     private var hideWork: DispatchWorkItem?
+    private var shown = false
     private let state = HUDState()
 
     func show(_ volume: VolumeInfo) {
         state.volume = volume
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        if let screen = NSScreen.main {
-            let frame = screen.visibleFrame
-            let size = panel.frame.size
-            panel.setFrameOrigin(NSPoint(x: frame.maxX - size.width - 12, y: frame.maxY - size.height - 8))
-        }
-        if !panel.isVisible || panel.alphaValue < 1 {
-            panel.alphaValue = panel.isVisible ? panel.alphaValue : 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
+        let home = homeFrame()
+        if !shown {
+            shown = true
+            if !panel.isVisible {
+                panel.alphaValue = 0
+                panel.setFrame(home.offsetBy(dx: 0, dy: Self.motion), display: false)
+                panel.orderFrontRegardless()
+            }
+            // Fast out, gentle landing (or back from wherever a fade-out had got to).
+            animate(panel, to: home, alpha: 1, duration: 0.32, curve: CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1))
         }
         hideWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let panel = self?.panel else { return }
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; panel.animator().alphaValue = 0 },
-                                                 completionHandler: { if panel.alphaValue == 0 { panel.orderOut(nil) } })
-        }
+        let work = DispatchWorkItem { [weak self] in self?.hide() }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    private func hide() {
+        guard let panel, shown else { return }
+        shown = false
+        animate(panel, to: homeFrame().offsetBy(dx: 0, dy: Self.motion / 2), alpha: 0, duration: 0.3,
+                curve: CAMediaTimingFunction(name: .easeIn)) { [weak self] in
+            if self?.shown == false { panel.orderOut(nil) }
+        }
+    }
+
+    private static var motion: CGFloat {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : lift
+    }
+
+    private func animate(_ panel: NSPanel, to frame: NSRect, alpha: CGFloat, duration: Double,
+                         curve: CAMediaTimingFunction, done: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = curve
+            panel.animator().alphaValue = alpha
+            panel.animator().setFrame(frame, display: true)
+        }, completionHandler: done)
+    }
+
+    /// Top right, just under the menu bar.
+    private func homeFrame() -> NSRect {
+        let size = Self.size
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return NSRect(origin: .zero, size: size) }
+        let f = screen.visibleFrame
+        return NSRect(x: f.maxX - size.width - 12, y: f.maxY - size.height - 8, width: size.width, height: size.height)
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 236, height: 46),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let rect = NSRect(origin: .zero, size: Self.size)
+        let panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
         panel.level = .statusBar
         panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: HUDView(state: state))
+
+        let content = NSHostingView(rootView: HUDView(state: state))
+        content.frame = rect
+        content.autoresizingMask = [.width, .height]
+        let radius = rect.height / 2
+        if #available(macOS 26, *) {
+            // Liquid Glass, like macOS's own bubble: it bends and blurs what's behind it.
+            let glass = NSGlassEffectView(frame: rect)
+            glass.cornerRadius = radius
+            glass.contentView = content
+            panel.contentView = glass
+            panel.hasShadow = false
+        } else {
+            let blur = NSVisualEffectView(frame: rect)
+            blur.material = .hudWindow
+            blur.blendingMode = .behindWindow
+            blur.state = .active
+            blur.maskImage = Self.capsuleMask(radius: radius)
+            blur.addSubview(content)
+            panel.contentView = blur
+            panel.hasShadow = true
+        }
         return panel
+    }
+
+    private static func capsuleMask(radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
+
+    // MARK: Checks
+
+    /// The bubble at a few levels on a stand-in for the glass (ImageRenderer can't draw it), for
+    /// `--snapshot out.png --page hud`.
+    static func snapshot(dark: Bool) -> some View {
+        let levels: [VolumeInfo] = [Self.demoVolume(attenuation: 0), Self.demoVolume(attenuation: 31),
+                                    Self.demoVolume(attenuation: 47), Self.demoVolume(attenuation: 20, muted: true)]
+        return VStack(spacing: 14) {
+            ForEach(levels.indices, id: \.self) { i in
+                let state = HUDState()
+                let _ = state.volume = levels[i]
+                HUDView(state: state)
+                    .background(Capsule().fill(dark ? Color(white: 0.21) : Color(white: 0.94)))
+            }
+        }
+        .padding(20)
+        .background(dark ? Color(white: 0.08) : Color(white: 0.75))
+        .environment(\.colorScheme, dark ? .dark : .light)
+    }
+
+    private static var demoHUD: VolumeHUD?
+
+    /// `--hud-demo`: the bubble going down, off and up again, as the GameHub's keys drive it, then quits.
+    static func runDemo() {
+        let hud = VolumeHUD()
+        demoHUD = hud
+        var steps: [(Double, VolumeInfo)] = []
+        var t = 0.5
+        for a in stride(from: 20, through: 56, by: 3) { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
+        steps.append((t, demoVolume(attenuation: 56, muted: true)))
+        t += 2.6   // long enough to fade out and drop in again
+        for a in stride(from: 56, through: 8, by: -3) { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
+        for (time, volume) in steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + time) { hud.show(volume) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + t + 2.4) { exit(0) }
+    }
+
+    private static func demoVolume(attenuation: Int, muted: Bool = false) -> VolumeInfo {
+        let max = Double(GameHub.maxAttenuation)
+        return VolumeInfo(scalar: 1 - Double(attenuation) / max, decibels: -Double(attenuation), muted: muted,
+                          hasControl: true, source: .hardware)
     }
 }
 
@@ -161,24 +272,50 @@ private struct HUDView: View {
 
     var body: some View {
         let v = state.volume
-        HStack(spacing: 10) {
-            VolumeIcon(volume: v, size: 15, style: .primary)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.primary.opacity(0.15))
-                    Capsule().fill(.primary)
-                        .frame(width: geo.size.width * (v.muted ? 0 : v.scalar))
-                }
-            }
-            .frame(height: 5)
-            Text(v.muted ? "Off" : v.decibels.map { $0 > -0.5 ? "0 dB" : "−\(Int((-$0).rounded())) dB" } ?? "Off")
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 44, alignment: .trailing)
+        let level = VolumeIcon.isOff(v) ? 0 : v.scalar
+        HStack(spacing: 8) {
+            VolumeIcon(volume: v, size: 22, style: .primary)
+            SegmentBar(level: level)
+                .frame(height: 3)
+                .animation(.smooth(duration: 0.2), value: level)
         }
-        .padding(.horizontal, 14)
-        .frame(width: 236, height: 46)
-        .background(.regularMaterial, in: Capsule())
-        .animation(.smooth(duration: 0.15), value: v)
+        .padding(.leading, 20)
+        .padding(.trailing, 26)
+        .frame(width: VolumeHUD.size.width, height: VolumeHUD.size.height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Volume")
+        .accessibilityValue(VolumeIcon.isOff(v) ? "Off" : "\(Int((v.scalar * 100).rounded())) %")
+    }
+}
+
+/// macOS's volume bar: sixteen short segments that light up from the left. The segment at the edge
+/// lights part way, so the GameHub's smaller steps show; animatable, so the light slides rather than jumps.
+private struct SegmentBar: View, Animatable {
+    var level: Double
+    static let segments = 16
+    static let gap: CGFloat = 2
+
+    var animatableData: Double {
+        get { level }
+        set { level = newValue }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let n = CGFloat(Self.segments)
+            let width = (size.width - Self.gap * (n - 1)) / n
+            let lit = CGFloat(min(1, max(0, level))) * n
+            for i in 0..<Self.segments {
+                let rect = CGRect(x: CGFloat(i) * (width + Self.gap), y: 0, width: width, height: size.height)
+                let segment = Path(roundedRect: rect, cornerRadius: size.height / 2)
+                ctx.fill(segment, with: .color(.primary.opacity(0.22)))
+                // Part of a segment is a shorter dash (a dot at least), not a clipped sliver.
+                let part = min(1, max(0, lit - CGFloat(i)))
+                guard part > 0.04 else { continue }
+                var dash = rect
+                dash.size.width = max(size.height, rect.width * part)
+                ctx.fill(Path(roundedRect: dash, cornerRadius: size.height / 2), with: .color(.primary))
+            }
+        }
     }
 }
