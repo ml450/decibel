@@ -92,9 +92,12 @@ enum ShareDecibel {
             return
         }
         // SwiftUI's global space is the hosting view's, measured from its top; the point is the menu's
-        // top-left, so the menu sits just under the button, centred on it.
+        // top-left. menu.size isn't the width the menu ends up drawn at, so centring on it lands off to
+        // the right: give the menu a width of our own instead, wide enough for its items, and centre that.
+        let width = max(menu.size.width, 120)
+        menu.minimumWidth = width
         let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4
-        menu.popUp(positioning: nil, at: NSPoint(x: button.midX - menu.size.width / 2, y: y), in: host)   // centred
+        menu.popUp(positioning: nil, at: NSPoint(x: button.midX - width / 2, y: y), in: host)
     }
 
     private static func hostingView(in view: NSView) -> NSView? {

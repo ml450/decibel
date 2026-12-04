@@ -143,27 +143,39 @@ struct CalibratePage: View {
 private struct OhmSwitch: View {
     let selected: ReferenceHeadphones?
     let pick: (ReferenceHeadphones) -> Void
+    @Environment(\.colorScheme) private var scheme
     @Namespace private var thumb
+    @State private var hovered: ReferenceHeadphones?
 
     private static let order: [ReferenceHeadphones] = [.dt990Pro80, .dt990Pro250]
 
+    /// Hovering the other side grows a soft pill out of the thumb to cover both, like the tabs.
     var body: some View {
+        let hoverOn = hovered != nil && hovered != selected
         HStack(spacing: 0) {
             ForEach(Self.order) { h in
                 let on = selected == h
                 Text("\(Int(h.impedance)) Ω")
                     .font(.system(size: 12, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(on ? Color.white : Color.secondary)
+                    .foregroundStyle(on ? Color.white : hovered == h ? Color.primary : Color.secondary)
                     .frame(width: 56, height: 20)
                     .background {
                         if on { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "thumb", in: thumb) }
                     }
                     .contentShape(Capsule())
+                    .onHover { inside in
+                        if inside { hovered = h } else if hovered == h { hovered = nil }
+                    }
                     .onTapGesture { withAnimation(.snappy(duration: 0.25)) { pick(h) } }
             }
         }
+        .background {
+            Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                .opacity(hoverOn ? 1 : 0)
+        }
         .padding(2)
         .background(Capsule().fill(Color.secondary.opacity(0.12)))
+        .animation(.snappy(duration: 0.2), value: hovered)
         .frame(height: 24)
     }
 }
@@ -200,6 +212,7 @@ private struct HeadsetCarousel<Tile: View>: View {
                     tile(p, distance == 0)
                         .scaleEffect(1 - 0.22 * away)
                         .opacity(abs(position) > 1.6 ? 0 : 1 - 0.65 * away)
+                        .blur(radius: 1.5 * away)   // the faded neighbours a touch out of focus
                         .offset(x: position * Self.spacing)
                         .zIndex(distance == 0 ? 1 : 0)
                         .allowsHitTesting(abs(distance) <= 1)
