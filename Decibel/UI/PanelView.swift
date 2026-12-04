@@ -964,6 +964,9 @@ private struct FooterBar: View {
                 controls
             }
         }
+        // One height whatever it shows: the Install pill is taller than the text and gear, and reaches into
+        // the padding rather than making the footer (and the panel) taller.
+        .frame(height: 22)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
