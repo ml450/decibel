@@ -67,13 +67,12 @@ struct DeviceEditPage: View {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
                 }
                 Card {
-                    // Same layout as the other cards: the heading at the top left, the value top right.
-                    HStack(alignment: .top) {
-                        // Reset sits by the label, where it stays put whatever the value's width.
+                    // Laid out like Average: heading, the value big under it, then a caption line.
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Reset sits by the heading, where it stays put whatever the value's width.
                         HStack(spacing: 6) {
                             Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             if !atDefault {
-                                // Just the arrow, on the heading's line, so the row never changes height.
                                 Button {
                                     profile.offset = profile.kind.defaultOffset
                                     profile.calibrated = false
@@ -86,21 +85,20 @@ struct DeviceEditPage: View {
                                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
                             }
                         }
-                        Spacer()
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        .animation(.snappy(duration: 0.2), value: atDefault)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(Format.wheelValue(profile.offset))
-                                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                .font(.system(size: 30, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
                                 .contentTransition(.numericText(value: profile.offset))
-                            Text("dB").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+                            Text("dB").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
-                    .animation(.snappy(duration: 0.2), value: atDefault)
                     .help("How loud a full-scale signal is at maximum volume, in dB(A). The dot on the wheel is the default for \(profile.kind.label.lowercased()).")
-                    // The volume the estimate uses, as a caption like the one under Average.
+                    // The volume the estimate uses, like the line under Average.
                     if model.device?.uid == profile.uid {
-                        VolumeCaption()
+                        VolumeCaption().padding(.top, -6)
                     }
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
                 }
