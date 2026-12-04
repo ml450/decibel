@@ -9,13 +9,13 @@ struct PanelTabs: View {
     /// The labels are drawn three times: grey, brighter under the hover pill, and white under the accent
     /// thumb. So the colour changes exactly where the pills are as they move, and no label ever
     /// switches style mid-animation (which flickered for a frame or two).
-    /// Hovering the other tab grows a soft pill out of the thumb to cover it, like the D/W/M tabs.
+    /// Hovering another tab slides a soft pill out from under the thumb to cover just that tab.
     var body: some View {
         let current = Self.index(of: model.page)
         let hoverIndex = hovered.map(Self.index(of:))
         let hoverOn = hoverIndex != nil && hoverIndex != current
-        // The hover pill grows out of the thumb to cover the hovered tab and any between.
-        let span = hoverOn ? (min(current, hoverIndex!), max(current, hoverIndex!)) : (current, current)
+        // The hover pill waits under the thumb and slides out to the hovered tab alone.
+        let hoverAt = hoverOn ? hoverIndex! : current
         ZStack {
             labels(interactive: true).foregroundStyle(.secondary)
             labels(interactive: false).foregroundStyle(.primary)
@@ -29,8 +29,7 @@ struct PanelTabs: View {
         }
         .background {
             ZStack {
-                // Waits under the thumb; when hovered it spans to the hovered tab, so they read as one shape.
-                segment(span.0, through: span.1)
+                segment(hoverAt, through: hoverAt)
                     .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
                     .opacity(hoverOn ? 1 : 0)
                 segment(current, through: current).foregroundStyle(Theme.accent)
