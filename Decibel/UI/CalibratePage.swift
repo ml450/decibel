@@ -353,7 +353,7 @@ private struct MatchSession: View {
                 Text(phase == 0 ? (targets.count > 1 ? "\(index + 1) of \(targets.count)" : "") : "Pass \(phase) of 2")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
             }
-            .padding(.bottom, 4)
+            .padding(.bottom, 14)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(steps(ref: ref, this: this).enumerated()), id: \.offset) { n, step in
                     StepRow(number: n + 1, title: step.0, detail: step.1)
@@ -400,21 +400,21 @@ private struct MatchSession: View {
             ("Set both to the same volume",
              "Pick each headset in Sound in the menu bar. Turn it all the way down, then press volume up 8 times."),
             ("Wear one earcup of each",
-             "\(ref) over your left ear, \(this) over your right."),
+             "Left ear: \(ref)\nRight ear: \(this)"),
             ("Press Start", "You'll hear a soft, pulsing noise in both ears."),
         ]
         case 1: [
             ("Listen for where the sound sits",
              "When both are equally loud, it seems to come from the middle of your head."),
             ("Turn the wheel to centre it",
-             "Louder in your right ear? Turn up. Louder in your left? Turn down."),
+             "Louder in your right ear? Go to a higher number. Louder in your left? A lower one."),
             ("Press Swap Ears", "You'll do it once more with the headsets on the other ears."),
         ]
         default: [
             ("Swap the headsets",
-             "\(ref) over your right ear now, \(this) over your left."),
+             "Left ear: \(this)\nRight ear: \(ref)"),
             ("Centre the sound again",
-             "Louder in your left ear? Turn up. Louder in your right? Turn down."),
+             "Louder in your left ear? Go to a higher number. Louder in your right? A lower one."),
             ("Press Save", "Both rounds are averaged into \(this)'s offset."),
         ]
         }
