@@ -66,11 +66,21 @@ struct CalibratePage: View {
     private var choosing: some View {
         let all = headsets
         if all.count < 2 {
-            Card {
-                Text("Connect at least two headsets: one you trust, and one to calibrate.")
+            // Fills the tab like the two cards would, the message in the middle.
+            VStack(spacing: 10) {
+                DeviceIcon(symbol: "headphones", size: 64)
+                    .padding(.bottom, 4)
+                Text(all.isEmpty ? "No headsets connected" : "One more headset")
+                    .font(.system(size: 16, weight: .semibold))
+                Text("Connect two headsets: one you trust, and one to calibrate against it.")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 240)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
             let ref = all.first { $0.uid == referenceUID } ?? all[0]
             let others = all.filter { $0.uid != ref.uid }

@@ -72,7 +72,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let dark = !args.contains("light")
             NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            if args.contains("--demo"), let demo = try? DemoData.makeStore() {
+            if args.contains("--fresh"), let fresh = try? DemoData.makeFreshStore() {
+                model = AppModel(store: fresh)
+                model.isSnapshot = true
+                model.applyFresh()
+            } else if args.contains("--demo"), let demo = try? DemoData.makeStore() {
                 model = AppModel(store: demo)
                 model.isSnapshot = true
                 model.applyDemo()

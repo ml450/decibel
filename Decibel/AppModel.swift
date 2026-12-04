@@ -277,6 +277,16 @@ final class AppModel {
         connectedUIDs = [p.uid, DemoData.mac.uid]
     }
 
+    /// A first run with only the Mac's speakers, for `--snapshot --fresh`.
+    func applyFresh() {
+        profiles = Dictionary(uniqueKeysWithValues: ((try? store.devices()) ?? []).map { ($0.uid, $0) })
+        let p = DemoData.mac
+        device = OutputDevice(id: 0, uid: p.uid, name: p.name, transport: p.transport)
+        volume = VolumeInfo(scalar: 0.5, decibels: -14, muted: false, hasControl: true)
+        captureState = .running
+        connectedUIDs = [p.uid]
+    }
+
     /// The Arctis Nova Pro Omni on its GameHub, for `--snapshot --page gamehub`.
     func applyGameHubDemo() {
         let p = DeviceProfile(uid: "demo-omni", name: "Arctis Nova Pro Omni", transport: .usb,

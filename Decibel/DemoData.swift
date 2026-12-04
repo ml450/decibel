@@ -9,6 +9,14 @@ enum DemoData {
     static let display = DeviceProfile(uid: "demo-display", name: "Studio Display", transport: .usb,
                                        kind: .externalSpeakers, offset: 85, calibrated: false)
 
+    /// A first run: just the Mac's own speakers, nothing listened to yet (`--snapshot … --fresh`).
+    static func makeFreshStore() throws -> DecibelStore {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DecibelFresh-\(UUID().uuidString)")
+        let store = try DecibelStore(directory: dir)
+        try store.save(mac)
+        return store
+    }
+
     static func makeStore(now: Date = Date()) throws -> DecibelStore {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DecibelDemo-\(UUID().uuidString)")
         let store = try DecibelStore(directory: dir)

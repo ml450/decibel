@@ -7,18 +7,49 @@ struct PanelView: View {
     /// The content's height whenever it changes; the app sizes the popover to it.
     @MainActor static var onHeight: ((CGFloat) -> Void)?
 
+    /// In the popover: fill the window, footer on its bottom edge. The window's edge and the footer then
+    /// move as one while the window glides to a new height, instead of SwiftUI and AppKit each animating
+    /// one of them on their own timing. Snapshots leave it off and get the panel at its own height.
+    var fillsWindow = false
+
     @Environment(AppModel.self) private var model
     /// Height of the Hearing tab; the Loudness tab takes the same, so switching never resizes the panel.
     @State private var hearingHeight: CGFloat?
+    @State private var pagesHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
 
     /// Same soft fade-and-scale as the popover opening.
     private static let pageTransition = AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .top))
 
     var body: some View {
+        let panel = VStack(spacing: 0) {
+            pages
+                .fixedSize(horizontal: false, vertical: true)
+                .onHeightChange { pagesHeight = $0; report() }
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Divider()
+                FooterBar(showsSettings: model.page != .settings)
+            }
+            .onHeightChange { footerHeight = $0; report() }
+        }
+        .frame(width: Self.width)
+        // No background of our own: the popover's material (arrow included) shows through as one surface.
+        if fillsWindow { panel } else { panel.fixedSize(horizontal: false, vertical: true) }
+    }
+
+    /// The panel's own height (pages and footer), whatever the window is right now; the popover takes
+    /// it (see AppDelegate).
+    private func report() {
+        guard pagesHeight > 0, footerHeight > 0 else { return }   // both measured, not half a panel
+        Self.onHeight?(pagesHeight + footerHeight)
+    }
+
+    private var pages: some View {
         ZStack(alignment: .top) {
             switch model.page {
             case .home, .loudness, .calibrate:
-                // The two tabs share the tab bar and footer; only their content changes.
+                // The tabs share the tab bar; only their content changes.
                 VStack(spacing: 0) {
                     PanelTabs()
                         .padding(.horizontal, 12)
@@ -35,32 +66,19 @@ struct PanelView: View {
                         tab(CalibratePage().frame(height: hearingHeight, alignment: .top).frame(height: 0, alignment: .top), index: 2)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
-                    Divider()
-                    FooterBar()
                 }
                 .transition(Self.pageTransition)
             case .settings:
-                VStack(spacing: 0) {
-                    SettingsPage()
-                    Divider()
-                    FooterBar(showsSettings: false)
-                }
-                .transition(Self.pageTransition)
+                SettingsPage()
+                    .transition(Self.pageTransition)
             case .device(let uid):
-                // The device page keeps the footer (version and Settings), like the tabs.
-                VStack(spacing: 0) {
+                Group {
                     if let profile = model.profiles[uid] { DeviceEditPage(profile: profile) } else { HomePage() }
-                    Divider()
-                    FooterBar()
                 }
                 .transition(Self.pageTransition)
             }
         }
         .animation(.smooth(duration: 0.3), value: model.page)
-        .frame(width: Self.width)
-        .fixedSize(horizontal: false, vertical: true)
-        .onHeightChange { Self.onHeight?($0) }   // the popover takes this height (see AppDelegate)
-        // No background of our own: the popover's material (arrow included) shows through as one surface.
     }
 }
 
@@ -71,7 +89,7 @@ struct PanelView: View {
 struct PanelRoot: View {
     var body: some View {
         GeometryReader { geo in
-            PanelView().frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            PanelView(fillsWindow: true).frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
     }
 }
