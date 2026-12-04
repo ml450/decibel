@@ -46,7 +46,7 @@ struct PanelTabs: View {
         HStack(spacing: 0) {
             tab("Hearing", symbol: "ear", page: .home, interactive: interactive)
             tab("Loudness", symbol: "waveform", page: .loudness, live: model.loudnessRunning, interactive: interactive)
-            tab("Calibrate", symbol: "tuningfork", page: .calibrate, live: model.calibrating, interactive: interactive)
+            tab("Calibrate", symbol: "slider.horizontal.3", page: .calibrate, live: model.calibrating, interactive: interactive)
         }
     }
 

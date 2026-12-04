@@ -32,7 +32,7 @@ struct PanelView: View {
                         // when Hearing animates to a new height (Show hidden) the footer moves with it
                         // instead of jumping ahead to where it will end up.
                         tab(LoudnessTab().frame(height: hearingHeight).frame(height: 0, alignment: .top), index: 1)
-                        tab(CalibratePage().frame(height: hearingHeight).frame(height: 0, alignment: .top), index: 2)
+                        tab(CalibratePage().frame(height: hearingHeight, alignment: .top).frame(height: 0, alignment: .top), index: 2)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
                     Divider()

@@ -41,7 +41,9 @@ struct CalibratePage: View {
         guard !started else { return }
         started = true
         let wired = headsets.first { $0.transport == .builtIn }
-        referenceUID = model.calibrationReference.flatMap { model.profiles[$0.uid] != nil ? $0.uid : nil } ?? wired?.uid
+        // Wired headphones with a known model are the best reference; else the last one used.
+        let saved = model.calibrationReference.flatMap { r in headsets.contains { $0.uid == r.uid } ? r : nil }
+        referenceUID = saved?.model != nil ? saved?.uid : wired?.uid ?? saved?.uid
         applyPreselect()
     }
 
@@ -61,25 +63,37 @@ struct CalibratePage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            SectionCard(title: "Reference") {
-                VStack(spacing: 0) {
-                    ForEach(Array(headsets.enumerated()), id: \.element.uid) { index, p in
-                        if index > 0 { Divider() }
-                        referenceRow(p)
+            // Two columns, like picking items side by side: the one you trust on the left, the ones to
+            // match on the right.
+            let others = headsets.filter { $0.uid != referenceUID }
+            Card {
+                HStack(alignment: .top, spacing: 0) {
+                    column("Reference") {
+                        ForEach(headsets, id: \.uid) { p in
+                            tile(p, selected: referenceUID == p.uid, symbol: "largecircle.fill.circle", empty: "circle") {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    referenceUID = p.uid
+                                    chosen.remove(p.uid)
+                                }
+                            }
+                        }
                     }
-                    if let ref = referenceUID, let p = model.profiles[ref], p.transport == .builtIn {
-                        Divider()
-                        modelRow(p)
+                    Divider().padding(.horizontal, 10)
+                    column("Calibrate") {
+                        ForEach(others, id: \.uid) { p in
+                            let ticked = chosen.contains(p.uid)
+                            tile(p, selected: ticked, symbol: "checkmark.square.fill", empty: "square") {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    if ticked { chosen.remove(p.uid) } else { chosen.insert(p.uid) }
+                                }
+                            }
+                        }
                     }
                 }
-            }
-            let others = headsets.filter { $0.uid != referenceUID }
-            SectionCard(title: "Calibrate") {
-                VStack(spacing: 0) {
-                    ForEach(Array(others.enumerated()), id: \.element.uid) { index, p in
-                        if index > 0 { Divider() }
-                        targetRow(p)
-                    }
+                .fixedSize(horizontal: false, vertical: true)   // the divider would stretch it to the tab's height
+                if let ref = referenceUID, let p = model.profiles[ref], p.transport == .builtIn {
+                    Divider()
+                    modelRow(p)
                 }
             }
             let ready = targets
@@ -100,33 +114,36 @@ struct CalibratePage: View {
         headsets.map(\.uid).filter { chosen.contains($0) && $0 != referenceUID && isConnected($0) }
     }
 
-    private func referenceRow(_ p: DeviceProfile) -> some View {
-        let selected = referenceUID == p.uid
-        return Button {
-            withAnimation(.snappy(duration: 0.2)) {
-                referenceUID = p.uid
-                chosen.remove(p.uid)
-            }
-        } label: {
-            DeviceRow(profile: p) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(selected ? Theme.accent : Color.secondary)
-            }
+    private func column(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
+            content()
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func targetRow(_ p: DeviceProfile) -> some View {
-        let ticked = chosen.contains(p.uid)
-        return Button {
-            if ticked { chosen.remove(p.uid) } else { chosen.insert(p.uid) }
-        } label: {
-            DeviceRow(profile: p) {
-                Image(systemName: ticked ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 16))
-                    .foregroundStyle(ticked ? Theme.accent : Color.secondary)
+    /// A headset as a large tile: icon, name, offset; tinted with the accent when picked.
+    private func tile(_ p: DeviceProfile, selected: Bool, symbol: String, empty: String,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                DeviceIcon(symbol: p.symbol, size: 40)
+                Text(p.displayName).font(.system(size: 13, weight: .medium))
+                    .multilineTextAlignment(.center).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(Format.wheelValue(p.offset)) dB").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12).padding(.horizontal, 6)
+            .background(selected ? Theme.accent.opacity(0.16) : Color.primary.opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: selected ? symbol : empty)
+                    .font(.system(size: 14))
+                    .foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.6))
+                    .padding(7)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -155,27 +172,6 @@ struct CalibratePage: View {
             .fixedSize()
         }
         .frame(minHeight: 30)
-    }
-}
-
-/// A headset in the lists: icon, name, its offset, and the radio or checkbox on the right.
-private struct DeviceRow<Trailing: View>: View {
-    let profile: DeviceProfile
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack(spacing: 10) {
-            DeviceIcon(symbol: profile.symbol, size: 24)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(profile.displayName).font(.system(size: 13))
-                Text("\(Format.wheelValue(profile.offset)) dB")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
-            Spacer(minLength: 8)
-            trailing
-        }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
     }
 }
 
