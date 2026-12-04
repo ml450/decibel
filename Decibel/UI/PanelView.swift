@@ -53,6 +53,9 @@ struct PanelView: View {
         .animation(.smooth(duration: 0.3), value: model.page)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
+        // Pinned to the top: when the panel grows, the window takes its new height at once while the
+        // content animates into it. Centred, the content would sit low and then drift up (a bounce).
+        .frame(maxHeight: .infinity, alignment: .top)
         // No background of our own: the popover's material (arrow included) shows through as one surface.
     }
 }
@@ -738,15 +741,17 @@ private struct DevicesCard: View {
     /// "Show 2 hidden" / "Hide 2 hidden", under a divider like the rows above it.
     private func hiddenToggle(_ count: Int) -> some View {
         Button {
-            // The panel resizes in one step (no sliding rows, which made it bounce); the rows fade instead.
+            // Hiding: the rows fade out first, then the panel closes up in one step.
             var t = Transaction(); t.disablesAnimations = true
             if showHidden {
                 withAnimation(.easeIn(duration: 0.15)) { hiddenFade = 0 } completion: {
                     withTransaction(t) { showHidden = false; hiddenFade = 1 }
                 }
             } else {
-                withTransaction(t) { showHidden = true; hiddenFade = 0 }
-                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { hiddenFade = 1 } }
+                // The rows below slide down to make room while the hidden ones fade in.
+                withTransaction(t) { hiddenFade = 0 }
+                withAnimation(.smooth(duration: 0.35)) { showHidden = true }
+                withAnimation(.easeOut(duration: 0.35).delay(0.12)) { hiddenFade = 1 }
             }
         } label: {
             Text("\(showHidden ? "Hide" : "Show") \(count) hidden")
