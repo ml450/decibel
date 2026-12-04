@@ -74,24 +74,25 @@ struct DeviceEditPage: View {
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
                     VStack(alignment: .leading, spacing: 0) {
-                        // Reset sits in the card's top-right corner, level with the heading.
-                        HStack(spacing: 6) {
-                            Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                            if !atDefault {
-                                Button {
-                                    profile.offset = profile.kind.defaultOffset
-                                    profile.calibrated = false
-                                } label: {
-                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
-                                        .frame(width: 24, height: 22)
+                        // Reset sits in the card's top-right corner, level with the heading. An overlay, so
+                        // its taller hit area never changes the row's height (and the panel's).
+                        Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .trailing) {
+                                if !atDefault {
+                                    Button {
+                                        profile.offset = profile.defaultOffset
+                                        profile.calibrated = false
+                                    } label: {
+                                        Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
+                                            .frame(width: 24, height: 22)
+                                    }
+                                    .buttonStyle(IconButton())
+                                    .accessibilityLabel("Reset offset")
+                                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
                                 }
-                                .buttonStyle(IconButton())
-                                .accessibilityLabel("Reset offset")
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
                             }
-                        }
-                        .animation(.snappy(duration: 0.2), value: atDefault)
+                            .animation(.snappy(duration: 0.2), value: atDefault)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(Format.wheelValue(profile.offset))
                                 .font(.system(size: 30, weight: .semibold, design: .rounded))
@@ -105,14 +106,15 @@ struct DeviceEditPage: View {
                     if model.device?.uid == profile.uid {
                         VolumeCaption().padding(.top, -6)
                     }
-                    // Turned away from the default, a button over the marker makes this value the one
-                    // every untuned device of the kind uses (and where reset goes).
-                    ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
+                    // Turned away from the default, a button over the marker makes this value this
+                    // device's default: where the dot sits and reset goes.
+                    ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.defaultOffset)
                         .padding(.top, 24)
                         .overlay(alignment: .top) {
                             if !atDefault {
-                                Button("Use for All \(profile.kind.pluralTitle)") {
-                                    model.setDefaultOffset(profile.offset, for: profile.kind)
+                                Button("Set Default Offset") {
+                                    OffsetDefaults.shared.set(profile.offset == profile.kind.defaultOffset ? nil : profile.offset,
+                                                              for: profile.uid)
                                     profile.calibrated = false
                                 }
                                 .buttonStyle(TintedPill())
@@ -130,11 +132,11 @@ struct DeviceEditPage: View {
             .padding(12)
         }
         .onChange(of: profile.kind) { _, kind in
-            if !profile.calibrated { profile.offset = kind.defaultOffset }
+            if !profile.calibrated { profile.offset = profile.defaultOffset }
         }
         .onChange(of: profile.offset) { _, offset in
             // A hand-tuned value is remembered as such, so new defaults never overwrite it.
-            profile.calibrated = offset != profile.kind.defaultOffset
+            profile.calibrated = offset != profile.defaultOffset
         }
         .onChange(of: profile) { scheduleSave() }
         .onAppear { model.statsDevice = profile.uid }
@@ -191,7 +193,7 @@ struct DeviceEditPage: View {
         profile.customName = trimmed.isEmpty || trimmed == profile.name ? nil : trimmed
     }
 
-    private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }
+    private var atDefault: Bool { profile.offset == profile.defaultOffset }
 
     private var builtInSpeakers: Bool {
         DeviceProfile.guessKind(name: profile.name, transport: profile.transport) == .macSpeakers
@@ -295,7 +297,7 @@ private struct HeaderLevel: View {
     }
 }
 
-/// A small accent-tinted capsule, for an action offered in place (like "Use for All Headphones").
+/// A small accent-tinted capsule, for an action offered in place (like "Set Default Offset").
 private struct TintedPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

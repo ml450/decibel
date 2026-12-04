@@ -146,15 +146,17 @@ enum SelfTest {
             check("storage", false, error.localizedDescription)
         }
 
-        // A default offset the user picks replaces the built-in one, and can be taken back.
-        let defaults = OffsetDefaults.shared, kept = defaults.persists, before = defaults.custom[.headphones]
+        // A default offset set for one device is that device's only.
+        let defaults = OffsetDefaults.shared, kept = defaults.persists
         defaults.persists = false
-        defaults.set(93, for: .headphones)
-        let picked = DeviceKind.headphones.defaultOffset
-        defaults.set(nil, for: .headphones)
-        check("own default offset", picked == 93 && DeviceKind.headphones.defaultOffset == DeviceKind.headphones.builtInOffset,
-              "\(picked) → \(DeviceKind.headphones.defaultOffset)")
-        defaults.set(before, for: .headphones)
+        var one = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "selftest-a", name: "Test", transport: .bluetooth))
+        let other = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "selftest-b", name: "Test", transport: .bluetooth))
+        defaults.set(93, for: one.uid)
+        let picked = one.defaultOffset, others = other.defaultOffset
+        defaults.set(nil, for: one.uid)
+        one.offset = one.defaultOffset
+        check("own default offset per device", picked == 93 && others == other.kind.defaultOffset
+              && one.offset == one.kind.defaultOffset, "\(picked), other \(others)")
         defaults.persists = kept
 
         // 7. Loudness (EBU Tech 3341 reference cases)

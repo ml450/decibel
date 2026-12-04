@@ -226,14 +226,16 @@ final class AppModel {
         self.store = store
         profiles = Dictionary(uniqueKeysWithValues: ((try? store.devices()) ?? []).map { ($0.uid, $0) })
         // Speaker defaults used to describe music rather than full scale; move untouched profiles over.
-        for var p in profiles.values where !p.calibrated && p.offset == p.kind.previousDefaultOffset
+        for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
+            && p.offset == p.kind.previousDefaultOffset
             && p.offset != p.kind.defaultOffset {
             p.offset = p.kind.defaultOffset
             profiles[p.uid] = p
             try? store.save(p)
         }
         // SteelSeries Arctis headsets used to be taken for speakers.
-        for var p in profiles.values where !p.calibrated && p.kind == .externalSpeakers
+        for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
+            && p.kind == .externalSpeakers
             && DeviceProfile.guessKind(name: p.name, transport: p.transport) == .headphones {
             p.kind = .headphones
             p.offset = p.kind.defaultOffset
@@ -710,19 +712,6 @@ final class AppModel {
             }
         }
         onLiveChange?()
-    }
-
-    /// Makes `value` (or the built-in one, for `nil`) the default for `kind`; devices of that kind
-    /// still on the old default move with it, hand-tuned ones keep their value.
-    func setDefaultOffset(_ value: Double?, for kind: DeviceKind) {
-        let old = kind.defaultOffset
-        OffsetDefaults.shared.set(value, for: kind)
-        for var p in profiles.values where p.kind == kind && (!p.calibrated || p.offset == old) {
-            p.offset = kind.defaultOffset
-            p.calibrated = false
-            profiles[p.uid] = p
-            try? store.save(p)
-        }
     }
 
     func save(_ profile: DeviceProfile) {
