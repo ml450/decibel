@@ -128,35 +128,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        // We size the popover ourselves, from the panel's height. Left to the hosting controller, the
-        // content view grew before the window did, so the whole panel poked up past its top edge and then
-        // came back down (Show hidden). Growing: the window takes the new height at once and the panel
-        // animates down into it. Shrinking: the window waits until the panel has closed up, so nothing at
-        // the bottom (the footer) is cut off on the way.
+        // We size the popover ourselves, from the panel's height (see resizePanel). Left to the hosting
+        // controller, the content view grew before the window did, so the whole panel poked up past its
+        // top edge and then came back down (Show hidden).
         let host = NSHostingController(rootView: PanelRoot().environment(model))
         host.sizingOptions = []
         popover.contentViewController = host
         popover.contentSize = NSSize(width: PanelView.width,
                                      height: NSHostingView(rootView: PanelView().environment(model)).fittingSize.height)
-        PanelView.onHeight = { [weak self] height in
-            guard let self else { return }
-            self.pendingShrink?.cancel()
-            let apply = { [weak self] in
-                guard let self, abs(self.popover.contentSize.height - height) > 0.5 else { return }
-                // The new size and the panel laid out in it reach the screen together.
-                let view = self.popover.contentViewController?.view
-                view?.window?.disableScreenUpdatesUntilFlush()
-                self.popover.contentSize = NSSize(width: PanelView.width, height: height)
-                view?.layoutSubtreeIfNeeded()
-            }
-            if height < self.popover.contentSize.height - 0.5, self.popover.isShown {
-                let work = DispatchWorkItem(block: apply)
-                self.pendingShrink = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-            } else {
-                apply()
-            }
-        }
+        PanelView.onHeight = { [weak self] height in self?.resizePanel(to: height) }
 
         statusItem = StatusItemController()
         statusItem.onResize = { [weak self] in
@@ -253,7 +233,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    private var pendingShrink: DispatchWorkItem?
+    /// Where the window's height is heading while it glides there.
+    private var panelTarget: CGFloat?
+    private var panelChrome: CGFloat = 0
+
+    /// The window follows the panel's height. Closed, it just takes it. Open, its bottom edge glides there
+    /// with the same timing as the panel's own animations (top edge fixed under the menu bar), so the edge
+    /// moves with the rows instead of jumping ahead or snapping after them.
+    private func resizePanel(to height: CGFloat) {
+        let size = NSSize(width: PanelView.width, height: height)
+        guard popover.isShown, let window = popover.contentViewController?.view.window else {
+            panelTarget = nil
+            if abs(popover.contentSize.height - height) > 0.5 { popover.contentSize = size }
+            return
+        }
+        let current = panelTarget ?? popover.contentSize.height
+        guard abs(current - height) > 0.5 else { return }
+        // The window is the content plus the popover's arrow and edges; only the content part changes.
+        if panelTarget == nil { panelChrome = window.frame.height - popover.contentSize.height }
+        panelTarget = height
+        let chrome = panelChrome
+        var frame = window.frame
+        let newHeight = height + chrome
+        frame.origin.y = frame.maxY - newHeight
+        frame.size.height = newHeight
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.35
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1)   // like .smooth
+            ctx.allowsImplicitAnimation = true
+            window.animator().setFrame(frame, display: true)
+        }, completionHandler: { [weak self] in
+            guard let self, self.panelTarget == height else { return }
+            self.panelTarget = nil
+            // Tell the popover too (nothing moves: it's already that size), so it re-anchors at this height.
+            self.popover.contentSize = size
+        })
+    }
 
     func popoverWillShow(_ notification: Notification) {
         statusItem.holdWidth = true
