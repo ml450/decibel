@@ -1011,8 +1011,8 @@ private struct FooterStatus: View {
             case .checking:
                 Text("Checking for updates…").foregroundStyle(.secondary)
             case .upToDate:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text("Decibel \(Updater.displayVersion(updater.currentVersion)) is up to date")
+                // Quiet, like the plain version line it stands in for.
+                Text("Decibel \(Updater.displayVersion(updater.currentVersion)) is up to date").foregroundStyle(.secondary)
             case .available(let version):
                 // Just the text and Install: an icon as well said the same thing three times.
                 Text("Version \(Updater.displayVersion(version)) available")
