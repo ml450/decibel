@@ -441,7 +441,8 @@ final class PeriodScroller {
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { menuBar = start; dimmedExcept = start; restoreStart = nil }
         DispatchQueue.main.async {
-            PopupMenu.show([.init("Delete Listening from \(bucketLabel(start))", destructive: true) {
+            // Short, like Photos' "Delete": the picked-out bar already says which one.
+            PopupMenu.show([.init("Delete", symbol: "trash", destructive: true) {
                 confirmDelete(bucket)
             }], for: event)
             menuBar = nil
@@ -1007,12 +1008,15 @@ final class RightClickWatcher {
 enum PopupMenu {
     struct Item {
         let title: String
+        var symbol: String? = nil
         var destructive = false
         var enabled = true
         let action: () -> Void
 
-        init(_ title: String, destructive: Bool = false, enabled: Bool = true, action: @escaping () -> Void) {
+        init(_ title: String, symbol: String? = nil, destructive: Bool = false, enabled: Bool = true,
+             action: @escaping () -> Void) {
             self.title = title
+            self.symbol = symbol
             self.destructive = destructive
             self.enabled = enabled
             self.action = action
@@ -1029,6 +1033,11 @@ enum PopupMenu {
             entry.target = target
             entry.tag = index
             entry.isEnabled = item.enabled
+            if let symbol = item.symbol {
+                let config = NSImage.SymbolConfiguration(paletteColors: [item.destructive ? .systemRed : .labelColor])
+                entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(config)
+            }
             if item.destructive {
                 entry.attributedTitle = NSAttributedString(string: item.title, attributes: [
                     .foregroundColor: item.enabled ? NSColor.systemRed : NSColor.systemRed.withAlphaComponent(0.4),
