@@ -26,7 +26,11 @@ struct SettingsPage: View {
                 Card {
                     HStack(spacing: 8) {
                         UpdateButton()
-                        actionButton("Share") { ShareDecibel.showMenu() }
+                        actionButton("Share") { ShareDecibel.showMenu(below: shareFrame) }
+                            .background(GeometryReader { g in
+                                Color.clear.onAppear { shareFrame = g.frame(in: .global) }
+                                    .onChange(of: g.frame(in: .global)) { _, f in shareFrame = f }
+                            })
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                     }
                 }
@@ -41,6 +45,9 @@ struct SettingsPage: View {
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         SectionCard(title: title) { content() }
     }
+
+    /// Where the Share button is (window coordinates, from the top), so its menu opens under it.
+    @State private var shareFrame: CGRect = .zero
 
     /// Every button in Settings has this width, so they line up.
     static let buttonWidth: CGFloat = 100
@@ -72,6 +79,7 @@ struct SettingsPage: View {
 /// A row of colour dots, the last one a rainbow that opens a colour wheel; the panel recolours as you pick.
 private struct AccentPicker: View {
     @State private var appearance = Appearance.shared
+    @State private var hovered: AccentChoice?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -88,9 +96,15 @@ private struct AccentPicker: View {
                             }
                         }
                         .padding(3)
-                        .overlay(Circle().strokeBorder(selected ? choice.color : .clear, lineWidth: 2))
+                        // Picked: a ring in its colour. Under the pointer: a thin white ring fades in.
+                        .overlay(Circle().strokeBorder(selected ? choice.color : .white.opacity(hovered == choice ? 0.85 : 0),
+                                                       lineWidth: selected ? 2 : 1.5))
+                        .animation(.easeOut(duration: 0.15), value: hovered)
                         .frame(maxWidth: .infinity)
                         .contentShape(Circle())
+                        .onHover { inside in
+                            if inside { hovered = choice } else if hovered == choice { hovered = nil }
+                        }
                         .onTapGesture { withAnimation(.smooth(duration: 0.25)) { appearance.accent = choice } }
                 }
             }

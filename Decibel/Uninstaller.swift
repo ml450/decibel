@@ -78,18 +78,29 @@ enum ShareDecibel {
         NSPasteboard.general.setString(Uninstaller.downloadPage.absoluteString, forType: .string)
     }
 
-    /// Copy Link / Messages / Mail / AirDrop, beside the panel (level with the click) rather than on top of it.
-    static func showMenu() {
+    /// Copy Link / Messages / Mail / AirDrop, dropping down from under the Share button like any Mac menu.
+    /// `button` is the button's frame in the window, measured from the top (SwiftUI's global space).
+    static func showMenu(below button: CGRect) {
         let menu = NSMenu()
         menu.addItem(ClosureMenuItem("Copy Link") { copyLink() })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Messages") { share(via: .composeMessage) })
         menu.addItem(ClosureMenuItem("Mail") { share(via: .composeEmail) })
         menu.addItem(ClosureMenuItem("AirDrop") { share(via: .sendViaAirDrop) })
-        let click = NSEvent.mouseLocation
-        let panel = NSApp.keyWindow?.frame
-        let point = panel.map { NSPoint(x: $0.maxX + 6, y: click.y + 12) } ?? click
-        menu.popUp(positioning: nil, at: point, in: nil)
+        guard let host = NSApp.keyWindow?.contentView.flatMap(hostingView(in:)), button != .zero else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            return
+        }
+        // SwiftUI's global space is the hosting view's, measured from its top; the point is the menu's
+        // top-left, just under the button.
+        let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4
+        menu.popUp(positioning: nil, at: NSPoint(x: button.minX, y: y), in: host)
+    }
+
+    private static func hostingView(in view: NSView) -> NSView? {
+        if String(describing: type(of: view)).hasPrefix("NSHostingView") { return view }
+        for sub in view.subviews { if let found = hostingView(in: sub) { return found } }
+        return nil
     }
 
     static func share(via name: NSSharingService.Name) {
