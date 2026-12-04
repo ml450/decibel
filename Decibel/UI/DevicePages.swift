@@ -276,7 +276,7 @@ private struct VolumeCaption: View {
     private func value(_ v: VolumeInfo) -> String {
         if v.muted { return "Muted" }
         guard let db = v.decibels else { return "Off" }
-        let text = db > -0.5 ? "Full volume" : "−\(Int((-db).rounded())) dB"
+        let text = db > -0.5 ? "Full volume" : "-\(Int((-db).rounded())) dB"   // a short dash reads better here
         return v.source == .typicalCurve ? "≈ " + text : text
     }
 
@@ -284,7 +284,7 @@ private struct VolumeCaption: View {
         switch v.source {
         case .macOS: "From macOS"
         case .typicalCurve: "Typical curve"
-        case .hardware: unknown ? "Change it once to set it" : "Set on the GameHub"
+        case .hardware: unknown ? "Change it once to set it" : "GameHub"
         case .fixed: "Assumed full"
         }
     }

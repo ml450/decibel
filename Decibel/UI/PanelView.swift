@@ -164,12 +164,10 @@ struct LevelsCard: View {
     private static let restoreDuration = 0.45
     /// The bar being reset: it shakes while its menu and the "are you sure" are open, like an app icon
     /// about to be deleted on the iPhone.
-    @State private var shaking: Date?
+    /// The bar whose menu is open: it stays picked out until the menu (and its alert) close.
+    @State private var menuBar: Date?
     /// While a bar shakes: the pointer is on its trash badge (a click there resets; anywhere else stops it).
-    @State private var badgeHovered = false
-    @State private var clickAway = EventWatcher()
     @State private var rightClicks = RightClickWatcher()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -214,9 +212,8 @@ struct LevelsCard: View {
             .foregroundStyle(.secondary)
             .padding(.top, -6)
 
-            TimelineView(.animation(paused: restoreStart == nil && shaking == nil)) { timeline in
+            TimelineView(.animation(paused: restoreStart == nil)) { timeline in
             let level = colourLevel(at: timeline.date)
-            let shake = shakeOffset(at: timeline.date)
             Chart {
                 ForEach(slots(s, range), id: \.self) { d in
                     BarMark(x: .value("Time", d, unit: range.bucket),
@@ -230,20 +227,17 @@ struct LevelsCard: View {
                     let dim = dimmedExcept != nil && dimmedExcept != b.start
                     let width: MarkDimension = range == .sixMonths || range == .year ? .automatic : .ratio(0.55)
                     let colour = b.avgDB >= 80 ? Theme.loud : Theme.accent
-                    let offset = shaking == b.start ? shake : .zero
                     BarMark(x: .value("Time", b.start, unit: range.bucket),
                             yStart: .value("Floor", 30), yEnd: .value("Average", top), width: width)
                         .foregroundStyle(colour)
                         .opacity(dim ? 0.35 : 1)
                         .cornerRadius(4)
-                        .offset(offset)
                     // After hovering, full colour fills the dimmed bars from the bottom up.
                     BarMark(x: .value("Time", b.start, unit: range.bucket),
                             yStart: .value("Floor", 30), yEnd: .value("Colour", dim ? min(top, level) : 30),
                             width: width)
                         .foregroundStyle(colour)
                         .cornerRadius(4)
-                        .offset(offset)
                 }
                 RuleMark(y: .value("Limit", 80))
                     .foregroundStyle(Theme.loud.opacity(0.55))
@@ -270,10 +264,6 @@ struct LevelsCard: View {
                                 selection = nil
                             }
                         }
-                    if let shaking, let bucket = s.buckets.first(where: { $0.start == shaking }),
-                       let spot = badgeSpot(bucket, range: range, proxy: proxy, geo: geo) {
-                        trashBadge(bucket).position(spot)
-                    }
                 }
             }
             }
@@ -293,7 +283,7 @@ struct LevelsCard: View {
             .onHover { inside in
                 if inside {
                     startScrolling()
-                    rightClicks.start { startShaking($0) }
+                    rightClicks.start { openBarMenu($0) }
                 } else {
                     scroller.stop()
                     rightClicks.stop()
@@ -302,7 +292,6 @@ struct LevelsCard: View {
             .onDisappear {
                 scroller.stop()
                 rightClicks.stop()
-                stopShaking()
             }
         }
         .onChange(of: selection) {
@@ -313,18 +302,13 @@ struct LevelsCard: View {
             if publishesHover, model.hoveredBucket != start {
                 withAnimation(.snappy(duration: 0.2)) { model.hoveredBucket = start }
             }
-            var t = Transaction(); t.disablesAnimations = true
+            guard menuBar == nil else { return }   // the bar with the open menu stays picked out
             if let start {
                 // Hovering: dim the others at once.
+                var t = Transaction(); t.disablesAnimations = true
                 withTransaction(t) { dimmedExcept = start; restoreStart = nil }
-            } else if dimmedExcept != nil, restoreStart == nil {
-                // Let go: the colour rises back, then the dimming ends. Only this round's timer may end it.
-                let began = Date()
-                withTransaction(t) { restoreStart = began }
-                DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDuration + 0.05) {
-                    guard restoreStart == began else { return }
-                    withTransaction(t) { dimmedExcept = nil; restoreStart = nil }
-                }
+            } else {
+                releaseDimming()
             }
         }
         // Leaving the card always lets go of the hovered day.
@@ -448,80 +432,48 @@ final class PeriodScroller {
         return 30 + 80 * (1 - pow(1 - p, 3))
     }
 
-    /// A gentle wobble, like iPhone icons in edit mode: half a point each way.
-    private func shakeOffset(at date: Date) -> CGSize {
-        guard shaking != nil, !reduceMotion else { return .zero }
-        let phase = date.timeIntervalSinceReferenceDate * 2 * .pi * 3.2
-        return CGSize(width: 0.6 * sin(phase), height: 0.25 * sin(phase + .pi / 2))
-    }
-
-    /// Right-click a bar with listening to forget it (a day of testing, say): like an app on the iPhone, it
-    /// shakes and gets a red trash badge. Clicking the badge asks, then resets; any other click or Esc stops it.
-    private func startShaking(_ event: NSEvent) -> Bool {
+    /// Right-click a bar with listening, like a photo in Photos: the bar stays picked out (the others dimmed)
+    /// while a menu offers to delete it, and an alert asks first.
+    private func openBarMenu(_ event: NSEvent) -> Bool {
         guard let date = selection, summary.interval.contains(date), date <= Date(),
               let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
-              summary.buckets.contains(where: { $0.start == start }) else { return false }
-        withAnimation(.snappy(duration: 0.2)) { shaking = start }
-        clickAway.start([.leftMouseDown, .rightMouseDown, .keyDown]) { event in
-            if event.type == .keyDown {
-                guard event.keyCode == 53 else { return event }   // Esc
-                stopShaking()
-                return nil
-            }
-            if !badgeHovered { stopShaking() }
-            return event
+              let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { menuBar = start; dimmedExcept = start; restoreStart = nil }
+        DispatchQueue.main.async {
+            PopupMenu.show([.init("Delete Listening from \(bucketLabel(start))", destructive: true) {
+                confirmDelete(bucket)
+            }], for: event)
+            menuBar = nil
+            // Back to normal the usual way, unless the pointer is over a bar again.
+            if selection == nil { releaseDimming() }
         }
         return true
     }
 
-    private func stopShaking() {
-        clickAway.stop()
-        badgeHovered = false
-        withAnimation(.snappy(duration: 0.2)) { shaking = nil }
-    }
-
-    /// The badge sits on the bar's top edge, kept inside the chart.
-    private func badgeSpot(_ b: Bucket, range: TimeRange, proxy: ChartProxy, geo: GeometryProxy) -> CGPoint? {
-        guard let plotFrame = proxy.plotFrame,
-              let interval = Calendar.current.dateInterval(of: range.bucket, for: b.start),
-              let x = proxy.position(forX: interval.start.addingTimeInterval(interval.duration / 2)),
-              let y = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
-        let plot = geo[plotFrame]
-        return CGPoint(x: plot.minX + x, y: max(12, plot.minY + y))
-    }
-
-    private func trashBadge(_ bucket: Bucket) -> some View {
-        Button { confirmReset(bucket) } label: {
-            Image(systemName: "trash.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.red))
-                .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
-                .scaleEffect(badgeHovered ? 1.1 : 1)
-                .contentShape(Circle())
+    /// The colour rises back into the dimmed bars, then the dimming ends. Only this round's timer may end it.
+    private func releaseDimming() {
+        guard dimmedExcept != nil, restoreStart == nil else { return }
+        var t = Transaction(); t.disablesAnimations = true
+        let began = Date()
+        withTransaction(t) { restoreStart = began }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDuration + 0.05) {
+            guard restoreStart == began else { return }
+            withTransaction(t) { dimmedExcept = nil; restoreStart = nil }
         }
-        .buttonStyle(.plain)
-        .onHover { badgeHovered = $0 }
-        .animation(.snappy(duration: 0.15), value: badgeHovered)
-        .transition(.scale(scale: 0.3).combined(with: .opacity))
-        .help("Reset \(bucketLabel(bucket.start))")
-        .accessibilityLabel("Reset \(bucketLabel(bucket.start))")
     }
 
-    private func confirmReset(_ bucket: Bucket) {
-        clickAway.stop()
-        defer { stopShaking() }
+    private func confirmDelete(_ bucket: Bucket) {
         let range = model.range
         guard let interval = Calendar.current.dateInterval(of: range.bucket, for: bucket.start) else { return }
         let name = device.flatMap { model.profiles[$0]?.displayName }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Reset \(Self.describe(interval, bucket: range.bucket))?"
+        alert.messageText = "Delete listening from \(Self.describe(interval, bucket: range.bucket))?"
         alert.informativeText = "Decibel forgets the \(Format.duration(bucket.seconds)) of listening recorded then"
             + (name.map { " on \($0)" } ?? "") + ", at \(Format.db(bucket.avgDB)) dB on average. This can't be undone."
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Reset").hasDestructiveAction = true
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         withAnimation(.smooth(duration: 0.3)) { model.resetListening(in: interval, device: device) }
@@ -683,6 +635,8 @@ private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
     @State private var showHidden = false
     @State private var toggleHovered = false
+    /// Hidden rows fade in after the panel has grown, and out before it shrinks, so it never bounces.
+    @State private var hiddenFade = 1.0
     /// The row under the pointer, and the one whose menu is open (it gets a ring, like in the Finder).
     @State private var hoveredRow: String?
     @State private var menuRow: String?
@@ -724,6 +678,8 @@ private struct DevicesCard: View {
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
+                let fades = p.hidden && p.uid != model.device?.uid
+                Group {
                 if index > 0 { Divider().padding(.leading, 34) }
                 if renaming == p.uid {
                     row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
@@ -740,11 +696,13 @@ private struct DevicesCard: View {
                     .accessibilityAction(named: p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
                     .accessibilityAction(named: "Remove") { confirmRemove(p) }
                 }
+                }
+                .opacity(fades ? hiddenFade : 1)
             }
             if hiddenCount > 0 {
+                Divider().padding(.leading, 34)
                 hiddenToggle(hiddenCount)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 2)
             }
         }
         .onHover { inside in
@@ -756,27 +714,28 @@ private struct DevicesCard: View {
         }
     }
 
-    /// "2 hidden · Show", like Reminders' "3 Completed · Show": says what's tucked away, and the word
-    /// says what a click does (an icon alone read as "hide this card").
+    /// "Show 2 hidden" / "Hide 2 hidden", under a divider like the rows above it.
     private func hiddenToggle(_ count: Int) -> some View {
-        HStack(spacing: 4) {
-            Text("\(count) hidden").foregroundStyle(.tertiary)
-            Text("·").foregroundStyle(.tertiary)
-            Button {
-                // No animation: the panel resizes in one step, so it doesn't bounce while rows slide in.
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { showHidden.toggle() }
-            } label: {
-                Text(showHidden ? "Hide" : "Show")
-                    .foregroundStyle(Theme.accent)
-                    .opacity(toggleHovered ? 0.7 : 1)
-                    .contentShape(Rectangle())
+        Button {
+            // The panel resizes in one step (no sliding rows, which made it bounce); the rows fade instead.
+            var t = Transaction(); t.disablesAnimations = true
+            if showHidden {
+                withAnimation(.easeIn(duration: 0.15)) { hiddenFade = 0 } completion: {
+                    withTransaction(t) { showHidden = false; hiddenFade = 1 }
+                }
+            } else {
+                withTransaction(t) { showHidden = true; hiddenFade = 0 }
+                DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { hiddenFade = 1 } }
             }
-            .buttonStyle(.plain)
-            .onHover { toggleHovered = $0 }
-            .animation(.easeOut(duration: 0.12), value: toggleHovered)
-            .help(showHidden ? "Hide hidden devices" : "Show \(count) hidden \(count == 1 ? "device" : "devices")")
+        } label: {
+            Text("\(showHidden ? "Hide" : "Show") \(count) hidden")
+                .foregroundStyle(Theme.accent)
+                .opacity(toggleHovered ? 0.7 : 1)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .onHover { toggleHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: toggleHovered)
         .font(.system(size: 12, weight: .medium))
     }
 
@@ -1034,22 +993,6 @@ final class RightClickWatcher {
             guard event.type == .rightMouseDown || event.modifierFlags.contains(.control) else { return event }
             return handler(event) ? nil : event
         }
-    }
-
-    func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-    }
-}
-
-/// A local event monitor that can be started and stopped; the handler returns the event, or nil to swallow it.
-@MainActor
-final class EventWatcher {
-    private var monitor: Any?
-
-    func start(_ mask: NSEvent.EventTypeMask, _ handler: @escaping (NSEvent) -> NSEvent?) {
-        stop()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: handler)
     }
 
     func stop() {
