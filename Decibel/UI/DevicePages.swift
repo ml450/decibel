@@ -67,18 +67,20 @@ struct DeviceEditPage: View {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
                 }
                 Card {
-                    HStack(alignment: .firstTextBaseline) {
+                    // Same layout as the other cards: the heading at the top left, the value top right.
+                    HStack(alignment: .top) {
                         // Reset sits by the label, where it stays put whatever the value's width.
-                        HStack(spacing: 8) {
-                            Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)   // like the other cards' headings
+                        HStack(spacing: 6) {
+                            Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             if !atDefault {
+                                // Just the arrow, on the heading's line, so the row never changes height.
                                 Button {
                                     profile.offset = profile.kind.defaultOffset
                                     profile.calibrated = false
                                 } label: {
                                     Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
                                 }
-                                .buttonStyle(.pill(round: true, diameter: 24))
+                                .buttonStyle(IconButton())
                                 .help("Reset to \(Format.wheelValue(profile.kind.defaultOffset)) dB, the default for \(profile.kind.label.lowercased())")
                                 .accessibilityLabel("Reset offset")
                                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
@@ -94,14 +96,13 @@ struct DeviceEditPage: View {
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
-                    .frame(minHeight: 26)   // room for Reset, so the row doesn't grow when it shows
                     .animation(.snappy(duration: 0.2), value: atDefault)
                     .help("How loud a full-scale signal is at maximum volume, in dB(A). The dot on the wheel is the default for \(profile.kind.label.lowercased()).")
-                    ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
+                    // The volume the estimate uses, as a caption like the one under Average.
                     if model.device?.uid == profile.uid {
-                        Divider()
-                        VolumeSourceRow()
+                        VolumeCaption()
                     }
+                    ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
                 }
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
@@ -143,7 +144,7 @@ struct DeviceEditPage: View {
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { startRename() }
                 .contextMenu {
-                    Button("Rename…") { startRename() }
+                    Button("Rename") { startRename() }
                     if profile.customName != nil {
                         Button("Use “\(profile.name)”") { profile.customName = nil }
                     }
@@ -223,6 +224,27 @@ private struct KindIcon: View {
     }
 }
 
+/// A bare symbol: grey, brighter under the pointer, dimmer while pressed.
+private struct IconButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        IconButtonBody(configuration: configuration)
+    }
+
+    private struct IconButtonBody: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(hovering ? Color.primary : Color.secondary)
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.12), value: hovering)
+        }
+    }
+}
+
 /// Shrinks a touch while pressed.
 private struct PressScale: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -232,26 +254,41 @@ private struct PressScale: ButtonStyle {
     }
 }
 
-/// What the estimate takes as the device's volume, and where that comes from.
-private struct VolumeSourceRow: View {
+/// What the estimate takes as the device's volume, and where that comes from: "🔊 −28 dB · Set on the GameHub".
+private struct VolumeCaption: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let v = model.volume
-        HStack {
-            Text("Volume")
-            Spacer()
-            Text(value(v)).foregroundStyle(.secondary).monospacedDigit()
+        let unknown = v.source == .fixed || (v.source == .hardware && model.gameHub.attenuation == nil)
+        HStack(spacing: 5) {
+            Image(systemName: v.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            Text(unknown ? "Volume unknown" : value(v)).monospacedDigit()
+                .contentTransition(.numericText())
+            Text("·").foregroundStyle(.tertiary)
+            Text(source(v, unknown: unknown))
         }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.snappy(duration: 0.2), value: v.decibels)
         .help(note(v))
     }
 
     private func value(_ v: VolumeInfo) -> String {
-        if v.source == .fixed || (v.source == .hardware && model.gameHub.attenuation == nil) { return "Unknown" }
         if v.muted { return "Muted" }
         guard let db = v.decibels else { return "Off" }
-        let text = db > -0.5 ? "Full" : "−\(Int((-db).rounded())) dB"
+        let text = db > -0.5 ? "Full volume" : "−\(Int((-db).rounded())) dB"
         return v.source == .typicalCurve ? "≈ " + text : text
+    }
+
+    private func source(_ v: VolumeInfo, unknown: Bool) -> String {
+        switch v.source {
+        case .macOS: "From macOS"
+        case .typicalCurve: "Typical curve"
+        case .hardware: unknown ? "Change it once to set it" : "Set on the GameHub"
+        case .fixed: "Assumed full"
+        }
     }
 
     private func note(_ v: VolumeInfo) -> String {

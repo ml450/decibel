@@ -157,8 +157,16 @@ struct LevelsCard: View {
     @State private var dragOffset: CGFloat = 0
     /// The bar that was hovered last; the others stay dimmed until their colour has risen back.
     @State private var dimmedExcept: Date?
-    /// Where the returning colour has reached (30 = bottom of the bars, 110 = top).
-    @State private var colourLevel = 30.0
+    /// When the colour started rising back into the dimmed bars (nil = not rising). The level is worked
+    /// out per frame from this, not animated by Charts, so hovering in and out fast can't leave a bar
+    /// stuck half-coloured.
+    @State private var restoreStart: Date?
+    private static let restoreDuration = 0.45
+    /// The bar being reset: it shakes while its menu and the "are you sure" are open, like an app icon
+    /// about to be deleted on the iPhone.
+    @State private var shaking: Date?
+    @State private var rightClicks = RightClickWatcher()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -203,6 +211,9 @@ struct LevelsCard: View {
             .foregroundStyle(.secondary)
             .padding(.top, -6)
 
+            TimelineView(.animation(paused: restoreStart == nil && shaking == nil)) { timeline in
+            let level = colourLevel(at: timeline.date)
+            let shake = shakeOffset(at: timeline.date)
             Chart {
                 ForEach(slots(s, range), id: \.self) { d in
                     BarMark(x: .value("Time", d, unit: range.bucket),
@@ -216,17 +227,20 @@ struct LevelsCard: View {
                     let dim = dimmedExcept != nil && dimmedExcept != b.start
                     let width: MarkDimension = range == .sixMonths || range == .year ? .automatic : .ratio(0.55)
                     let colour = b.avgDB >= 80 ? Theme.loud : Theme.accent
+                    let offset = shaking == b.start ? shake : .zero
                     BarMark(x: .value("Time", b.start, unit: range.bucket),
                             yStart: .value("Floor", 30), yEnd: .value("Average", top), width: width)
                         .foregroundStyle(colour)
                         .opacity(dim ? 0.35 : 1)
                         .cornerRadius(4)
+                        .offset(offset)
                     // After hovering, full colour fills the dimmed bars from the bottom up.
                     BarMark(x: .value("Time", b.start, unit: range.bucket),
-                            yStart: .value("Floor", 30), yEnd: .value("Colour", dim ? min(top, colourLevel) : 30),
+                            yStart: .value("Floor", 30), yEnd: .value("Colour", dim ? min(top, level) : 30),
                             width: width)
                         .foregroundStyle(colour)
                         .cornerRadius(4)
+                        .offset(offset)
                 }
                 RuleMark(y: .value("Limit", 80))
                     .foregroundStyle(Theme.loud.opacity(0.55))
@@ -255,11 +269,6 @@ struct LevelsCard: View {
                         }
                 }
             }
-            // Right-click a bar to forget it (a day of testing, say), after asking.
-            .contextMenu {
-                if let selected {
-                    Button("Reset \(bucketLabel(selected.start))…") { confirmReset(selected) }
-                }
             }
             .frame(height: 104)
             .overlay {
@@ -277,11 +286,16 @@ struct LevelsCard: View {
             .onHover { inside in
                 if inside {
                     startScrolling()
+                    rightClicks.start { resetMenu($0) }
                 } else {
                     scroller.stop()
+                    rightClicks.stop()
                 }
             }
-            .onDisappear { scroller.stop() }
+            .onDisappear {
+                scroller.stop()
+                rightClicks.stop()
+            }
         }
         .onChange(of: selection) {
             let start = selection.flatMap { date -> Date? in
@@ -291,16 +305,17 @@ struct LevelsCard: View {
             if publishesHover, model.hoveredBucket != start {
                 withAnimation(.snappy(duration: 0.2)) { model.hoveredBucket = start }
             }
+            var t = Transaction(); t.disablesAnimations = true
             if let start {
                 // Hovering: dim the others at once.
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { dimmedExcept = start; colourLevel = 30 }
-            } else if dimmedExcept != nil {
-                withAnimation(.easeOut(duration: 0.45)) { colourLevel = 110 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    guard selection == nil else { return }
-                    var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { dimmedExcept = nil; colourLevel = 30 }
+                withTransaction(t) { dimmedExcept = start; restoreStart = nil }
+            } else if dimmedExcept != nil, restoreStart == nil {
+                // Let go: the colour rises back, then the dimming ends. Only this round's timer may end it.
+                let began = Date()
+                withTransaction(t) { restoreStart = began }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDuration + 0.05) {
+                    guard restoreStart == began else { return }
+                    withTransaction(t) { dimmedExcept = nil; restoreStart = nil }
                 }
             }
         }
@@ -417,6 +432,34 @@ final class PeriodScroller {
     }
 
     private func bucketLabel(_ date: Date) -> String { Format.bucketLabel(date, range: model.range) }
+
+    /// Where the returning colour has reached: 30 (bottom of the bars) to 110 (top), easing out.
+    private func colourLevel(at date: Date) -> Double {
+        guard let restoreStart else { return 30 }
+        let p = min(1, max(0, date.timeIntervalSince(restoreStart) / Self.restoreDuration))
+        return 30 + 80 * (1 - pow(1 - p, 3))
+    }
+
+    /// A quick wobble, a point or so each way.
+    private func shakeOffset(at date: Date) -> CGSize {
+        guard shaking != nil, !reduceMotion else { return .zero }
+        let phase = date.timeIntervalSinceReferenceDate * 2 * .pi * 4.5
+        return CGSize(width: 1.4 * sin(phase), height: 0.6 * sin(phase * 2 + .pi / 3))
+    }
+
+    /// Right-click a bar with listening to forget it (a day of testing, say): it shakes while the menu, and
+    /// the "are you sure" after it, are open.
+    private func resetMenu(_ event: NSEvent) -> Bool {
+        guard let date = selection, summary.interval.contains(date), date <= Date(),
+              let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
+              let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
+        shaking = start
+        DispatchQueue.main.async {   // let it start shaking before the menu opens
+            PopupMenu.show([.init("Reset", destructive: true) { confirmReset(bucket) }], for: event)
+            shaking = nil
+        }
+        return true
+    }
 
     private func confirmReset(_ bucket: Bucket) {
         let range = model.range
@@ -590,6 +633,10 @@ private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
     @State private var showHidden = false
     @State private var toggleHovered = false
+    /// The row under the pointer, and the one whose menu is open (it gets a ring, like in the Finder).
+    @State private var hoveredRow: String?
+    @State private var menuRow: String?
+    @State private var rightClicks = RightClickWatcher()
     /// The device being renamed in place, and the name typed so far.
     @State private var renaming: String?
     @State private var draft = ""
@@ -637,10 +684,20 @@ private struct DevicesCard: View {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { menu(p) }
+                    .background { if menuRow == p.uid { menuRing } }
+                    .onHover { inside in
+                        if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
+                    }
+                    .accessibilityAction(named: "Rename") { startRename(p) }
+                    .accessibilityAction(named: p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
+                    .accessibilityAction(named: "Remove") { confirmRemove(p) }
                 }
             }
         }
+        .onHover { inside in
+            if inside { rightClicks.start { openMenu($0) } } else { rightClicks.stop() }
+        }
+        .onDisappear { rightClicks.stop() }
         .onChange(of: nameFocused) { _, focused in
             if !focused, renaming != nil { commitRename() }   // clicking elsewhere keeps the name
         }
@@ -708,23 +765,40 @@ private struct DevicesCard: View {
         .opacity(dimmed ? 0.45 : 1)
     }
 
-    /// Right-click: rename, hide, remove. The device in use can't be hidden or removed (it's right there).
-    @ViewBuilder
-    private func menu(_ p: DeviceProfile) -> some View {
+    /// Marks the device the open menu is about, like the Finder's ring around a right-clicked file.
+    private var menuRing: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Theme.accent.opacity(0.12))
+            .strokeBorder(Theme.accent, lineWidth: 2)
+            .padding(.horizontal, -6)
+            .padding(.vertical, -4)
+    }
+
+    /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
+    /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
+    private func openMenu(_ event: NSEvent) -> Bool {
+        guard let uid = hoveredRow, renaming == nil, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
-        Button("Rename…") {
-            draft = p.displayName
-            renaming = p.uid
-            DispatchQueue.main.async { nameFocused = true }
-        }
+        var items: [PopupMenu.Item] = [.init("Rename") { startRename(p) }]
         if p.customName != nil {
-            Button("Use “\(p.name)”") { model.rename(p.uid, to: "") }
+            items.append(.init("Use “\(p.name)”") { model.rename(p.uid, to: "") })
         }
-        Button(p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
-            .disabled(inUse && !p.hidden)
-        Divider()
-        Button("Remove…", role: .destructive) { confirmRemove(p) }
-            .disabled(inUse)
+        items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
+            withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
+        })
+        items.append(.init("Remove", destructive: true, enabled: !inUse) { confirmRemove(p) })
+        menuRow = uid
+        DispatchQueue.main.async {   // draw the ring before the menu opens
+            PopupMenu.show(items, for: event)
+            menuRow = nil
+        }
+        return true
+    }
+
+    private func startRename(_ p: DeviceProfile) {
+        draft = p.displayName
+        renaming = p.uid
+        DispatchQueue.main.async { nameFocused = true }
     }
 
     private func commitRename() {
@@ -888,5 +962,74 @@ private struct UpdateButton: View {
             .help("Install update")
             .transition(.scale.combined(with: .opacity))
         }
+    }
+}
+
+// MARK: Right-click menus
+
+/// Right-clicks (and Control-clicks) while the pointer is over a view. The handler returns true when it
+/// took the click (it opens its own menu), so nothing else sees it.
+@MainActor
+final class RightClickWatcher {
+    private var monitor: Any?
+
+    func start(_ handler: @escaping (NSEvent) -> Bool) {
+        stop()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
+            guard event.type == .rightMouseDown || event.modifierFlags.contains(.control) else { return event }
+            return handler(event) ? nil : event
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+
+/// AppKit context menus, for what SwiftUI's can't do: destructive items in red, and knowing exactly when
+/// the menu is open (`show` returns once it has closed and the chosen item has run).
+@MainActor
+enum PopupMenu {
+    struct Item {
+        let title: String
+        var destructive = false
+        var enabled = true
+        let action: () -> Void
+
+        init(_ title: String, destructive: Bool = false, enabled: Bool = true, action: @escaping () -> Void) {
+            self.title = title
+            self.destructive = destructive
+            self.enabled = enabled
+            self.action = action
+        }
+    }
+
+    static func show(_ items: [Item], for event: NSEvent) {
+        guard let view = event.window?.contentView else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let target = Target()
+        for (index, item) in items.enumerated() {
+            let entry = NSMenuItem(title: item.title, action: #selector(Target.choose(_:)), keyEquivalent: "")
+            entry.target = target
+            entry.tag = index
+            entry.isEnabled = item.enabled
+            if item.destructive {
+                entry.attributedTitle = NSAttributedString(string: item.title, attributes: [
+                    .foregroundColor: item.enabled ? NSColor.systemRed : NSColor.systemRed.withAlphaComponent(0.4),
+                    .font: NSFont.menuFont(ofSize: 0),
+                ])
+            }
+            menu.addItem(entry)
+        }
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+        // Run the choice after the menu has gone, so an alert it opens doesn't sit on top of the menu.
+        if let chosen = target.chosen { items[chosen].action() }
+    }
+
+    private final class Target: NSObject {
+        var chosen: Int?
+        @objc func choose(_ sender: NSMenuItem) { chosen = sender.tag }
     }
 }
