@@ -124,6 +124,18 @@ enum SelfTest {
             let dose = try store.weeklyDose(now: now)
             let expectedDose = Dose.fraction(seconds: 90, db: 70) + Dose.fraction(seconds: 60, db: 90)
             check("rolling 7-day dose", abs(dose - expectedDose) < 1e-9, String(format: "%.4f%%", dose * 100))
+
+            var renamed = profile
+            renamed.customName = "My AirPods"
+            renamed.hidden = true
+            try store.save(renamed)
+            let back = try store.devices().first { $0.uid == profile.uid }
+            check("custom name and hidden kept", back?.displayName == "My AirPods" && back?.hidden == true
+                  && back?.name == profile.name, back?.displayName ?? "missing")
+            try store.deleteDevice(mac.uid)
+            let after = try store.summary(for: .week, now: now)
+            check("removing a device forgets its history", try store.devices().count == 1
+                  && after.devices[mac.uid] == nil && after.seconds == 90, "\(after.seconds) s left")
         } catch {
             check("storage", false, error.localizedDescription)
         }

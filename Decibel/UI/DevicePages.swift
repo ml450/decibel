@@ -43,7 +43,7 @@ struct DeviceEditPage: View {
                 HStack(spacing: 10) {
                     DeviceIcon(symbol: profile.symbol, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(profile.name).font(.headline).lineLimit(1)
+                        Text(profile.displayName).font(.headline).lineLimit(1)
                         Text(profile.transport.label).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)

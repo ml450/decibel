@@ -527,6 +527,11 @@ private struct RangeFrames: PreferenceKey {
 
 private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
+    @State private var showHidden = false
+    /// The device being renamed in place, and the name typed so far.
+    @State private var renaming: String?
+    @State private var draft = ""
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         let periodUsage = model.summary.devices
@@ -538,10 +543,15 @@ private struct DevicesCard: View {
         let rank = { (p: DeviceProfile) -> Int in
             p.uid == model.device?.uid ? 0 : model.connectedUIDs.contains(p.uid) ? 1 : 2
         }
-        let rows = model.profiles.values
+        let listed = model.profiles.values
             .filter { periodUsage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid }
+        // Hidden ones only while asked for, or while in use.
+        let hiddenCount = listed.filter { $0.hidden && $0.uid != model.device?.uid }.count
+        let rows = listed
+            .filter { !$0.hidden || showHidden || $0.uid == model.device?.uid }
             .sorted {
-                (rank($1), periodUsage[$0.uid]?.seconds ?? 0, $1.name) > (rank($0), periodUsage[$1.uid]?.seconds ?? 0, $0.name)
+                (rank($1), periodUsage[$0.uid]?.seconds ?? 0, $1.displayName)
+                    > (rank($0), periodUsage[$1.uid]?.seconds ?? 0, $0.displayName)
             }
 
         Card {
@@ -556,34 +566,102 @@ private struct DevicesCard: View {
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 if index > 0 { Divider().padding(.leading, 34) }
-                Button { model.page = .device(p.uid) } label: {
-                    HStack(spacing: 10) {
-                        DeviceIcon(symbol: p.symbol, size: 24)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(p.name).font(.callout.weight(.medium)).lineLimit(1)
-                            connectionLabel(p)
-                        }
-                        Spacer()
-                        if let u = usage[p.uid] {
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text("\(Format.db(u.avgDB)) dB")
-                                    .font(.system(.callout, design: .rounded).weight(.semibold))
-                                    .foregroundStyle(u.avgDB >= 80 ? Theme.loud : .primary)
-                                    .contentTransition(.numericText(value: u.avgDB))
-                                Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
-                                    .contentTransition(.numericText(value: u.seconds))
-                            }
-                        } else {
-                            Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
-                        }
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                if renaming == p.uid {
+                    row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
+                } else {
+                    Button { model.page = .device(p.uid) } label: {
+                        row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
-                    .contentShape(Rectangle())
-                    .opacity(rank(p) == 2 ? 0.45 : 1)
+                    .buttonStyle(.plain)
+                    .contextMenu { menu(p) }
                 }
-                .buttonStyle(.plain)
+            }
+            if hiddenCount > 0 {
+                Button(showHidden ? "Hide hidden devices" : "Show \(hiddenCount) hidden") {
+                    withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
             }
         }
+        .onChange(of: nameFocused) { _, focused in
+            if !focused, renaming != nil { commitRename() }   // clicking elsewhere keeps the name
+        }
+    }
+
+    private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
+        HStack(spacing: 10) {
+            DeviceIcon(symbol: p.symbol, size: 24)
+            VStack(alignment: .leading, spacing: 0) {
+                if renaming == p.uid {
+                    TextField(p.name, text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(.callout.weight(.medium))
+                        .focused($nameFocused)
+                        .onSubmit { commitRename() }
+                        .onExitCommand { renaming = nil }
+                } else {
+                    Text(p.displayName).font(.callout.weight(.medium)).lineLimit(1)
+                }
+                connectionLabel(p)
+            }
+            Spacer()
+            if let u {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(Format.db(u.avgDB)) dB")
+                        .font(.system(.callout, design: .rounded).weight(.semibold))
+                        .foregroundStyle(u.avgDB >= 80 ? Theme.loud : .primary)
+                        .contentTransition(.numericText(value: u.avgDB))
+                    Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
+                        .contentTransition(.numericText(value: u.seconds))
+                }
+            } else {
+                Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
+            }
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+        .opacity(dimmed ? 0.45 : 1)
+    }
+
+    /// Right-click: rename, hide, remove. The device in use can't be hidden or removed (it's right there).
+    @ViewBuilder
+    private func menu(_ p: DeviceProfile) -> some View {
+        let inUse = p.uid == model.device?.uid
+        Button("Rename…") {
+            draft = p.displayName
+            renaming = p.uid
+            DispatchQueue.main.async { nameFocused = true }
+        }
+        if p.customName != nil {
+            Button("Use “\(p.name)”") { model.rename(p.uid, to: "") }
+        }
+        Button(p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
+            .disabled(inUse && !p.hidden)
+        Divider()
+        Button("Remove…", role: .destructive) { confirmRemove(p) }
+            .disabled(inUse)
+    }
+
+    private func commitRename() {
+        guard let uid = renaming else { return }
+        renaming = nil
+        model.rename(uid, to: draft)
+    }
+
+    private func confirmRemove(_ p: DeviceProfile) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Remove “\(p.displayName)”?"
+        alert.informativeText = "Decibel forgets this device and deletes its listening history. This can't be undone. "
+            + "To keep its history, hide it instead."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        withAnimation(.smooth(duration: 0.25)) { model.remove(p.uid) }
     }
 }
 

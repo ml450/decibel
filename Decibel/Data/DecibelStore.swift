@@ -55,28 +55,44 @@ final class DecibelStore {
             );
             CREATE INDEX IF NOT EXISTS minutes_device_ts ON minutes(device_uid, ts);
             """)
+        // Added in 2.8; older versions ignore the extra columns.
+        var columns: Set<String> = []
+        try db.query("PRAGMA table_info(devices)") { r in columns.insert(r.string(1)) }
+        if !columns.contains("custom_name") { try db.execute("ALTER TABLE devices ADD COLUMN custom_name TEXT") }
+        if !columns.contains("hidden") { try db.execute("ALTER TABLE devices ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0") }
     }
 
     // MARK: Devices
 
     func devices() throws -> [DeviceProfile] {
         var out: [DeviceProfile] = []
-        try db.query("SELECT uid, name, transport, kind, offset_db, calibrated FROM devices") { r in
+        try db.query("SELECT uid, name, transport, kind, offset_db, calibrated, custom_name, hidden FROM devices") { r in
+            let custom = r.string(6)
             out.append(DeviceProfile(uid: r.string(0), name: r.string(1),
                                      transport: Transport(rawValue: r.string(2)) ?? .other,
                                      kind: DeviceKind(rawValue: r.string(3)) ?? .externalSpeakers,
-                                     offset: r.double(4), calibrated: r.int(5) != 0))
+                                     offset: r.double(4), calibrated: r.int(5) != 0,
+                                     customName: custom.isEmpty ? nil : custom, hidden: r.int(7) != 0))
         }
         return out
     }
 
     func save(_ p: DeviceProfile) throws {
         try db.run("""
-            INSERT INTO devices (uid, name, transport, kind, offset_db, calibrated) VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO devices (uid, name, transport, kind, offset_db, calibrated, custom_name, hidden)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(uid) DO UPDATE SET name = excluded.name, transport = excluded.transport,
-                kind = excluded.kind, offset_db = excluded.offset_db, calibrated = excluded.calibrated
+                kind = excluded.kind, offset_db = excluded.offset_db, calibrated = excluded.calibrated,
+                custom_name = excluded.custom_name, hidden = excluded.hidden
             """, [.text(p.uid), .text(p.name), .text(p.transport.rawValue), .text(p.kind.rawValue),
-                  .double(p.offset), .int(p.calibrated ? 1 : 0)])
+                  .double(p.offset), .int(p.calibrated ? 1 : 0), p.customName.map { .text($0) } ?? .null,
+                  .int(p.hidden ? 1 : 0)])
+    }
+
+    /// Forgets a device: its profile and every minute listened on it.
+    func deleteDevice(_ uid: String) throws {
+        try db.run("DELETE FROM minutes WHERE device_uid = ?", [.text(uid)])
+        try db.run("DELETE FROM devices WHERE uid = ?", [.text(uid)])
     }
 
     // MARK: Minutes

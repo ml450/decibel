@@ -717,6 +717,35 @@ final class AppModel {
         do { try store.save(profile) } catch { log.error("Saving profile failed: \(error.localizedDescription, privacy: .public)") }
     }
 
+    /// An empty name, or the system's own, goes back to the system's.
+    func rename(_ uid: String, to newName: String) {
+        guard var p = profiles[uid] else { return }
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        p.customName = trimmed.isEmpty || trimmed == p.name ? nil : trimmed
+        if p != profiles[uid] { save(p) }
+    }
+
+    func setHidden(_ uid: String, _ hidden: Bool) {
+        guard var p = profiles[uid], p.hidden != hidden else { return }
+        p.hidden = hidden
+        save(p)
+    }
+
+    /// Forgets a device and its listening history. Not the one in use: it would be back at once.
+    func remove(_ uid: String) {
+        guard uid != device?.uid, profiles[uid] != nil else { return }
+        flush()
+        pending = pending.filter { $0.key.uid != uid }
+        do { try store.deleteDevice(uid) } catch {
+            log.error("Removing device failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        profiles[uid] = nil
+        firstListeningLoaded = false
+        if page == .device(uid) { page = .home }
+        reloadStats()
+    }
+
 
     // MARK: Persistence & stats
 

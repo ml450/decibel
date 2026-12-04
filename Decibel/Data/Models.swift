@@ -48,8 +48,14 @@ struct DeviceProfile: Identifiable, Equatable {
     var kind: DeviceKind
     var offset: Double
     var calibrated: Bool
+    /// The user's own name for it, shown instead of the system's (nil = the system's).
+    var customName: String? = nil
+    /// Left out of the Devices list (its listening still counts).
+    var hidden = false
 
     var id: String { uid }
+
+    var displayName: String { customName ?? name }
 
     var symbol: String {
         let n = name.lowercased()

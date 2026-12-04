@@ -34,7 +34,7 @@ struct DeviceTile: View {
         Card {
             LiveLevel()
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.device?.name ?? "No output device")
+                Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 Text(model.currentProfile?.kind.label ?? " ")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)

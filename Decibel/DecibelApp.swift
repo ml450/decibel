@@ -274,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             statusItem?.update(text: "!", color: .systemOrange, toolTip: "Decibel needs audio access")
         } else if model.showLevelInMenuBar, let spl = model.liveSPL {
             statusItem?.update(text: String(format: "%.0f", spl), color: Theme.levelNSColor(spl),
-                               toolTip: String(format: "%.0f dB(A) on %@", spl, model.device?.name ?? ""))
+                               toolTip: String(format: "%.0f dB(A) on %@", spl, model.currentProfile?.displayName ?? model.device?.name ?? ""))
         } else {
             // Sound on but a quiet second: keep the box. Muted or nothing playing: back to the ear.
             let keep = model.showLevelInMenuBar && model.captureState == .running && !model.volume.isSilent
