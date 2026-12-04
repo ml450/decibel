@@ -48,6 +48,11 @@ struct CalibratePage: View {
         let saved = model.calibrationReference.flatMap { r in headsets.contains { $0.uid == r.uid } ? r : nil }
         referenceUID = saved?.model != nil ? saved?.uid : wired?.uid ?? saved?.uid
         applyPreselect()
+        // `--snapshot --page calibrate wired match [pass1|pass2]`: the matching card, for design checks.
+        if model.isSnapshot, CommandLine.arguments.contains("match"),
+           let other = headsets.first(where: { $0.uid != referenceUID }) {
+            queue = [other.uid]
+        }
     }
 
     private func applyPreselect() {
@@ -300,12 +305,19 @@ private struct MatchSession: View {
     @State private var problem: String?
     @State private var timer: Timer?
 
+    private var snapshotPhase: Int {
+        let args = CommandLine.arguments
+        return args.contains("pass2") ? 2 : args.contains("pass1") ? 1 : 0
+    }
+
     private var profile: DeviceProfile? { targets.indices.contains(index) ? model.profiles[targets[index]] : nil }
 
     var body: some View {
         Group {
             if let profile {
-                let devices = OutputDeviceMonitor.outputDevices()
+                let devices = model.isSnapshot
+                    ? [reference, profile].map { OutputDevice(id: 0, uid: $0.uid, name: $0.name, transport: $0.transport) }
+                    : OutputDeviceMonitor.outputDevices()
                 if let refDevice = devices.first(where: { $0.uid == reference.uid }),
                    let device = devices.first(where: { $0.uid == profile.uid }) {
                     matching(profile: profile, refDevice: refDevice, device: device)
@@ -319,6 +331,7 @@ private struct MatchSession: View {
                 }
             }
         }
+        .onAppear { if model.isSnapshot { phase = snapshotPhase; value = profile?.offset ?? 100 } }
         // No noise from a tab you've left or a closed panel.
         .onChange(of: model.page) { if model.page != .calibrate { finish(save: false) } }
         .onChange(of: model.panelCloses) { finish(save: false) }
@@ -328,19 +341,27 @@ private struct MatchSession: View {
     @ViewBuilder
     private func matching(profile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) -> some View {
         let ref = reference.displayName, this = profile.displayName
-        Card {
-            HStack {
-                Text(this).font(Theme.cardHeading).foregroundStyle(.secondary)
-                Spacer()
-                if targets.count > 1 {
-                    Text("\(index + 1) of \(targets.count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        return Card {
+            // What's being calibrated, big, and against what: no doubt which headset the wheel sets.
+            HStack(spacing: 10) {
+                DeviceIcon(symbol: profile.symbol, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(this).font(.system(size: 16, weight: .semibold))
+                    Text("Calibrating against \(ref)").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Text(phase == 0 ? (targets.count > 1 ? "\(index + 1) of \(targets.count)" : "") : "Pass \(phase) of 2")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .padding(.bottom, 4)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(steps(ref: ref, this: this).enumerated()), id: \.offset) { n, step in
+                    StepRow(number: n + 1, title: step.0, detail: step.1)
                 }
             }
-            Text(instruction(ref: ref, this: this))
-                .font(.system(size: 13))
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
-                .animation(.smooth(duration: 0.2), value: phase)
+            .id(phase)
+            .transition(.opacity)
+            .animation(.smooth(duration: 0.25), value: phase)
             if phase > 0 {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -348,11 +369,15 @@ private struct MatchSession: View {
                             .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
                             .contentTransition(.numericText(value: value))
                         Text("dB").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(this) offset").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     .animation(.snappy(duration: 0.2), value: value)
-                    Text(problem ?? "Turn up if \(this) sounds louder.")
-                        .font(.caption).foregroundStyle(problem == nil ? Color.secondary : Theme.loud)
+                    if let problem {
+                        Text(problem).font(.system(size: 12)).foregroundStyle(Theme.loud)
+                    }
                 }
+                .padding(.top, 4)
                 ValueWheel(value: $value, range: 40...140, step: 0.5, marker: profile.offset)
             }
             HStack(spacing: 8) {
@@ -363,15 +388,33 @@ private struct MatchSession: View {
                 }
                 .buttonStyle(.pill(.prominent, wide: true))
             }
+            .padding(.top, 4)
         }
         .onChange(of: value) { update(profile: profile, refDevice: refDevice, device: device) }
     }
 
-    private func instruction(ref: String, this: String) -> String {
+    /// What to do now, one step at a time.
+    private func steps(ref: String, this: String) -> [(String, String)] {
         switch phase {
-        case 0: "Put one earcup of \(ref) on one ear and one of \(this) on the other. Pulsed noise plays in both; you make them equally loud."
-        case 1: "\(ref) on your left ear, \(this) on your right. Turn the wheel until the sound sits in the middle of your head."
-        default: "Now swap: \(ref) on your right ear, \(this) on your left, and centre it again."
+        case 0: [
+            ("Set the same volume on both",
+             "In Sound in the menu bar, pick each headset in turn, turn it all the way down, then press volume up 8 times."),
+            ("Put them on, one earcup each",
+             "\(ref) on your left ear, \(this) on your right."),
+            ("Press Start", "A soft noise pulses in both ears."),
+        ]
+        case 1: [
+            ("\(ref) left, \(this) right", "One earcup of each, as you have them now."),
+            ("Turn the wheel until the sound is in the middle",
+             "If it pulls towards \(this), turn up. Towards \(ref), turn down."),
+            ("Press Swap Ears", "Then you'll do it once more the other way round."),
+        ]
+        default: [
+            ("Swap ears now", "\(ref) on your right ear, \(this) on your left."),
+            ("Centre the sound again with the wheel",
+             "If it pulls towards \(this), turn up. Towards \(ref), turn down."),
+            ("Press Save", "The two passes are averaged into \(this)'s offset."),
+        ]
         }
     }
 
@@ -444,5 +487,27 @@ private struct MatchSession: View {
         phase = 0
         firstPass = nil
         problem = nil
+    }
+}
+
+/// "① Title" with a line of detail under it.
+private struct StepRow: View {
+    let number: Int
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Theme.accent))
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
