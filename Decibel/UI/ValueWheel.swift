@@ -26,10 +26,10 @@ struct ValueWheel: View {
                                          .init(color: .black, location: 0.86), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
             .overlay(alignment: .top) {
+                // Flat accent, like the bars and pills elsewhere: no gradient or glow.
                 Capsule()
-                    .fill(Theme.accent.gradient)
+                    .fill(Theme.accent)
                     .frame(width: 3, height: 24)
-                    .shadow(color: Theme.accent.opacity(0.5), radius: 3)
                     .padding(.top, 1)
             }
             .frame(height: 40)
