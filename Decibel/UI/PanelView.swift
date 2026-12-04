@@ -692,6 +692,9 @@ private struct DevicesCard: View {
     @State private var renaming: String?
     @State private var draft = ""
     @FocusState private var nameFocused: Bool
+    /// Ends the rename on a click outside the field (macOS keeps a text field focused otherwise).
+    @State private var nameHovered = false
+    @State private var clickAway = EventWatcher()
 
     var body: some View {
         let periodUsage = model.summary.devices
@@ -798,7 +801,8 @@ private struct DevicesCard: View {
                         .font(.callout.weight(.medium))
                         .focused($nameFocused)
                         .onSubmit { commitRename() }
-                        .onExitCommand { renaming = nil }
+                        .onExitCommand { clickAway.stop(); renaming = nil }
+                        .onHover { nameHovered = $0 }
                 } else {
                     Text(p.displayName).font(.callout.weight(.medium)).lineLimit(1)
                 }
@@ -862,9 +866,14 @@ private struct DevicesCard: View {
         draft = p.displayName
         renaming = p.uid
         DispatchQueue.main.async { nameFocused = true }
+        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
+            if !nameHovered { DispatchQueue.main.async { if renaming != nil { commitRename() } } }
+            return event
+        }
     }
 
     private func commitRename() {
+        clickAway.stop()
         guard let uid = renaming else { return }
         renaming = nil
         model.rename(uid, to: draft)
@@ -1042,6 +1051,22 @@ final class RightClickWatcher {
             guard event.type == .rightMouseDown || event.modifierFlags.contains(.control) else { return event }
             return handler(event) ? nil : event
         }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+
+/// A local event monitor that can be started and stopped; the handler returns the event, or nil to swallow it.
+@MainActor
+final class EventWatcher {
+    private var monitor: Any?
+
+    func start(_ mask: NSEvent.EventTypeMask, _ handler: @escaping (NSEvent) -> NSEvent?) {
+        stop()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: handler)
     }
 
     func stop() {

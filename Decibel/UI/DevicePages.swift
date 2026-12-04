@@ -33,6 +33,10 @@ struct DeviceEditPage: View {
     @State private var editingName = false
     @State private var nameDraft = ""
     @FocusState private var nameFocused: Bool
+    /// A click outside the name field ends the rename: clicking empty space in the panel doesn't take the
+    /// focus away from a text field on macOS, so the cursor would otherwise stay.
+    @State private var nameHovered = false
+    @State private var clickAway = EventWatcher()
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
@@ -119,6 +123,7 @@ struct DeviceEditPage: View {
         .onChange(of: profile) { scheduleSave() }
         .onAppear { model.statsDevice = profile.uid }
         .onDisappear {
+            if editingName { commitName() }
             save()
             if model.statsDevice == profile.uid { model.statsDevice = nil }
         }
@@ -133,10 +138,12 @@ struct DeviceEditPage: View {
                 .font(.headline)
                 .focused($nameFocused)
                 .onSubmit { commitName() }
-                .onExitCommand { editingName = false }
+                .onExitCommand { clickAway.stop(); editingName = false }
                 .onChange(of: nameFocused) { _, focused in
                     if !focused, editingName { commitName() }   // clicking elsewhere keeps the name
                 }
+                .onHover { nameHovered = $0 }
+                .onDisappear { clickAway.stop() }
         } else {
             Text(profile.displayName).font(.headline).lineLimit(1)
                 .contentShape(Rectangle())
@@ -155,9 +162,14 @@ struct DeviceEditPage: View {
         nameDraft = profile.displayName
         editingName = true
         DispatchQueue.main.async { nameFocused = true }
+        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
+            if !nameHovered { DispatchQueue.main.async { if editingName { commitName() } } }
+            return event
+        }
     }
 
     private func commitName() {
+        clickAway.stop()
         editingName = false
         let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         profile.customName = trimmed.isEmpty || trimmed == profile.name ? nil : trimmed
