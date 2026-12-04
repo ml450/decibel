@@ -35,8 +35,11 @@ struct PanelView: View {
                 .transition(Self.pageTransition)
             case .settings: SettingsPage().transition(Self.pageTransition)
             case .device(let uid):
-                Group {
+                // The device page keeps the footer (version and Settings), like the tabs.
+                VStack(spacing: 0) {
                     if let profile = model.profiles[uid] { DeviceEditPage(profile: profile) } else { HomePage() }
+                    Divider()
+                    FooterBar()
                 }
                 .transition(Self.pageTransition)
             }
@@ -562,7 +565,10 @@ private struct FooterBar: View {
     private var controls: some View {
         UpdateButton()
 
-        Button { model.page = .settings } label: {
+        Button {
+            model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
+            model.page = .settings
+        } label: {
             FooterIcon(symbol: "gearshape", size: 16)
         }
         .buttonStyle(.borderless)
