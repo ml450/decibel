@@ -370,7 +370,7 @@ private struct MatchSession: View {
                             .contentTransition(.numericText(value: value))
                         Text("dB").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                         Spacer()
-                        Text("\(this) offset").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text("Offset for \(this)").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     .animation(.snappy(duration: 0.2), value: value)
                     if let problem {
@@ -397,23 +397,25 @@ private struct MatchSession: View {
     private func steps(ref: String, this: String) -> [(String, String)] {
         switch phase {
         case 0: [
-            ("Set the same volume on both",
-             "In Sound in the menu bar, pick each headset in turn, turn it all the way down, then press volume up 8 times."),
-            ("Put them on, one earcup each",
-             "\(ref) on your left ear, \(this) on your right."),
-            ("Press Start", "A soft noise pulses in both ears."),
+            ("Match the volumes",
+             "Open Sound in the menu bar and select each headset in turn. Turn it all the way down, then press volume up 8 times. With both at the same volume, the two are much easier to compare."),
+            ("Wear one earcup of each",
+             "\(ref) over your left ear, \(this) over your right."),
+            ("Press Start", "You'll hear a soft, pulsing noise in both ears."),
         ]
         case 1: [
-            ("\(ref) left, \(this) right", "One earcup of each, as you have them now."),
-            ("Turn the wheel until the sound is in the middle",
-             "If it pulls towards \(this), turn up. Towards \(ref), turn down."),
-            ("Press Swap Ears", "Then you'll do it once more the other way round."),
+            ("Listen for where the sound sits",
+             "When both are equally loud, it seems to come from the middle of your head."),
+            ("Turn the wheel to centre it",
+             "Louder in your right ear? Turn up. Louder in your left? Turn down."),
+            ("Press Swap Ears", "You'll do it once more with the headsets on the other ears."),
         ]
         default: [
-            ("Swap ears now", "\(ref) on your right ear, \(this) on your left."),
-            ("Centre the sound again with the wheel",
-             "If it pulls towards \(this), turn up. Towards \(ref), turn down."),
-            ("Press Save", "The two passes are averaged into \(this)'s offset."),
+            ("Swap the headsets",
+             "\(ref) over your right ear now, \(this) over your left."),
+            ("Centre the sound again",
+             "Louder in your left ear? Turn up. Louder in your right? Turn down."),
+            ("Press Save", "Both rounds are averaged into \(this)'s offset."),
         ]
         }
     }

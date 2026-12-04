@@ -83,7 +83,21 @@ struct DeviceProfile: Identifiable, Equatable {
 
     var displayName: String { customName ?? name }
     /// Where reset goes and the wheel's dot sits: the default set for this device, else its kind's.
-    var defaultOffset: Double { OffsetDefaults.shared.custom[uid] ?? kind.defaultOffset }
+    var defaultOffset: Double { OffsetDefaults.shared.custom[uid] ?? modelDefault }
+
+    /// The measured offset for this model when Decibel knows it, else its kind's.
+    var modelDefault: Double {
+        kind == .headphones ? Self.knownOffset(name: name) ?? kind.defaultOffset : kind.defaultOffset
+    }
+
+    /// Headsets matched by ear against a Beyerdynamic DT 990 PRO 250 Ω (114.5 dB from its spec sheet on
+    /// a Mac's headphone jack), with the Calibrate tab.
+    static func knownOffset(name: String) -> Double? {
+        let n = name.lowercased()
+        if n.contains("bose qc ultra") || n.contains("quietcomfort ultra") { return 106 }
+        if n.contains("arctis nova pro") { return 100 }
+        return nil
+    }
 
     var symbol: String {
         let n = name.lowercased()
@@ -96,7 +110,9 @@ struct DeviceProfile: Identifiable, Equatable {
     static func automatic(for device: OutputDevice) -> DeviceProfile {
         let kind = guessKind(name: device.name, transport: device.transport)
         return DeviceProfile(uid: device.uid, name: device.name, transport: device.transport,
-                             kind: kind, offset: kind.defaultOffset, calibrated: false)
+                             kind: kind, offset: kind == .headphones ? knownOffset(name: device.name) ?? kind.defaultOffset
+                                                                      : kind.defaultOffset,
+                             calibrated: false)
     }
 
     static func guessKind(name: String, transport: Transport) -> DeviceKind {

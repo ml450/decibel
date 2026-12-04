@@ -116,7 +116,7 @@ struct DeviceEditPage: View {
                         .overlay(alignment: .top) {
                             if !atDefault {
                                 Button("Save Offset") {
-                                    OffsetDefaults.shared.set(profile.offset == profile.kind.defaultOffset ? nil : profile.offset,
+                                    OffsetDefaults.shared.set(profile.offset == profile.modelDefault ? nil : profile.offset,
                                                               for: profile.uid)
                                     profile.calibrated = false
                                 }

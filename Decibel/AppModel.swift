@@ -233,12 +233,19 @@ final class AppModel {
             profiles[p.uid] = p
             try? store.save(p)
         }
+        // Headsets whose offset has since been measured: untouched profiles take the measured value.
+        for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
+            && p.kind == .headphones && p.offset == p.kind.defaultOffset && p.offset != p.modelDefault {
+            p.offset = p.modelDefault
+            profiles[p.uid] = p
+            try? store.save(p)
+        }
         // SteelSeries Arctis headsets used to be taken for speakers.
         for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
             && p.kind == .externalSpeakers
             && DeviceProfile.guessKind(name: p.name, transport: p.transport) == .headphones {
             p.kind = .headphones
-            p.offset = p.kind.defaultOffset
+            p.offset = p.modelDefault
             profiles[p.uid] = p
             try? store.save(p)
         }

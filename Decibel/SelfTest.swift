@@ -229,6 +229,9 @@ enum SelfTest {
         check("DT 990 PRO 80 Ω offset", ReferenceHeadphones.dt990Pro80.offset == 112, "\(ReferenceHeadphones.dt990Pro80.offset) dB")
         let fullScale = LevelMeter.dbfs(of: [sine(1000, amplitude: 1, seconds: 1, sampleRate: sr)])
         check("full-scale sine reads −3 dBFS", abs(fullScale + 3.01) < 0.05, String(format: "%.2f dBFS", fullScale))
+        check("measured model offsets", DeviceProfile.knownOffset(name: "Bose QC Ultra 2 HP - INR") == 106
+              && DeviceProfile.knownOffset(name: "Arctis Nova Pro Omni") == 100
+              && DeviceProfile.knownOffset(name: "WH-1000XM5") == nil, "Bose 106, Arctis 100")
         check("match noise level", MatchPlayer.noiseLevel > -40 && MatchPlayer.noiseLevel < -10,
               String(format: "%.1f dBFS(A)", MatchPlayer.noiseLevel))
 
