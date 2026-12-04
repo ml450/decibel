@@ -1,86 +1,194 @@
 import SwiftUI
 
-/// Getting a headset's offset right. Wired headphones on the Mac's jack are worked out from their model
-/// and become the reference; any other headset is matched against that reference by ear.
+/// The Calibrate tab: matching headsets against one you trust. Pick the reference (wired headphones get
+/// their offset from the spec sheet), tick the headsets to calibrate, then match each by ear with one
+/// earcup of each on.
 struct CalibratePage: View {
     @Environment(AppModel.self) private var model
-    let uid: String
+
+    @State private var referenceUID: String?
+    @State private var chosen: Set<String> = []
+    /// The headsets being matched, in order; empty while choosing.
+    @State private var queue: [String] = []
+    @State private var started = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            PageHeader(title: "Calibrate")
-            Divider()
-            VStack(alignment: .leading, spacing: 10) {
-                if let profile = model.profiles[uid] {
-                    if Self.isWired(profile) {
-                        ReferencePicker(profile: profile)
-                    } else {
-                        MatchCard(profile: profile)
+        VStack(alignment: .leading, spacing: 10) {
+            if let ref = referenceUID, !queue.isEmpty, let refProfile = model.profiles[ref] {
+                MatchSession(reference: refProfile, targets: queue) {
+                    withAnimation(.smooth(duration: 0.3)) { queue = [] }
+                }
+                .transition(.opacity)
+            } else {
+                choosing.transition(.opacity)
+            }
+        }
+        .padding(12)
+        .onAppear(perform: setUp)
+        // The tab stays laid out, so a device page's Calibrate button arrives here as a change.
+        .onChange(of: model.calibratePreselect) { applyPreselect() }
+    }
+
+    /// Connected headsets: only those can play the noise.
+    private var headsets: [DeviceProfile] {
+        model.profiles.values.filter { $0.kind == .headphones && !$0.hidden && isConnected($0.uid) }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+
+    private func isConnected(_ uid: String) -> Bool { model.connectedUIDs.contains(uid) || model.device?.uid == uid }
+
+    private func setUp() {
+        guard !started else { return }
+        started = true
+        let wired = headsets.first { $0.transport == .builtIn }
+        referenceUID = model.calibrationReference.flatMap { model.profiles[$0.uid] != nil ? $0.uid : nil } ?? wired?.uid
+        applyPreselect()
+    }
+
+    private func applyPreselect() {
+        guard let p = model.calibratePreselect else { return }
+        model.calibratePreselect = nil
+        guard queue.isEmpty, p != referenceUID, model.profiles[p] != nil else { return }
+        chosen.insert(p)
+    }
+
+    @ViewBuilder
+    private var choosing: some View {
+        if headsets.count < 2 {
+            Card {
+                Text("Connect at least two headsets: one you trust, and one to calibrate.")
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            SectionCard(title: "Reference") {
+                VStack(spacing: 0) {
+                    ForEach(Array(headsets.enumerated()), id: \.element.uid) { index, p in
+                        if index > 0 { Divider() }
+                        referenceRow(p)
+                    }
+                    if let ref = referenceUID, let p = model.profiles[ref], p.transport == .builtIn {
+                        Divider()
+                        modelRow(p)
                     }
                 }
             }
-            .padding(12)
-        }
-    }
-
-    /// Headphones on the Mac's own jack: the only ones whose level follows from a spec sheet.
-    static func isWired(_ profile: DeviceProfile) -> Bool {
-        profile.transport == .builtIn && profile.kind == .headphones
-    }
-}
-
-/// Which wired headphones these are; picking one sets the offset it works out to.
-private struct ReferencePicker: View {
-    @Environment(AppModel.self) private var model
-    let profile: DeviceProfile
-
-    var body: some View {
-        Card {
-            Text("Model").font(Theme.cardHeading).foregroundStyle(.secondary)
-            VStack(spacing: 0) {
-                ForEach(Array(ReferenceHeadphones.allCases.enumerated()), id: \.element) { index, headphones in
-                    if index > 0 { Divider() }
-                    row(headphones)
+            let others = headsets.filter { $0.uid != referenceUID }
+            SectionCard(title: "Calibrate") {
+                VStack(spacing: 0) {
+                    ForEach(Array(others.enumerated()), id: \.element.uid) { index, p in
+                        if index > 0 { Divider() }
+                        targetRow(p)
+                    }
                 }
             }
-            Text("The level follows from the maker's figures. Other headsets are then matched against these by ear.")
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            let ready = targets
+            Button(ready.count > 1 ? "Start · \(ready.count) headsets" : "Start") {
+                guard let ref = referenceUID else { return }
+                if model.calibrationReference?.uid != ref {
+                    model.calibrationReference = CalibrationReference(uid: ref, model: nil)
+                }
+                withAnimation(.smooth(duration: 0.3)) { queue = ready }
+            }
+            .buttonStyle(.pill(.prominent, wide: true))
+            .disabled(ready.isEmpty || !(referenceUID.map(isConnected) ?? false))
         }
     }
 
-    private func row(_ headphones: ReferenceHeadphones) -> some View {
-        let chosen = model.calibrationReference == CalibrationReference(uid: profile.uid, model: headphones)
+    /// Ticked, connected and not the reference, in list order.
+    private var targets: [String] {
+        headsets.map(\.uid).filter { chosen.contains($0) && $0 != referenceUID && isConnected($0) }
+    }
+
+    private func referenceRow(_ p: DeviceProfile) -> some View {
+        let selected = referenceUID == p.uid
         return Button {
-            model.setCalibratedOffset(headphones.offset, for: profile.uid)
-            model.calibrationReference = CalibrationReference(uid: profile.uid, model: headphones)
-        } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(headphones.name).font(.system(size: 13))
-                    Text(headphones.basis).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Text("\(Format.wheelValue(headphones.offset)) dB").font(.system(size: 13)).monospacedDigit()
-                    .foregroundStyle(.secondary)
-                Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .opacity(chosen ? 1 : 0)
+            withAnimation(.snappy(duration: 0.2)) {
+                referenceUID = p.uid
+                chosen.remove(p.uid)
             }
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
+        } label: {
+            DeviceRow(profile: p) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 16))
+                    .foregroundStyle(selected ? Theme.accent : Color.secondary)
+            }
         }
         .buttonStyle(.plain)
     }
+
+    private func targetRow(_ p: DeviceProfile) -> some View {
+        let ticked = chosen.contains(p.uid)
+        return Button {
+            if ticked { chosen.remove(p.uid) } else { chosen.insert(p.uid) }
+        } label: {
+            DeviceRow(profile: p) {
+                Image(systemName: ticked ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 16))
+                    .foregroundStyle(ticked ? Theme.accent : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Wired headphones: which model they are sets their offset from the spec sheet.
+    private func modelRow(_ p: DeviceProfile) -> some View {
+        let current = model.calibrationReference?.uid == p.uid ? model.calibrationReference?.model : nil
+        return HStack {
+            Text("Model").font(.system(size: 13))
+            Spacer()
+            Menu {
+                ForEach(ReferenceHeadphones.allCases) { h in
+                    Button("\(h.name) · \(Format.wheelValue(h.offset)) dB") {
+                        model.setCalibratedOffset(h.offset, for: p.uid)
+                        model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
+                    }
+                }
+                Divider()
+                Button("Other · keep \(Format.wheelValue(p.offset)) dB") {
+                    model.calibrationReference = CalibrationReference(uid: p.uid, model: nil)
+                }
+            } label: {
+                Text(current?.name ?? "Other")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
+        .frame(minHeight: 30)
+    }
 }
 
-/// One earcup of the reference on one ear, one of this headset on the other, soft noise in both: turn the
-/// wheel until they're equally loud, then again with the ears swapped. Ears tell left from right to about a
-/// dB, far better than they remember a level, so this lands close to the reference's own accuracy.
-private struct MatchCard: View {
-    @Environment(AppModel.self) private var model
+/// A headset in the lists: icon, name, its offset, and the radio or checkbox on the right.
+private struct DeviceRow<Trailing: View>: View {
     let profile: DeviceProfile
+    @ViewBuilder var trailing: Trailing
 
+    var body: some View {
+        HStack(spacing: 10) {
+            DeviceIcon(symbol: profile.symbol, size: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(profile.displayName).font(.system(size: 13))
+                Text("\(Format.wheelValue(profile.offset)) dB")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+    }
+}
+
+/// One earcup of the reference on one ear, one of the headset on the other, pulsed noise in both: turn the
+/// wheel until the sound sits in the middle, then again with the ears swapped. Ears tell left from right to
+/// about a dB, far better than they remember a level. Goes through the ticked headsets one by one.
+private struct MatchSession: View {
+    @Environment(AppModel.self) private var model
+    let reference: DeviceProfile
+    let targets: [String]
+    let done: () -> Void
+
+    @State private var index = 0
     @State private var player = MatchPlayer()
     /// 0: not started, 1: reference on the left ear, 2: on the right.
     @State private var phase = 0
@@ -89,31 +197,42 @@ private struct MatchCard: View {
     @State private var problem: String?
     @State private var timer: Timer?
 
-    var body: some View {
-        if let reference = model.calibrationReference, let refProfile = model.profiles[reference.uid] {
-            let devices = OutputDeviceMonitor.outputDevices()
-            if let refDevice = devices.first(where: { $0.uid == reference.uid }),
-               let device = devices.first(where: { $0.uid == profile.uid }) {
-                matching(refProfile: refProfile, refDevice: refDevice, device: device)
-            } else {
-                note("Connect both \(refProfile.displayName) and \(profile.displayName) to this Mac.")
-            }
-        } else {
-            note("First open your wired headphones (on the Mac's headphone jack), click Calibrate and pick their model. This headset is then matched against them.")
-        }
-    }
+    private var profile: DeviceProfile? { targets.indices.contains(index) ? model.profiles[targets[index]] : nil }
 
-    private func note(_ text: String) -> some View {
-        Card {
-            Text(text).font(.system(size: 13)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        Group {
+            if let profile {
+                let devices = OutputDeviceMonitor.outputDevices()
+                if let refDevice = devices.first(where: { $0.uid == reference.uid }),
+                   let device = devices.first(where: { $0.uid == profile.uid }) {
+                    matching(profile: profile, refDevice: refDevice, device: device)
+                } else {
+                    Card {
+                        Text("Connect both \(reference.displayName) and \(profile.displayName) to this Mac.")
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Back") { finish(save: false); done() }.buttonStyle(.pill(.normal, wide: true))
+                    }
+                }
+            }
         }
+        // No noise from a tab you've left or a closed panel.
+        .onChange(of: model.page) { if model.page != .calibrate { finish(save: false) } }
+        .onChange(of: model.panelCloses) { finish(save: false) }
+        .onDisappear { finish(save: false) }
     }
 
     @ViewBuilder
-    private func matching(refProfile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) -> some View {
-        let ref = refProfile.displayName, this = profile.displayName
+    private func matching(profile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) -> some View {
+        let ref = reference.displayName, this = profile.displayName
         Card {
+            HStack {
+                Text(this).font(Theme.cardHeading).foregroundStyle(.secondary)
+                Spacer()
+                if targets.count > 1 {
+                    Text("\(index + 1) of \(targets.count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
             Text(instruction(ref: ref, this: this))
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
@@ -121,7 +240,6 @@ private struct MatchCard: View {
                 .animation(.smooth(duration: 0.2), value: phase)
             if phase > 0 {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(Format.wheelValue(value))
                             .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -135,29 +253,26 @@ private struct MatchCard: View {
                 ValueWheel(value: $value, range: 40...140, step: 0.5, marker: profile.offset)
             }
             HStack(spacing: 8) {
-                if phase > 0 {
-                    Button("Stop") { finish(save: false) }
-                        .buttonStyle(.pill(.normal, wide: true))
-                }
+                Button(phase == 0 ? "Back" : "Stop") { finish(save: false); done() }
+                    .buttonStyle(.pill(.normal, wide: true))
                 Button(phase == 0 ? "Start" : phase == 1 ? "Swap Ears" : "Save") {
-                    advance(refProfile: refProfile, refDevice: refDevice, device: device)
+                    advance(profile: profile, refDevice: refDevice, device: device)
                 }
                 .buttonStyle(.pill(.prominent, wide: true))
             }
         }
-        .onChange(of: value) { update(refProfile: refProfile, refDevice: refDevice, device: device) }
-        .onDisappear { finish(save: false) }
+        .onChange(of: value) { update(profile: profile, refDevice: refDevice, device: device) }
     }
 
     private func instruction(ref: String, this: String) -> String {
         switch phase {
-        case 0: "Put one earcup of \(ref) on one ear and one of \(this) on the other. Soft noise plays in both; you make them equally loud."
-        case 1: "\(ref) on your left ear, \(this) on your right. Turn the wheel until both ears sound equally loud."
-        default: "Now swap: \(ref) on your right ear, \(this) on your left, and match them again."
+        case 0: "Put one earcup of \(ref) on one ear and one of \(this) on the other. Pulsed noise plays in both; you make them equally loud."
+        case 1: "\(ref) on your left ear, \(this) on your right. Turn the wheel until the sound sits in the middle of your head."
+        default: "Now swap: \(ref) on your right ear, \(this) on your left, and centre it again."
         }
     }
 
-    private func advance(refProfile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) {
+    private func advance(profile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) {
         switch phase {
         case 0:
             value = profile.offset
@@ -167,23 +282,28 @@ private struct MatchCard: View {
             }
             model.calibrating = true
             phase = 1
-            update(refProfile: refProfile, refDevice: refDevice, device: device)
+            update(profile: profile, refDevice: refDevice, device: device)
             // Volumes can change while matching (the GameHub's wheel); follow them.
             timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
-                MainActor.assumeIsolated { update(refProfile: refProfile, refDevice: refDevice, device: device) }
+                MainActor.assumeIsolated { update(profile: profile, refDevice: refDevice, device: device) }
             }
         case 1:
             firstPass = value
             phase = 2
-            update(refProfile: refProfile, refDevice: refDevice, device: device)
+            update(profile: profile, refDevice: refDevice, device: device)
         default:
             finish(save: true)
+            if index + 1 < targets.count {
+                withAnimation(.smooth(duration: 0.3)) { index += 1 }
+            } else {
+                done()
+            }
         }
     }
 
-    /// Sets both noises: the reference at about 70 dB, this headset where the wheel's offset says it
-    /// would be just as loud. Equal in the ears means the wheel shows this headset's offset.
-    private func update(refProfile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) {
+    /// Sets both noises: the reference at about 70 dB, the headset where the wheel's offset says it would
+    /// be just as loud. Equal in the ears means the wheel shows the headset's offset.
+    private func update(profile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) {
         guard phase > 0, player.gains.count == 2 else { return }
         let refVolume = model.volumeInfo(for: refDevice), volume = model.volumeInfo(for: device)
         guard let refDB = refVolume.decibels, let db = volume.decibels, !refVolume.muted, !volume.muted else {
@@ -191,11 +311,12 @@ private struct MatchCard: View {
             problem = "Turn up and unmute both."
             return
         }
-        let refGain = 70 - refProfile.offset - refDB - MatchPlayer.noiseLevel
-        let gain = refGain + (refProfile.offset + refDB) - (value + db)
-        // Never near clipping: past this, turn that headset's own volume up instead.
+        let refOffset = model.profiles[reference.uid]?.offset ?? reference.offset
+        let refGain = 70 - refOffset - refDB - MatchPlayer.noiseLevel
+        let gain = refGain + (refOffset + refDB) - (value + db)
         let ceiling = -15 - MatchPlayer.noiseLevel   // noise peaks ~12 dB over its level
-        problem = gain > ceiling ? "Turn \(profile.displayName) up a little." : refGain > ceiling ? "Turn \(refProfile.displayName) up a little." : nil
+        problem = gain > ceiling ? "Turn \(profile.displayName) up a little."
+            : refGain > ceiling ? "Turn \(reference.displayName) up a little." : nil
         let r = Float(pow(10, min(refGain, ceiling) / 20)), x = Float(pow(10, min(gain, ceiling) / 20))
         let refLeft = phase == 1
         player.gains[0].left = refLeft ? r : 0
@@ -207,15 +328,13 @@ private struct MatchCard: View {
     private func finish(save: Bool) {
         timer?.invalidate()
         timer = nil
-        player.stop()
+        if player.isPlaying { player.stop() }
         model.calibrating = false
-        if save, let first = firstPass {
-            let offset = ((first + value) / 2 * 2).rounded() / 2
-            model.setCalibratedOffset(offset, for: profile.uid)
-            model.page = .device(profile.uid)
-            model.backPage = .home
+        if save, let first = firstPass, let uid = profile?.uid {
+            model.setCalibratedOffset(((first + value) / 2 * 2).rounded() / 2, for: uid)
         }
         phase = 0
         firstPass = nil
+        problem = nil
     }
 }

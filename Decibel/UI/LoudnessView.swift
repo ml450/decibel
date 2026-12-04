@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Hearing | Loudness" at the top of the panel.
+/// "Hearing | Loudness | Calibrate" at the top of the panel.
 struct PanelTabs: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -11,35 +11,34 @@ struct PanelTabs: View {
     /// switches style mid-animation (which flickered for a frame or two).
     /// Hovering the other tab grows a soft pill out of the thumb to cover it, like the D/W/M tabs.
     var body: some View {
-        let onLoudness = model.page == .loudness
-        let hoverOn = hovered != nil && hovered != (onLoudness ? .loudness : .home)
+        let current = Self.index(of: model.page)
+        let hoverIndex = hovered.map(Self.index(of:))
+        let hoverOn = hoverIndex != nil && hoverIndex != current
+        // The hover pill grows out of the thumb to cover the hovered tab and any between.
+        let span = hoverOn ? (min(current, hoverIndex!), max(current, hoverIndex!)) : (current, current)
         ZStack {
             labels(interactive: true).foregroundStyle(.secondary)
             labels(interactive: false).foregroundStyle(.primary)
-                .mask { half(onLoudness ? 0 : 1).opacity(hoverOn ? 1 : 0) }
+                .mask { segment(hoverIndex ?? current, through: hoverIndex ?? current).opacity(hoverOn ? 1 : 0) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             labels(interactive: false).foregroundStyle(.white)
-                .mask { half(onLoudness ? 1 : 0) }
+                .mask { segment(current, through: current) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
         .background {
             ZStack {
-                // Waits under the thumb; when hovered it spans both tabs, so the two read as one shape.
-                GeometryReader { geo in
-                    Capsule()
-                        .frame(width: hoverOn ? geo.size.width : geo.size.width / 2)
-                        .offset(x: hoverOn || !onLoudness ? 0 : geo.size.width / 2)
-                }
-                .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                .opacity(hoverOn ? 1 : 0)
-                half(onLoudness ? 1 : 0).foregroundStyle(Theme.accent)
+                // Waits under the thumb; when hovered it spans to the hovered tab, so they read as one shape.
+                segment(span.0, through: span.1)
+                    .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                    .opacity(hoverOn ? 1 : 0)
+                segment(current, through: current).foregroundStyle(Theme.accent)
             }
         }
         .padding(2)
         .background(Capsule().fill(Color.secondary.opacity(0.12)))
-        .animation(.snappy(duration: 0.25), value: onLoudness)
+        .animation(.snappy(duration: 0.25), value: current)
         .animation(.snappy(duration: 0.2), value: hoverOn)
     }
 
@@ -47,15 +46,28 @@ struct PanelTabs: View {
         HStack(spacing: 0) {
             tab("Hearing", symbol: "ear", page: .home, interactive: interactive)
             tab("Loudness", symbol: "waveform", page: .loudness, live: model.loudnessRunning, interactive: interactive)
+            tab("Calibrate", symbol: "tuningfork", page: .calibrate, live: model.calibrating, interactive: interactive)
         }
     }
 
-    /// One half of the track: 0 = Hearing, 1 = Loudness.
-    private func half(_ index: Int) -> some View {
+    static let count = 3
+
+    /// Where a page sits in the bar: 0 = Hearing, 1 = Loudness, 2 = Calibrate.
+    static func index(of page: PanelPage) -> Int {
+        switch page {
+        case .loudness: 1
+        case .calibrate: 2
+        default: 0
+        }
+    }
+
+    /// The track from one tab through another, as one capsule.
+    private func segment(_ first: Int, through last: Int) -> some View {
         GeometryReader { geo in
+            let w = geo.size.width / CGFloat(Self.count)
             Capsule()
-                .frame(width: geo.size.width / 2)
-                .offset(x: CGFloat(index) * geo.size.width / 2)
+                .frame(width: w * CGFloat(last - first + 1))
+                .offset(x: CGFloat(first) * w)
         }
     }
 

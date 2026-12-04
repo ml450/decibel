@@ -95,7 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.applyWiredDemo()
             }
             if args.contains("--page"), args.contains("calibrate"), let uid = model.device?.uid {
-                model.page = .calibrate(uid)
+                model.page = .calibrate
+                model.calibratePreselect = args.contains("wired") ? "demo-omni" : uid
             }
             if let a = args.firstIndex(of: "--accent"), a + 1 < args.count, let c = AccentChoice(rawValue: args[a + 1]) {
                 Appearance.shared.persists = false
@@ -309,6 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.animates = true
         statusItem.holdWidth = false
         model.nowPlaying.stopPolling()
+        model.panelCloses += 1
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
     }

@@ -47,9 +47,11 @@ enum ReferenceHeadphones: String, CaseIterable, Identifiable, Codable {
 }
 
 /// The wired headphones the others are matched against.
+/// Any headset can be it: wired ones with a known model get their offset from the spec sheet, others are
+/// trusted at the offset they have.
 struct CalibrationReference: Codable, Equatable {
     var uid: String
-    var model: ReferenceHeadphones
+    var model: ReferenceHeadphones?
 }
 
 /// Soft noise into one ear of each of two outputs at once (the reference in one ear, the headset being
@@ -102,14 +104,22 @@ final class MatchPlayer {
         let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         guard rate > 0, let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return nil }
         var noise = Noise(sampleRate: rate)
-        let source = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList in
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        let tick = Double(info.numer) / Double(info.denom) / 1e9
+        var sampleClock = 0.0
+        let source = AVAudioSourceNode(format: format) { _, timestamp, frameCount, audioBufferList in
             let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
             guard buffers.count >= 2,
                   let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
                   let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
             let l = gain.left, r = gain.right
+            // Pulses keyed to the host clock, so both outputs pulse together.
+            let stamp = timestamp.pointee
+            let start = stamp.mFlags.contains(.hostTimeValid) ? Double(stamp.mHostTime) * tick : sampleClock / rate
+            sampleClock += Double(frameCount)
             for frame in 0..<Int(frameCount) {
-                let x = noise.next()
+                let x = noise.next() * Self.pulse(at: start + Double(frame) / rate)
                 left[frame] = x * l
                 right[frame] = x * r
             }
@@ -119,6 +129,15 @@ final class MatchPlayer {
         engine.connect(source, to: engine.mainMixerNode, format: format)
         do { try engine.start() } catch { return nil }
         return engine
+    }
+
+    /// Half a second on, half off, with soft 25 ms edges: ears don't settle into a steady noise, so a
+    /// difference stays as easy to hear after a minute as in the first seconds.
+    static func pulse(at seconds: Double) -> Float {
+        let t = seconds.truncatingRemainder(dividingBy: 1), ramp = 0.025
+        guard t < 0.5 else { return 0 }
+        let edge = min(t, 0.5 - t)
+        return edge >= ramp ? 1 : Float(0.5 - 0.5 * cos(.pi * edge / ramp))
     }
 
     /// Pink noise (Paul Kellet's filter) through a gentle band-pass.

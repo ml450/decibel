@@ -17,7 +17,7 @@ struct PanelView: View {
     var body: some View {
         ZStack(alignment: .top) {
             switch model.page {
-            case .home, .loudness:
+            case .home, .loudness, .calibrate:
                 // The two tabs share the tab bar and footer; only their content changes.
                 VStack(spacing: 0) {
                     PanelTabs()
@@ -27,12 +27,12 @@ struct PanelView: View {
                     // Both tabs stay laid out, so the panel keeps the taller one's height and never
                     // jumps when switching; they crossfade with a short slide instead.
                     ZStack(alignment: .top) {
-                        tab(HomePage().onHeightChange { hearingHeight = $0 }, selected: model.page == .home, from: -1)
+                        tab(HomePage().onHeightChange { hearingHeight = $0 }, index: 0)
                         // Same height as Hearing, but it never sizes the stack itself: Hearing does, so
                         // when Hearing animates to a new height (Show hidden) the footer moves with it
                         // instead of jumping ahead to where it will end up.
-                        tab(LoudnessTab().frame(height: hearingHeight).frame(height: 0, alignment: .top),
-                            selected: model.page == .loudness, from: 1)
+                        tab(LoudnessTab().frame(height: hearingHeight).frame(height: 0, alignment: .top), index: 1)
+                        tab(CalibratePage().frame(height: hearingHeight).frame(height: 0, alignment: .top), index: 2)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
                     Divider()
@@ -44,13 +44,6 @@ struct PanelView: View {
                     SettingsPage()
                     Divider()
                     FooterBar(showsSettings: false)
-                }
-                .transition(Self.pageTransition)
-            case .calibrate(let uid):
-                VStack(spacing: 0) {
-                    CalibratePage(uid: uid)
-                    Divider()
-                    FooterBar()
                 }
                 .transition(Self.pageTransition)
             case .device(let uid):
@@ -84,8 +77,12 @@ struct PanelRoot: View {
 }
 
 extension PanelView {
-    private func tab(_ content: some View, selected: Bool, from side: CGFloat) -> some View {
-        content
+    /// A tab's content: shown when selected, otherwise faded out and nudged towards its side of the bar.
+    private func tab(_ content: some View, index: Int) -> some View {
+        let current = PanelTabs.index(of: model.page)
+        let selected = index == current
+        let side: CGFloat = index < current ? -1 : 1
+        return content
             .opacity(selected ? 1 : 0)
             .offset(x: selected ? 0 : side * 24)
             .allowsHitTesting(selected)

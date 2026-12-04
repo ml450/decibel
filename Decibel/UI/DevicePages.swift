@@ -79,16 +79,16 @@ struct DeviceEditPage: View {
                         Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(alignment: .trailing) {
-                              HStack(spacing: 10) {
+                              // Reset's glyph has slack in its frame and is nudged right, so no extra gap.
+                              HStack(spacing: 0) {
                                 // Headsets can be worked out (wired) or matched by ear against wired ones.
                                 if profile.kind == .headphones {
                                     Button("Calibrate") {
-                                        model.backPage = .device(profile.uid)
-                                        model.page = .calibrate(profile.uid)
+                                        model.calibratePreselect = profile.uid
+                                        model.backPage = .home
+                                        withAnimation(.smooth(duration: 0.3)) { model.page = .calibrate }
                                     }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(Theme.accent)
+                                    .buttonStyle(TintedPill())
                                 }
                                 if !atDefault {
                                     Button {
@@ -99,6 +99,9 @@ struct DeviceEditPage: View {
                                             .frame(width: 28, height: 26)
                                     }
                                     .buttonStyle(IconButton())
+                                    // The glyph, not its hit area, sits as far from the card's right edge as
+                                    // from its top.
+                                    .offset(x: 7)
                                     .accessibilityLabel("Reset offset")
                                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
                                 }
@@ -310,7 +313,7 @@ private struct HeaderLevel: View {
 }
 
 /// A small accent-tinted capsule, for an action offered in place (like "Save Offset").
-private struct TintedPill: ButtonStyle {
+struct TintedPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 11, weight: .semibold))

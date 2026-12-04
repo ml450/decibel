@@ -9,7 +9,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String), calibrate(String)
+    case home, loudness, settings, device(String), calibrate
 }
 
 enum CaptureState: Equatable {
@@ -285,7 +285,12 @@ final class AppModel {
     func applyWiredDemo() {
         let p = DeviceProfile(uid: "demo-jack", name: "External Headphones", transport: .builtIn,
                               kind: .headphones, offset: 100, calibrated: false)
-        profiles[p.uid] = p
+        let omni = DeviceProfile(uid: "demo-omni", name: "Arctis Nova Pro Omni", transport: .usb,
+                                 kind: .headphones, offset: 100, calibrated: false)
+        let pods = DeviceProfile(uid: "demo-pods", name: "AirPods Pro", transport: .bluetooth,
+                                 kind: .headphones, offset: 96, calibrated: false)
+        for q in [p, omni, pods] { profiles[q.uid] = q }
+        connectedUIDs = [p.uid, omni.uid]
         device = OutputDevice(id: 0, uid: p.uid, name: p.name, transport: p.transport)
     }
 
@@ -727,6 +732,10 @@ final class AppModel {
 
     /// While matching headsets by ear the test noise is playing; it isn't listening, so it isn't logged.
     var calibrating = false
+    /// The headset to tick when the Calibrate tab opens (from a device page's Calibrate button).
+    var calibratePreselect: String?
+    /// Bumped when the panel closes, so a running match stops its noise.
+    var panelCloses = 0
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {
