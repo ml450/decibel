@@ -24,24 +24,40 @@ struct SettingsPage: View {
                 section("Decibel \(Updater.displayVersion(model.updater.currentVersion))") {
                     // Same row everywhere: name on the left, one equally sized button on the right.
                     row("Updates") { UpdateStatus() }
-                    Divider()
-                    toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
-                                                             set: { model.updater.betaUpdates = $0 }))
-                        .help("Get test versions of Decibel before everyone else. They may have rough edges.")
-                    // The actions end the card as full-width buttons, like an alert's.
-                    VStack(spacing: 8) {
-                        Button("Share Decibel…") { ShareDecibel.showMenu() }
-                            .buttonStyle(.pill(wide: true))
-                        Button("Quit Decibel") { NSApp.terminate(nil) }
-                            .buttonStyle(.pill(wide: true))
-                            .keyboardShortcut("q")
-                        Button("Uninstall Decibel…", role: .destructive) { Uninstaller.confirmAndUninstall(model: model) }
-                            .buttonStyle(.pill(.destructive, wide: true))
+                    // Only for testers: shown while ⌥ Option is held in Settings, or once it's on.
+                    if model.updater.betaUpdates || optionHeld {
+                        Divider()
+                        toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
+                                                                 set: { model.updater.betaUpdates = $0 }))
+                            .help("Get test versions of Decibel before everyone else. They may have rough edges.")
                     }
-                    .padding(.top, 6)
+                    Divider()
+                    row("Share Decibel") {
+                        actionButton("Share…") { ShareDecibel.showMenu() }
+                    }
+                    Divider()
+                    row("Quit Decibel") {
+                        actionButton("Quit") { NSApp.terminate(nil) }
+                            .keyboardShortcut("q")
+                    }
+                    Divider()
+                    row("Uninstall Decibel") {
+                        actionButton("Uninstall…", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
+                    }
                 }
             }
             .padding(12)
+        }
+        .onAppear {
+            flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                let held = event.modifierFlags.contains(.option)
+                if held != optionHeld { withAnimation(.smooth(duration: 0.2)) { optionHeld = held } }
+                return event
+            }
+        }
+        .onDisappear {
+            if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
+            flagsMonitor = nil
         }
     }
 
@@ -52,7 +68,11 @@ struct SettingsPage: View {
         SectionCard(title: title) { content() }
     }
 
-    static let buttonWidth: CGFloat = 84
+    /// Every button in Settings has this width, so they line up.
+    static let buttonWidth: CGFloat = 100
+
+    @State private var optionHeld = NSEvent.modifierFlags.contains(.option)
+    @State private var flagsMonitor: Any?
 
     private func row(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
         HStack {
@@ -61,6 +81,11 @@ struct SettingsPage: View {
             trailing()
         }
         .frame(minHeight: 30)
+    }
+
+    private func actionButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(title, role: destructive ? .destructive : nil, action: action)
+            .buttonStyle(.pill(destructive ? .destructive : .normal, minWidth: Self.buttonWidth))
     }
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
@@ -172,7 +197,10 @@ private struct UpdateStatus: View {
             case .installing:
                 Text("Installing…").font(.system(size: 13)).foregroundStyle(.secondary)
             case .available(let version):
-                button("Install \(Updater.displayVersion(version))", prominent: true) { await updater.install(beforeQuit: { model.flush() }) }
+                HStack(spacing: 8) {
+                    Text(Updater.displayVersion(version)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize()
+                    button("Install", prominent: true) { await updater.install(beforeQuit: { model.flush() }) }
+                }
             case .upToDate:
                 Text("Up to date").font(.system(size: 13)).fixedSize().foregroundStyle(.secondary)
             case .failed:

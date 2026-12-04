@@ -164,20 +164,17 @@ private struct GameHubCard: View {
         @Bindable var model = model
         let hub = model.gameHub
         Card {
-            HStack {
-                Text("GameHub").font(.system(size: 13, weight: .semibold))
-                Spacer()
+            // One row: the box and its state on the left, the volume keys on the right.
+            HStack(spacing: 7) {
                 Circle().fill(color(hub.state)).frame(width: 7, height: 7)
-                Text(status(hub.state)).font(.caption).foregroundStyle(.secondary)
-            }
-            Divider()
-            HStack {
-                Text("Volume keys")
+                Text("GameHub")
+                    .help("GameHub: \(status(hub.state).lowercased())")
                 Spacer()
+                Text("Volume keys").foregroundStyle(.secondary)
                 Toggle("Volume keys", isOn: $model.gameHubKeys)
                     .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
+                    .help("The keyboard's volume keys change the headset's volume, which macOS can't. Hold Option and Shift for small steps.")
             }
-            .help("The keyboard's volume keys change the headset's volume, which macOS can't. Hold Option and Shift for small steps.")
             if model.volumeKeysNeedAccess {
                 HStack {
                     Text("Needs Accessibility access")

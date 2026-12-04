@@ -33,7 +33,7 @@ The script sets the version, builds, runs the self-test, zips the app, tags the 
 
 ### Beta versions
 
-Turn on **Beta versions** in Settings to also get test versions (GitHub pre-releases) before everyone else. Publish one with a beta version number; it never becomes the "latest" release, so the website and Macs without the switch stay on the finished version:
+Hold ⌥ Option in Settings to show the **Beta versions** switch (it stays visible while it is on). Turn it on to also get test versions (GitHub pre-releases) before everyone else. Publish one with a beta version number; it never becomes the "latest" release, so the website and Macs without the switch stay on the finished version:
 
 ```bash
 scripts/release.sh 2.8-beta.1 "What changed"

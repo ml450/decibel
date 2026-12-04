@@ -62,6 +62,9 @@ final class Appearance {
 
 @MainActor
 enum Theme {
+    /// Card headings ("Average", "Devices", Settings sections), the same size as the footer.
+    static let cardHeading = Font.system(size: 12, weight: .semibold)
+
 
     /// Accent colour, chosen in Settings (default: Health app "Hearing" blue).
     static var accent: Color { Appearance.shared.accent.color }
@@ -135,7 +138,7 @@ struct SectionCard<Content: View>: View {
 
     var body: some View {
         Card {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
             content
         }
     }
@@ -243,7 +246,7 @@ struct ThinSlider: View {
 
 // MARK: Pills
 
-/// The app's one button look, after macOS's own alert buttons: a soft capsule with regular-weight text;
+/// The app's one button look, after macOS's own alert buttons: a soft capsule with regular text;
 /// prominent ones take the accent. `wide` buttons fill the row, for the actions that end a card.
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case normal, prominent, destructive }
@@ -276,7 +279,7 @@ struct Pill<Content: View>: View {
 
     var body: some View {
         content
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: 13))
             .lineLimit(1)
             .foregroundStyle(kind == .prominent ? AnyShapeStyle(Color.white)
                              : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))

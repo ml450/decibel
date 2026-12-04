@@ -164,8 +164,8 @@ struct LevelsCard: View {
         Card {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("AVERAGE")
-                        .font(.system(size: 10, weight: .semibold))
+                    Text("Average")
+                        .font(Theme.cardHeading)
                         .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(Format.db(avg))
@@ -481,7 +481,7 @@ private struct DevicesCard: View {
                         .contentTransition(.numericText())
                 }
             }
-            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 if index > 0 { Divider().padding(.leading, 34) }
                 Button { model.page = .device(p.uid) } label: {
