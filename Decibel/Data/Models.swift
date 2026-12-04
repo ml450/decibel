@@ -1,4 +1,31 @@
 import Foundation
+import Observation
+
+/// Default offsets the user picked per kind of device, in place of the built-in ones.
+/// Observable, so the wheel's marker and the reset button follow a change.
+@Observable
+final class OffsetDefaults {
+    static let shared = OffsetDefaults()
+    /// Off for `--snapshot`, which shares the installed app's settings.
+    @ObservationIgnored var persists = true
+
+    private(set) var custom: [DeviceKind: Double]
+
+    private init() {
+        let saved = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Double] ?? [:]
+        custom = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in DeviceKind(rawValue: k).map { ($0, v) } })
+    }
+
+    /// `nil` goes back to the built-in default.
+    func set(_ value: Double?, for kind: DeviceKind) {
+        custom[kind] = value == kind.builtInOffset ? nil : value
+        guard persists else { return }
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: custom.map { ($0.key.rawValue, $0.value) }),
+                                  forKey: Self.key)
+    }
+
+    private static let key = "defaultOffsets"
+}
 
 enum DeviceKind: String, CaseIterable, Identifiable {
     case macSpeakers, headphones, externalSpeakers
@@ -13,9 +40,12 @@ enum DeviceKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The offset new and untuned devices of this kind use: the user's own, if they set one.
+    var defaultOffset: Double { OffsetDefaults.shared.custom[self] ?? builtInOffset }
+
     /// Estimated dB(A) SPL for a 0 dBFS signal at maximum volume. Typical mastered music sits about
     /// 15 dB below that, so speakers playing music at max land around 80 (MacBook, ~50 cm) and 85 dB.
-    var defaultOffset: Double {
+    var builtInOffset: Double {
         switch self {
         case .macSpeakers: 95       // music at max ≈ 80 dB at ~50 cm
         case .headphones: 100       // AirPods / Sony WH-1000XM5 class, full scale at max

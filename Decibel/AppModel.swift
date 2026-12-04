@@ -712,6 +712,19 @@ final class AppModel {
         onLiveChange?()
     }
 
+    /// Makes `value` (or the built-in one, for `nil`) the default for `kind`; devices of that kind
+    /// still on the old default move with it, hand-tuned ones keep their value.
+    func setDefaultOffset(_ value: Double?, for kind: DeviceKind) {
+        let old = kind.defaultOffset
+        OffsetDefaults.shared.set(value, for: kind)
+        for var p in profiles.values where p.kind == kind && (!p.calibrated || p.offset == old) {
+            p.offset = kind.defaultOffset
+            p.calibrated = false
+            profiles[p.uid] = p
+            try? store.save(p)
+        }
+    }
+
     func save(_ profile: DeviceProfile) {
         profiles[profile.uid] = profile
         do { try store.save(profile) } catch { log.error("Saving profile failed: \(error.localizedDescription, privacy: .public)") }

@@ -72,9 +72,10 @@ struct DeviceEditPage: View {
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
                     VStack(alignment: .leading, spacing: 0) {
-                        // Reset sits by the heading, where it stays put whatever the value's width.
+                        // Reset sits in the card's top-right corner, level with the heading.
                         HStack(spacing: 6) {
                             Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
                             if !atDefault {
                                 Button {
                                     profile.offset = profile.kind.defaultOffset
@@ -103,6 +104,7 @@ struct DeviceEditPage: View {
                     }
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
                 }
+                .contextMenu { defaultMenu }
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
                     GameHubCard()
@@ -173,6 +175,25 @@ struct DeviceEditPage: View {
     }
 
     private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }
+
+    /// The default (the wheel's dot, where reset goes) is the user's to choose, per kind of device.
+    @ViewBuilder private var defaultMenu: some View {
+        let kind = profile.kind
+        if !atDefault {
+            Button("Make \(Format.wheelValue(profile.offset)) dB the Default for \(kind.label)") {
+                model.setDefaultOffset(profile.offset, for: kind)
+                profile.calibrated = false
+            }
+        }
+        if kind.defaultOffset != kind.builtInOffset {
+            Button("Restore Default of \(Format.wheelValue(kind.builtInOffset)) dB") {
+                let wasDefault = atDefault
+                model.setDefaultOffset(nil, for: kind)
+                if wasDefault || !profile.calibrated { profile.offset = kind.defaultOffset }
+                profile.calibrated = profile.offset != kind.defaultOffset
+            }
+        }
+    }
 
     private var builtInSpeakers: Bool {
         DeviceProfile.guessKind(name: profile.name, transport: profile.transport) == .macSpeakers
@@ -271,8 +292,11 @@ private struct VolumeCaption: View {
             Image(systemName: v.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
             Text(unknown ? "Volume unknown" : value(v)).monospacedDigit()
                 .contentTransition(.numericText())
-            Text("·").foregroundStyle(.tertiary)
-            Text(source(v, unknown: unknown))
+            // Only a box that does the volume itself (the GameHub) is worth naming.
+            if v.source == .hardware {
+                Text("·").foregroundStyle(.tertiary)
+                Text(unknown ? "Change it once to set it" : "GameHub")
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -285,15 +309,6 @@ private struct VolumeCaption: View {
         guard let db = v.decibels else { return "Off" }
         let text = db > -0.5 ? "Full volume" : "-\(Int((-db).rounded())) dB"   // a short dash reads better here
         return v.source == .typicalCurve ? "≈ " + text : text
-    }
-
-    private func source(_ v: VolumeInfo, unknown: Bool) -> String {
-        switch v.source {
-        case .macOS: "From macOS"
-        case .typicalCurve: "Typical curve"
-        case .hardware: unknown ? "Change it once to set it" : "GameHub"
-        case .fixed: "Assumed full"
-        }
     }
 }
 
