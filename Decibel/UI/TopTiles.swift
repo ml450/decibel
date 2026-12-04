@@ -135,18 +135,23 @@ struct NowPlayingTile: View {
     }
 }
 
-/// The speaker as macOS draws it; click to mute or unmute.
+/// The speaker as macOS draws it; click to mute or unmute. It brightens under the pointer.
 struct VolumeButton: View {
     @Environment(AppModel.self) private var model
+    @State private var hovering = false
 
     var body: some View {
         let v = model.volume
         if model.isSnapshot {
             VolumeIcon(volume: v)   // ImageRenderer can't draw AppKit-backed buttons
         } else {
-            Button { model.toggleMute() } label: { VolumeIcon(volume: v) }
-                .buttonStyle(.borderless)
-                .help(v.muted ? "Unmute" : "Mute")
+            Button { model.toggleMute() } label: {
+                VolumeIcon(volume: v, style: hovering ? .primary : .secondary)
+            }
+            .buttonStyle(.borderless)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .help(v.muted ? "Unmute" : "Mute")
         }
     }
 }
@@ -173,7 +178,9 @@ struct VolumeIcon: View {
         }
         .font(.system(size: size))
         .foregroundStyle(style)
-        .frame(width: size * 1.7, alignment: .leading)   // the slashed speaker is narrower; keep the slider still
+        // One box for both glyphs: the slashed speaker is narrower but taller, and mustn't move the
+        // slider or make the row (and the tile) taller.
+        .frame(width: size * 1.7, height: (size * 1.3).rounded(.up), alignment: .leading)
         .animation(.smooth(duration: 0.25), value: off)
         .animation(.smooth(duration: 0.15), value: volume.scalar)
     }
