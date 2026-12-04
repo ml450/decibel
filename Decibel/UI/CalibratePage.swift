@@ -1,13 +1,15 @@
+import AppKit
 import SwiftUI
 
-/// The Calibrate tab: matching headsets against one you trust. Pick the reference (wired headphones get
-/// their offset from the spec sheet), tick the headsets to calibrate, then match each by ear with one
-/// earcup of each on.
+/// The Calibrate tab: matching a headset against one you trust. The reference sits on top, the headset
+/// to calibrate under it; each is a row of headsets you page through (arrows, a swipe, or a click on the
+/// one peeking at the side). Wired headphones pick their model in their tile and get their offset from
+/// the spec sheet.
 struct CalibratePage: View {
     @Environment(AppModel.self) private var model
 
     @State private var referenceUID: String?
-    @State private var chosen: Set<String> = []
+    @State private var targetUID: String?
     /// The headsets being matched, in order; empty while choosing.
     @State private var queue: [String] = []
     @State private var started = false
@@ -51,127 +53,186 @@ struct CalibratePage: View {
         guard let p = model.calibratePreselect else { return }
         model.calibratePreselect = nil
         guard queue.isEmpty, p != referenceUID, model.profiles[p] != nil else { return }
-        chosen.insert(p)
+        targetUID = p
     }
 
     @ViewBuilder
     private var choosing: some View {
-        if headsets.count < 2 {
+        let all = headsets
+        if all.count < 2 {
             Card {
                 Text("Connect at least two headsets: one you trust, and one to calibrate.")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            // Two columns, like picking items side by side: the one you trust on the left, the ones to
-            // match on the right.
-            let others = headsets.filter { $0.uid != referenceUID }
-            Card {
-                HStack(alignment: .top, spacing: 0) {
-                    column("Reference") {
-                        ForEach(headsets, id: \.uid) { p in
-                            tile(p, selected: referenceUID == p.uid, symbol: "largecircle.fill.circle", empty: "circle") {
-                                withAnimation(.snappy(duration: 0.2)) {
-                                    referenceUID = p.uid
-                                    chosen.remove(p.uid)
-                                }
-                            }
-                        }
-                    }
-                    Divider().padding(.horizontal, 10)
-                    column("Calibrate") {
-                        ForEach(others, id: \.uid) { p in
-                            let ticked = chosen.contains(p.uid)
-                            tile(p, selected: ticked, symbol: "checkmark.square.fill", empty: "square") {
-                                withAnimation(.snappy(duration: 0.2)) {
-                                    if ticked { chosen.remove(p.uid) } else { chosen.insert(p.uid) }
-                                }
-                            }
-                        }
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)   // the divider would stretch it to the tab's height
-                if let ref = referenceUID, let p = model.profiles[ref], p.transport == .builtIn {
-                    Divider()
-                    modelRow(p)
+            let ref = all.first { $0.uid == referenceUID } ?? all[0]
+            let others = all.filter { $0.uid != ref.uid }
+            let target = others.first { $0.uid == targetUID } ?? others[0]
+            SectionCard(title: "Reference") {
+                HeadsetCarousel(items: all, selected: ref.uid) { uid in
+                    referenceUID = uid
+                } tile: { p, centred in
+                    tile(p, isReference: true, centred: centred)
                 }
             }
-            let ready = targets
-            Button(ready.count > 1 ? "Start · \(ready.count) headsets" : "Start") {
-                guard let ref = referenceUID else { return }
-                if model.calibrationReference?.uid != ref {
-                    model.calibrationReference = CalibrationReference(uid: ref, model: nil)
+            SectionCard(title: "Calibrate") {
+                HeadsetCarousel(items: others, selected: target.uid) { uid in
+                    targetUID = uid
+                } tile: { p, centred in
+                    tile(p, isReference: false, centred: centred)
                 }
-                withAnimation(.smooth(duration: 0.3)) { queue = ready }
+            }
+            Button("Start Calibration") {
+                if model.calibrationReference?.uid != ref.uid {
+                    model.calibrationReference = CalibrationReference(uid: ref.uid, model: nil)
+                }
+                referenceUID = ref.uid
+                withAnimation(.smooth(duration: 0.3)) { queue = [target.uid] }
             }
             .buttonStyle(.pill(.prominent, wide: true))
-            .disabled(ready.isEmpty || !(referenceUID.map(isConnected) ?? false))
         }
     }
 
-    /// Ticked, connected and not the reference, in list order.
-    private var targets: [String] {
-        headsets.map(\.uid).filter { chosen.contains($0) && $0 != referenceUID && isConnected($0) }
-    }
-
-    private func column(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
-            content()
+    /// A headset as a large tile: icon, name, offset. The wired reference also picks its model here.
+    private func tile(_ p: DeviceProfile, isReference: Bool, centred: Bool) -> some View {
+        VStack(spacing: 6) {
+            DeviceIcon(symbol: p.symbol, size: 48)
+            Text(p.displayName).font(.system(size: 14, weight: .semibold))
+                .multilineTextAlignment(.center).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(Format.wheelValue(p.offset)) dB").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            if isReference && centred && p.transport == .builtIn {
+                modelMenu(p)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: carouselTileWidth)
+        .padding(.vertical, 14)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    /// A headset as a large tile: icon, name, offset; tinted with the accent when picked.
-    private func tile(_ p: DeviceProfile, selected: Bool, symbol: String, empty: String,
-                      action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                DeviceIcon(symbol: p.symbol, size: 40)
-                Text(p.displayName).font(.system(size: 13, weight: .medium))
-                    .multilineTextAlignment(.center).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("\(Format.wheelValue(p.offset)) dB").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+    /// Which DT 990 PRO this is: sets its offset from the spec sheet. ("Other" keeps the offset it has.)
+    private func modelMenu(_ p: DeviceProfile) -> some View {
+        let current = model.calibrationReference?.uid == p.uid ? model.calibrationReference?.model : nil
+        return Menu {
+            ForEach(ReferenceHeadphones.allCases) { h in
+                Button("\(h.name) · \(Format.wheelValue(h.offset)) dB") {
+                    model.setCalibratedOffset(h.offset, for: p.uid)
+                    model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
+                }
+            }
+            Divider()
+            Button("Other · keep \(Format.wheelValue(p.offset)) dB") {
+                model.calibrationReference = CalibrationReference(uid: p.uid, model: nil)
+            }
+        } label: {
+            Text(current?.shortName ?? "Choose model")
+        }
+        .menuStyle(.button)
+        .controlSize(.small)
+        .fixedSize()
+    }
+}
+
+private let carouselTileWidth: CGFloat = 150
+
+/// One headset at a time, its neighbours peeking in smaller and fainter at the sides; page with the
+/// arrows, a sideways swipe, or a click on a neighbour. Dots under it show where you are.
+private struct HeadsetCarousel<Tile: View>: View {
+    let items: [DeviceProfile]
+    let selected: String
+    let select: (String) -> Void
+    @ViewBuilder let tile: (DeviceProfile, Bool) -> Tile
+
+    private static var spacing: CGFloat { 140 }
+
+    @State private var drag: CGFloat = 0
+    @State private var hovering = false
+    @State private var scroll = EventWatcher()
+    @State private var swipe: CGFloat = 0
+    @State private var swiped = false
+
+    private var index: Int { items.firstIndex { $0.uid == selected } ?? 0 }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                ForEach(Array(items.enumerated()), id: \.element.uid) { i, p in
+                    let distance = i - index
+                    tile(p, distance == 0)
+                        .scaleEffect(distance == 0 ? 1 : 0.78)
+                        .opacity(distance == 0 ? 1 : abs(distance) == 1 ? 0.35 : 0)
+                        .offset(x: CGFloat(distance) * Self.spacing + drag)
+                        .zIndex(distance == 0 ? 1 : 0)
+                        .allowsHitTesting(abs(distance) <= 1)
+                        .onTapGesture { if distance != 0 { go(to: i) } }
+                }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12).padding(.horizontal, 6)
-            .background(selected ? Theme.accent.opacity(0.16) : Color.primary.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: selected ? symbol : empty)
-                    .font(.system(size: 14))
-                    .foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.6))
-                    .padding(7)
+            // The neighbours run out to the card's edge rather than stopping at its padding.
+            .padding(.horizontal, 12)
+            .clipped()
+            .padding(.horizontal, -12)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 8)
+                .onChanged { drag = $0.translation.width * 0.6 }
+                .onEnded { value in
+                    let step = value.translation.width < -40 ? 1 : value.translation.width > 40 ? -1 : 0
+                    withAnimation(.smooth(duration: 0.35)) { drag = 0 }
+                    if step != 0 { go(to: index + step) }
+                })
+            .onHover { inside in
+                hovering = inside
+                if inside { watchScroll() } else { scroll.stop() }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .onDisappear { scroll.stop() }
+            if items.count > 1 {
+                HStack(spacing: 10) {
+                    arrow("chevron.left", to: index - 1)
+                    HStack(spacing: 6) {
+                        ForEach(items.indices, id: \.self) { i in
+                            Circle().fill(i == index ? Color.primary : Color.secondary.opacity(0.4))
+                                .frame(width: 6, height: 6)
+                        }
+                    }
+                    arrow("chevron.right", to: index + 1)
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .animation(.smooth(duration: 0.35), value: selected)
     }
 
-    /// Wired headphones: which model they are sets their offset from the spec sheet.
-    private func modelRow(_ p: DeviceProfile) -> some View {
-        let current = model.calibrationReference?.uid == p.uid ? model.calibrationReference?.model : nil
-        return HStack {
-            Text("Model").font(.system(size: 13))
-            Spacer()
-            Menu {
-                ForEach(ReferenceHeadphones.allCases) { h in
-                    Button("\(h.name) · \(Format.wheelValue(h.offset)) dB") {
-                        model.setCalibratedOffset(h.offset, for: p.uid)
-                        model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
-                    }
-                }
-                Divider()
-                Button("Other · keep \(Format.wheelValue(p.offset)) dB") {
-                    model.calibrationReference = CalibrationReference(uid: p.uid, model: nil)
-                }
-            } label: {
-                Text(current?.name ?? "Other")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+    @ViewBuilder
+    private func arrow(_ symbol: String, to i: Int) -> some View {
+        Button { go(to: i) } label: {
+            Image(systemName: symbol).font(.system(size: 11, weight: .bold))
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
         }
-        .frame(minHeight: 30)
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .opacity(items.indices.contains(i) ? 1 : 0.25)
+        .allowsHitTesting(items.indices.contains(i))
+    }
+
+    private func go(to i: Int) {
+        guard items.indices.contains(i) else { return }
+        select(items[i].uid)
+    }
+
+    /// Two-finger sideways swipes on the trackpad: one step per swipe, momentum ignored.
+    private func watchScroll() {
+        scroll.start(.scrollWheel) { event in
+            guard hovering, event.momentumPhase.isEmpty else { return event }
+            if event.phase == .began { swipe = 0; swiped = false }
+            guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) || swipe != 0 else { return event }
+            swipe += event.scrollingDeltaX
+            if !swiped, abs(swipe) > 30 {
+                swiped = true
+                go(to: index + (swipe < 0 ? 1 : -1))
+            }
+            return nil
+        }
     }
 }
 

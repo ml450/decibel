@@ -17,6 +17,9 @@ enum ReferenceHeadphones: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// "DT 990 PRO · 250 Ω", for the tile's menu.
+    var shortName: String { "DT 990 PRO · \(Int(impedance)) Ω" }
+
     /// dB SPL at 1 mW (Beyerdynamic: 96 dB for the DT 990 PRO, both versions).
     var sensitivity: Double { 96 }
 
