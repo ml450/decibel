@@ -171,7 +171,9 @@ struct LevelsCard: View {
     @State private var holdBegan = Date.distantPast
     /// The press that just deleted a bar (or was cancelled by moving) is spent until the button comes up.
     @State private var pressSpent = false
-    private static let holdDuration = 5.0
+    private static let holdDuration = 3.0
+    /// Any other click during a hold (a right-click, say) cancels it.
+    @State private var holdInterrupt = RightClickWatcher()
 
     var body: some View {
         @Bindable var model = model
@@ -229,7 +231,9 @@ struct LevelsCard: View {
                         .cornerRadius(4)
                 }
                 ForEach(s.buckets) { b in
-                    let top = max(38, min(b.avgDB, 110))
+                    let full = max(38, min(b.avgDB, 110))
+                    // While held, the bar drains to the floor, easing in and out; empty = deleted.
+                    let top = held == b.start ? 30 + (full - 30) * (1 - Self.ease(hold)) : full
                     let dim = dimmedExcept != nil && dimmedExcept != b.start
                     let width: MarkDimension = range == .sixMonths || range == .year ? .automatic : .ratio(0.55)
                     let colour = b.avgDB >= 80 ? Theme.loud : Theme.accent
@@ -470,6 +474,11 @@ final class PeriodScroller {
         var t = Transaction(); t.disablesAnimations = true
         let began = Date()
         withTransaction(t) { held = start; holdBegan = began; dimmedExcept = start; restoreStart = nil }
+        holdInterrupt.start { _ in
+            endHold()
+            pressSpent = true
+            return true   // there's no right-click menu on the bars
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDuration) {
             guard held == start, holdBegan == began else { return }   // let go, or another hold since
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -480,10 +489,16 @@ final class PeriodScroller {
     }
 
     private func endHold() {
+        holdInterrupt.stop()
         guard held != nil else { return }
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { held = nil }
         if selection == nil { releaseDimming() }
+    }
+
+    /// Slow at the start and the end, quicker in the middle (a cubic ease-in-out).
+    static func ease(_ p: Double) -> Double {
+        p < 0.5 ? 4 * p * p * p : 1 - pow(-2 * p + 2, 3) / 2
     }
 
     /// A slow wobble that eases in over the first half second.
@@ -504,7 +519,7 @@ final class PeriodScroller {
               let bottom = proxy.position(forY: 30.0) else { return nil }
         let plot = geo[plotFrame]
         let barWidth = (x1 - x0) * (range == .sixMonths || range == .year ? 0.7 : 0.55)
-        let size = min(20, max(12, barWidth - 6))
+        let size = min(26, max(12, barWidth - 4))
         return (CGPoint(x: plot.minX + (x0 + x1) / 2, y: plot.minY + bottom - size / 2 - 4), size)
     }
 
@@ -1094,28 +1109,21 @@ enum PopupMenu {
     }
 }
 
-/// The trash can in a bar being held: a red can that fades in, and a red ring around it that fills as
-/// the hold goes on.
+/// The trash can in a bar being held: red, fading in as the bar starts to drain.
 private struct HoldTrash: View {
     let progress: Double
     let size: CGFloat
 
     var body: some View {
         let appear = min(1, progress * Self.fadeShare)
-        ZStack {
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(Color.red, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Image(systemName: "trash.fill")
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.red)
-        }
-        .frame(width: size, height: size)
-        .opacity(appear)
-        .scaleEffect(0.85 + 0.15 * appear)
+        Image(systemName: "trash.fill")
+            .font(.system(size: size * 0.7, weight: .semibold))
+            .foregroundStyle(.red)
+            .frame(width: size, height: size)
+            .opacity(appear)
+            .scaleEffect(0.85 + 0.15 * appear)
     }
 
-    /// Fully there after the first 8 % of the hold (0.4 s of 5).
-    private static let fadeShare = 12.5
+    /// Fully there after the first 12 % of the hold.
+    private static let fadeShare = 8.0
 }
