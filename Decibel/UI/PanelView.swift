@@ -275,7 +275,7 @@ struct LevelsCard: View {
                         .gesture(holdGesture)
                     if let held, let b = s.buckets.first(where: { $0.start == held }),
                        let spot = trashSpot(b, range: range, proxy: proxy, geo: geo) {
-                        HoldTrash(progress: hold).position(spot).allowsHitTesting(false)
+                        HoldTrash(progress: hold, size: spot.size).position(spot.centre).allowsHitTesting(false)
                     }
                 }
             }
@@ -495,14 +495,17 @@ final class PeriodScroller {
         return CGSize(width: 0.8 * amount * sin(phase), height: 0.3 * amount * sin(phase + .pi / 2))
     }
 
-    /// Just above the bar, kept inside the chart.
-    private func trashSpot(_ b: Bucket, range: TimeRange, proxy: ChartProxy, geo: GeometryProxy) -> CGPoint? {
+    /// Inside the bar, near its bottom, sized to fit its width.
+    private func trashSpot(_ b: Bucket, range: TimeRange, proxy: ChartProxy,
+                           geo: GeometryProxy) -> (centre: CGPoint, size: CGFloat)? {
         guard let plotFrame = proxy.plotFrame,
               let interval = Calendar.current.dateInterval(of: range.bucket, for: b.start),
-              let x = proxy.position(forX: interval.start.addingTimeInterval(interval.duration / 2)),
-              let y = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
+              let x0 = proxy.position(forX: interval.start), let x1 = proxy.position(forX: interval.end),
+              let bottom = proxy.position(forY: 30.0) else { return nil }
         let plot = geo[plotFrame]
-        return CGPoint(x: plot.minX + x, y: max(16, plot.minY + y - 20))
+        let barWidth = (x1 - x0) * (range == .sixMonths || range == .year ? 0.7 : 0.55)
+        let size = min(20, max(12, barWidth - 6))
+        return (CGPoint(x: plot.minX + (x0 + x1) / 2, y: plot.minY + bottom - size / 2 - 4), size)
     }
 
     /// The colour rises back into the dimmed bars, then the dimming ends. Only this round's timer may end it.
@@ -1091,25 +1094,24 @@ enum PopupMenu {
     }
 }
 
-/// The trash can over a bar being held: it fades in, and a red ring around it fills as the hold goes on.
+/// The trash can in a bar being held: a red can that fades in, and a red ring around it that fills as
+/// the hold goes on.
 private struct HoldTrash: View {
     let progress: Double
+    let size: CGFloat
 
     var body: some View {
         let appear = min(1, progress * Self.fadeShare)
         ZStack {
-            Circle().fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
-            Circle().stroke(Color.red.opacity(0.22), lineWidth: 2.5)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(Color.red, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(Color.red, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Image(systemName: "trash.fill")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.red)
         }
-        .frame(width: 28, height: 28)
-        .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+        .frame(width: size, height: size)
         .opacity(appear)
         .scaleEffect(0.85 + 0.15 * appear)
     }
