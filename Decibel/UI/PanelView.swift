@@ -963,7 +963,7 @@ private struct FooterBar: View {
             Spacer()
             if model.isSnapshot {
                 // ImageRenderer can't draw AppKit-backed buttons and menus.
-                if showsSettings { FooterIcon(symbol: "gearshape", size: 16) }
+                if showsSettings { FooterIcon(symbol: "gearshape", color: .secondary, size: 16) }
             } else {
                 controls
             }
@@ -980,15 +980,32 @@ private struct FooterBar: View {
         if showsSettings { settingsButton }
     }
 
-    private var settingsButton: some View {
+    private var settingsButton: some View { SettingsGear() }
+}
+
+/// The footer's gear: grey like the version beside it, white under the pointer, and a quick turn when
+/// clicked before Settings slides in.
+private struct SettingsGear: View {
+    @Environment(AppModel.self) private var model
+    @State private var hovering = false
+    @State private var turn: Double = 0
+
+    var body: some View {
         Button {
-            model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
-            model.page = .settings
+            withAnimation(.easeInOut(duration: 0.35)) { turn += 120 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
+                model.page = .settings
+            }
         } label: {
-            FooterIcon(symbol: "gearshape", size: 16)
+            FooterIcon(symbol: "gearshape", color: hovering ? .primary : .secondary, size: 16)
+                .rotationEffect(.degrees(turn))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
         .keyboardShortcut(",", modifiers: .command)
+        .accessibilityLabel("Settings")
     }
 }
 
