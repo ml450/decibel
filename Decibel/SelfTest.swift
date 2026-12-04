@@ -53,6 +53,29 @@ enum SelfTest {
         check("Mac speakers default profile", mac.kind == .macSpeakers && mac.offset == 95, "\(mac.kind.label), \(mac.offset) dB")
         let xm5 = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "xm5", name: "WH-1000XM5", transport: .bluetooth))
         check("XM5 default profile", xm5.kind == .headphones && xm5.offset == 100, "\(xm5.kind.label), \(xm5.offset) dB")
+        let omni = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "omni", name: "Arctis Nova Pro Omni", transport: .usb))
+        check("Arctis default profile", omni.kind == .headphones, omni.kind.label)
+
+        // 3b. Volume curves and the GameHub
+        check("believable dB curve", OutputDeviceMonitor.Curve.isSane(full: 0, half: -31.8, range: (-63.5, 0)),
+              "MacBook speakers: 1 → 0, 0.5 → −31.8 dB")
+        check("bogus dB curve rejected", !OutputDeviceMonitor.Curve.isSane(full: 1, half: 0.5, range: (-64, 0)),
+              "BlackHole: 1 → +1, 0.5 → +0.5 dB")
+        check("typical curve", abs(OutputDeviceMonitor.typicalDecibels(0.5, span: 63.5) + 31.75) < 0.01
+                && OutputDeviceMonitor.typicalDecibels(1, span: nil) == 0,
+              String(format: "0.5 → %.2f dB", OutputDeviceMonitor.typicalDecibels(0.5, span: 63.5)))
+        check("GameHub wheel report", GameHub.parse([0x07, 0x25, 0x14, 0, 0]) == .wheel(attenuation: 20), "07 25 14 → −20 dB")
+        check("GameHub status reply", GameHub.parse([0x01, 0xB0, 0, 0, 4, 1, 0x5B]) == .status, "01 b0 … → answering")
+        check("GameHub other report", GameHub.parse([0x07, 0x40, 0x01]) == .other, "07 40 01 → ignored")
+        check("GameHub audio recognised", GameHub.isGameHubAudio(name: "Arctis Nova Pro Omni", transport: .usb)
+                && !GameHub.isGameHubAudio(name: "Arctis Nova Pro Omni (Matias)", transport: .bluetooth), "USB only")
+        let up = VolumeKeys.decode(subtype: 8, data1: 0x0000_0A00)
+        let downUp = VolumeKeys.decode(subtype: 8, data1: 0x0001_0B00)
+        let mute = VolumeKeys.decode(subtype: 8, data1: 0x0007_0A01)
+        check("volume key decoding", up == .init(key: .up, down: true) && downUp == .init(key: .down, down: false)
+                && mute == .init(key: .mute, down: true) && VolumeKeys.decode(subtype: 8, data1: 0x0010_0A00) == nil
+                && VolumeKeys.decode(subtype: 7, data1: 0) == nil, "up, down (released), mute (repeat), play ignored")
+
         let spl = -23.0 + (-10.0) + profile.offset
         check("SPL = dBFS + volume dB + offset", abs(spl - 67) < 0.001, "−23 + −10 + 100 = \(spl)")
 

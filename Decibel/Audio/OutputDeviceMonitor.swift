@@ -42,6 +42,18 @@ struct OutputDevice: Equatable {
     let transport: Transport
 }
 
+/// Where a device's volume in dB comes from.
+enum VolumeSource: Equatable {
+    /// The device's own volume curve, as macOS reports it.
+    case macOS
+    /// The device has a volume slider but no usable dB curve; a typical curve is assumed.
+    case typicalCurve
+    /// Read from the hardware itself (the SteelSeries GameHub's wheel), since macOS can't set it.
+    case hardware
+    /// No volume control Decibel can see, so full volume is assumed (the estimate may be too high).
+    case fixed
+}
+
 struct VolumeInfo: Equatable {
     /// 0…1 as shown by the system volume slider.
     var scalar: Double
@@ -49,8 +61,9 @@ struct VolumeInfo: Equatable {
     var decibels: Double?
     var muted: Bool
     var hasControl: Bool
+    var source: VolumeSource = .macOS
 
-    static let unity = VolumeInfo(scalar: 1, decibels: 0, muted: false, hasControl: false)
+    static let unity = VolumeInfo(scalar: 1, decibels: 0, muted: false, hasControl: false, source: .fixed)
     var isSilent: Bool { muted || decibels == nil }
 }
 
@@ -77,18 +90,24 @@ final class OutputDeviceMonitor {
 
     /// UIDs of every device that can currently play audio.
     static func connectedOutputUIDs() -> Set<String> {
+        Set(outputDeviceIDs().compactMap { CA.string($0, kAudioDevicePropertyDeviceUID) })
+    }
+
+    /// Every device that can currently play audio.
+    static func outputDevices() -> [OutputDevice] { outputDeviceIDs().map(device) }
+
+    private static func outputDeviceIDs() -> [AudioDeviceID] {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = CA.address(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
         var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
         guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &ids) == noErr else { return [] }
-        return Set(ids.compactMap { id -> String? in
+        return ids.filter { id in
             var streams = CA.address(kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeOutput)
             var streamSize: UInt32 = 0
-            guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamSize) == noErr, streamSize > 0 else { return nil }
-            return CA.string(id, kAudioDevicePropertyDeviceUID)
-        })
+            return AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamSize) == noErr && streamSize > 0
+        }
     }
 
     func refresh() {
@@ -103,6 +122,10 @@ final class OutputDeviceMonitor {
                                              CA.address(kAudioHardwarePropertyDefaultOutputDevice)),
               id != kAudioObjectUnknown
         else { return nil }
+        return device(id)
+    }
+
+    static func device(_ id: AudioDeviceID) -> OutputDevice {
         let uid = CA.string(id, kAudioDevicePropertyDeviceUID) ?? "device-\(id)"
         let name = CA.string(id, kAudioObjectPropertyName) ?? "Unknown Output"
         let transport: UInt32 = CA.get(id, CA.address(kAudioDevicePropertyTransportType)) ?? 0
@@ -120,30 +143,84 @@ final class OutputDeviceMonitor {
         let elements: [AudioObjectPropertyElement] =
             has(kAudioObjectPropertyElementMain) ? [kAudioObjectPropertyElementMain] : [1, 2].filter(has)
         guard !elements.isEmpty else {
-            // Fixed-level outputs (HDMI, some USB DACs): treat as full volume.
-            return VolumeInfo(scalar: 1, decibels: 0, muted: muted, hasControl: false)
+            // Fixed-level outputs (HDMI, some USB DACs, the Arctis GameHub): treat as full volume.
+            return VolumeInfo(scalar: 1, decibels: 0, muted: muted, hasControl: false, source: .fixed)
         }
 
         var scalars: [Double] = []
         var dbs: [Double] = []
+        var span: Double?
         for element in elements {
             guard let s: Float32 = CA.get(id, CA.address(kAudioDevicePropertyVolumeScalar, scope: scope, element: element))
             else { continue }
             scalars.append(Double(s))
-            if let db = decibels(id, scalar: s, element: element) { dbs.append(db) }
+            let curve = Curve(id, element: element)
+            if let db = curve?.decibels(s) { dbs.append(db) }
+            span = span ?? curve?.span
         }
-        guard !scalars.isEmpty else { return VolumeInfo(scalar: 1, decibels: 0, muted: muted, hasControl: false) }
+        guard !scalars.isEmpty else {
+            return VolumeInfo(scalar: 1, decibels: 0, muted: muted, hasControl: false, source: .fixed)
+        }
 
         let scalar = scalars.max() ?? 1
+        let trusted = dbs.count == scalars.count
         let decibels: Double?
         if scalar < 0.0001 {
             decibels = nil
-        } else if dbs.count == scalars.count, let loudest = dbs.max() {
+        } else if trusted, let loudest = dbs.max() {
             decibels = min(0, loudest)
         } else {
-            decibels = 20 * log10(scalar)
+            decibels = typicalDecibels(Double(scalar), span: span)
         }
-        return VolumeInfo(scalar: scalar, decibels: decibels, muted: muted, hasControl: true)
+        return VolumeInfo(scalar: scalar, decibels: decibels, muted: muted, hasControl: true,
+                          source: trusted ? .macOS : .typicalCurve)
+    }
+
+    /// For sliders without a believable dB curve: linear in dB across the device's range (or 64 dB),
+    /// which is what Apple's own outputs do (MacBook speakers: half way = −31.8 of −63.5 dB).
+    static func typicalDecibels(_ scalar: Double, span: Double?) -> Double {
+        let db = -(span ?? 64) * (1 - min(1, max(0, scalar)))
+        return db == 0 ? 0 : db   // no "−0.0"
+    }
+
+    /// A device's scalar → dB conversion, kept only if it makes sense: some drivers (BlackHole) report a
+    /// range but convert 0.5 to "+0.5 dB", which would read as louder than full volume.
+    struct Curve {
+        let id: AudioDeviceID
+        let element: AudioObjectPropertyElement
+        let range: AudioValueRange
+
+        var span: Double { Double(range.mMaximum - range.mMinimum) }
+
+        init?(_ id: AudioDeviceID, element: AudioObjectPropertyElement) {
+            let scope = kAudioDevicePropertyScopeOutput
+            guard let range: AudioValueRange = CA.get(id, CA.address(kAudioDevicePropertyVolumeRangeDecibels, scope: scope, element: element)),
+                  range.mMinimum.isFinite, range.mMaximum.isFinite, range.mMaximum - range.mMinimum >= 6 else { return nil }
+            self.id = id
+            self.element = element
+            self.range = range
+            guard let full = convert(1), let half = convert(0.5),
+                  Self.isSane(full: full, half: half, range: (Double(range.mMinimum), Double(range.mMaximum))) else { return nil }
+        }
+
+        /// Full volume lands on the top of the range, and half way is quieter than that but still inside it.
+        static func isSane(full: Double, half: Double, range: (min: Double, max: Double)) -> Bool {
+            abs(full - range.max) <= 0.5 && half < range.max - 1 && half >= range.min - 0.5
+        }
+
+        /// dB below the device's maximum.
+        func decibels(_ scalar: Float32) -> Double? {
+            convert(scalar).map { $0 - Double(range.mMaximum) }
+        }
+
+        private func convert(_ scalar: Float32) -> Double? {
+            var a = CA.address(kAudioDevicePropertyVolumeScalarToDecibels, scope: kAudioDevicePropertyScopeOutput, element: element)
+            guard AudioObjectHasProperty(id, &a) else { return nil }
+            var value = scalar
+            var size = UInt32(MemoryLayout<Float32>.size)
+            guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &value) == noErr, value.isFinite else { return nil }
+            return Double(value)
+        }
     }
 
     /// Sets the output volume (0…1, as the system slider); unmutes when turning it up.
@@ -180,19 +257,7 @@ final class OutputDeviceMonitor {
         }
     }
 
-    /// Uses the device's own volume curve to convert the slider position into dB below maximum.
-    private static func decibels(_ id: AudioDeviceID, scalar: Float32, element: AudioObjectPropertyElement) -> Double? {
-        let scope = kAudioDevicePropertyScopeOutput
-        var a = CA.address(kAudioDevicePropertyVolumeScalarToDecibels, scope: scope, element: element)
-        guard AudioObjectHasProperty(id, &a) else { return nil }
-        var value = scalar
-        var size = UInt32(MemoryLayout<Float32>.size)
-        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &value) == noErr, value.isFinite else { return nil }
-        let range: AudioValueRange? = CA.get(id, CA.address(kAudioDevicePropertyVolumeRangeDecibels, scope: scope, element: element))
-        return Double(value) - (range?.mMaximum ?? 0)
-    }
-
-    private static func isMuted(_ id: AudioDeviceID) -> Bool {
+    static func isMuted(_ id: AudioDeviceID) -> Bool {
         for element in [kAudioObjectPropertyElementMain, 1] {
             if let m: UInt32 = CA.get(id, CA.address(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput, element: element)) {
                 return m != 0

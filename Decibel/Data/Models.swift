@@ -69,7 +69,7 @@ struct DeviceProfile: Identifiable, Equatable {
         let n = name.lowercased()
         let headphoneHints = ["airpods", "headphone", "headset", "earbuds", "buds", "beats", "powerbeats",
                               "wh-1000", "wf-1000", "xm3", "xm4", "xm5", "xm6", "quietcomfort", "bose qc",
-                              "momentum", "sennheiser", "jabra", "earphone"]
+                              "momentum", "sennheiser", "jabra", "earphone", "arctis"]
         if headphoneHints.contains(where: n.contains) { return .headphones }
         if transport == .builtIn { return .macSpeakers }
         return .externalSpeakers

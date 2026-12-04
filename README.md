@@ -65,6 +65,8 @@ Launch at login is turned on automatically the first time the app runs from `/Ap
 
 ```bash
 /Applications/Decibel.app/Contents/MacOS/Decibel --selftest
+/Applications/Decibel.app/Contents/MacOS/Decibel --volumes        # each output's volume and where it comes from
+/Applications/Decibel.app/Contents/MacOS/Decibel --gamehub 30     # listen to the GameHub for 30 s, changing nothing
 ```
 
 The self-test checks the A-weighting filter against IEC 61672 values, the 1 s meter and the −60 dBFS silence floor, the default device profiles, the SPL formula, the dose maths, a SQLite round-trip on a temporary database, the loudness meter against EBU Tech 3341/3342 cases, true peak, and update version comparison.
@@ -75,8 +77,9 @@ The self-test checks the A-weighting filter against IEC 61672 values, the 1 s me
 |---|---|
 | Capture | A private global process tap (`CATapDescription`, excluding Decibel's own process) inside a private aggregate device on the default output's clock. It is rebuilt when the output device changes. Audio is never stored, only levels. |
 | Level | A-weighted RMS (three biquads, pre-warped bilinear transform) over each 1 s window, as `dBFS = 10·log10(mean square)`. Windows below −60 dBFS count as silence and are ignored. |
-| Device | CoreAudio default output device: name, UID, transport type (built-in, Bluetooth, USB, HDMI, AirPlay…), volume scalar and mute, followed live. The device's own scalar→dB curve is used when it exposes one; otherwise `20·log10(scalar)`. Nothing is logged while the output is muted or at zero volume. |
+| Device | CoreAudio default output device: name, UID, transport type (built-in, Bluetooth, USB, HDMI, AirPlay…), volume scalar and mute, followed live. The device's own scalar→dB curve is used when it exposes a believable one; otherwise a typical curve (linear in dB across the device's range, as Apple's own outputs are). Outputs without a volume Decibel can see are taken as full volume, and the device page says so. Nothing is logged while the output is muted or at zero volume. |
 | Estimate | `dB(A) SPL = dBFS + volume (dB below max) + device offset` |
+| GameHub | The SteelSeries Arctis Nova Pro Omni's base station has no volume macOS can change. Decibel sets its level over the box's vendor HID interface (no permission needed), follows its wheel, and sends the level again after start-up, sleep or a reconnect. Volume slider and mute in the panel work as for other devices; the keyboard's volume keys can drive it too (on the device page, needs Accessibility). |
 | Profiles | Created the first time a device is seen. Default offsets (dB(A) for a full-scale signal at max volume): headphones (AirPods, WH-1000XM5 and similar) **100 dB**, Mac speakers **95 dB** (music at max ≈ 80 dB at about 50 cm), other speakers **100 dB** (music at max ≈ 85 dB). Estimates under 0 dB count as silence. Click a device in the panel to change its type or offset by hand. |
 | Storage | One row per minute per device: `minutes(ts, device_uid, avg_db, seconds, energy)` in `~/Library/Application Support/Decibel/decibel.sqlite` (WAL). Written every 10 s and on quit. Data from the old "Hearing" folder is moved over automatically. |
 | Dose | Weekly limit as defined by Apple/WHO: 80 dB(A) for 40 h = 100%, 3 dB exchange rate, rolling 7 days, tracked in the background. You get a notification at 100% (re-armed once the dose drops below 95%). |

@@ -172,6 +172,18 @@ final class AppModel {
             onLiveChange?()
         }
     }
+    /// The keyboard's volume keys drive the GameHub (needs Accessibility access).
+    var gameHubKeys: Bool = UserDefaults.standard.bool(forKey: "gameHubKeys") {
+        didSet {
+            UserDefaults.standard.set(gameHubKeys, forKey: "gameHubKeys")
+            updateVolumeKeys(ask: gameHubKeys)
+        }
+    }
+    /// Volume keys are on but macOS hasn't allowed Decibel to catch them yet.
+    private(set) var volumeKeysNeedAccess = false
+    @ObservationIgnored let gameHub = GameHub()
+    @ObservationIgnored private let volumeKeys = VolumeKeys()
+    @ObservationIgnored private let hud = VolumeHUD()
     private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     @ObservationIgnored var onLiveChange: (() -> Void)?
@@ -213,6 +225,14 @@ final class AppModel {
             profiles[p.uid] = p
             try? store.save(p)
         }
+        // SteelSeries Arctis headsets used to be taken for speakers.
+        for var p in profiles.values where !p.calibrated && p.kind == .externalSpeakers
+            && DeviceProfile.guessKind(name: p.name, transport: p.transport) == .headphones {
+            p.kind = .headphones
+            p.offset = p.kind.defaultOffset
+            profiles[p.uid] = p
+            try? store.save(p)
+        }
     }
 
     /// Set by `--snapshot` (renders the panel to a PNG without capturing audio).
@@ -241,12 +261,30 @@ final class AppModel {
         connectedUIDs = [p.uid, DemoData.mac.uid]
     }
 
+    /// The Arctis Nova Pro Omni on its GameHub, for `--snapshot --page gamehub`.
+    func applyGameHubDemo() {
+        let p = DeviceProfile(uid: "demo-omni", name: "Arctis Nova Pro Omni", transport: .usb,
+                              kind: .headphones, offset: 100, calibrated: false)
+        profiles[p.uid] = p
+        device = OutputDevice(id: 0, uid: p.uid, name: p.name, transport: p.transport)
+        gameHub.applyDemo()
+        volume = gameHub.volumeInfo(muted: false)
+        page = .device(p.uid)
+    }
+
     var currentProfile: DeviceProfile? { device.flatMap { profiles[$0.uid] } }
 
     func start() {
         monitor.onChange = { [weak self] device in self?.deviceChanged(device) }
         monitor.onDevicesChange = { [weak self] in self?.refreshConnected() }
+        gameHub.onChange = { [weak self] in
+            guard let self, let device = self.device else { return }
+            self.volume = self.readVolume(device)
+        }
+        gameHub.start()
         monitor.start()
+        volumeKeys.handler = { [weak self] key, fine in self?.volumeKey(key, fine: fine) ?? false }
+        updateVolumeKeys(ask: false)
 
         capture.onLevel = { [weak self] level in
             Task { @MainActor in self?.handleSecond(level) }
@@ -361,7 +399,7 @@ final class AppModel {
             setLive(dbfs: nil, spl: nil)
             return
         }
-        volume = OutputDeviceMonitor.volume(of: device.id)
+        volume = readVolume(device)
         guard !volume.isSilent, let volumeDB = volume.decibels else {
             setLive(dbfs: dbfs, spl: nil)
             return
@@ -393,7 +431,8 @@ final class AppModel {
     }
 
     private func tick() {
-        if let device { volume = OutputDeviceMonitor.volume(of: device.id) }
+        if let device { volume = readVolume(device) }
+        if volumeKeysNeedAccess, volumeKeys.start() { volumeKeysNeedAccess = false }
         // Touching the volume is a good hint that sound is (about to be) playing.
         if let lastVolume, lastVolume.scalar != volume.scalar || lastVolume.muted != volume.muted { wake() }
         lastVolume = volume
@@ -565,8 +604,15 @@ final class AppModel {
     /// Volume slider in the panel header.
     func setVolume(_ scalar: Double) {
         guard let device else { return }
-        OutputDeviceMonitor.setVolume(of: device.id, to: scalar)
-        volume = OutputDeviceMonitor.volume(of: device.id)
+        if volume.source == .hardware {
+            gameHub.set(scalar: scalar)
+            // The bottom of the slider is silence, as with the system volume.
+            let silent = scalar < 0.01
+            if silent != volume.muted { OutputDeviceMonitor.setMuted(silent, of: device.id) }
+        } else {
+            OutputDeviceMonitor.setVolume(of: device.id, to: scalar)
+        }
+        volume = readVolume(device)
         wake()   // turning it up means you're listening
     }
 
@@ -574,8 +620,60 @@ final class AppModel {
     func toggleMute() {
         guard let device else { return }
         OutputDeviceMonitor.setMuted(!volume.muted, of: device.id)
-        volume = OutputDeviceMonitor.volume(of: device.id)
+        volume = readVolume(device)
         onLiveChange?()
+    }
+
+    /// The volume as macOS sees it, or as the GameHub keeps it when macOS can't change it.
+    private func readVolume(_ device: OutputDevice) -> VolumeInfo {
+        let info = OutputDeviceMonitor.volume(of: device.id)
+        guard !info.hasControl, gameHub.drives(device) else { return info }
+        return gameHub.volumeInfo(muted: info.muted)
+    }
+
+    // MARK: Volume keys
+
+    /// `ask`: show macOS's Accessibility prompt if access is missing (only when the user turns the keys on).
+    private func updateVolumeKeys(ask: Bool) {
+        guard gameHubKeys else {
+            volumeKeys.stop()
+            volumeKeysNeedAccess = false
+            return
+        }
+        if volumeKeys.start() {
+            volumeKeysNeedAccess = false
+        } else {
+            volumeKeysNeedAccess = true
+            if ask { VolumeKeys.askForAccess() }
+        }
+    }
+
+    /// Takes the key only while the GameHub is the output and answering; otherwise macOS handles it.
+    private func volumeKey(_ key: VolumeKeys.Key, fine: Bool) -> Bool {
+        guard gameHubKeys, let device, gameHub.drives(device), gameHub.state == .ready,
+              !gameHub.otherControllerRunning, !OutputDeviceMonitor.volume(of: device.id).hasControl else { return false }
+        let step = fine ? 1 : 3
+        let level = gameHub.attenuation ?? 0
+        let muted = OutputDeviceMonitor.isMuted(device.id)
+        switch key {
+        case .up:
+            if muted { OutputDeviceMonitor.setMuted(false, of: device.id) }
+            else { gameHub.set(attenuation: level - step) }
+        case .down:
+            guard !muted else { break }
+            if level >= GameHub.maxAttenuation {
+                OutputDeviceMonitor.setMuted(true, of: device.id)   // past the bottom: off, like macOS
+            } else {
+                gameHub.set(attenuation: level + step)
+            }
+        case .mute:
+            OutputDeviceMonitor.setMuted(!muted, of: device.id)
+        }
+        volume = readVolume(device)
+        hud.show(volume)
+        wake()
+        onLiveChange?()
+        return true
     }
 
     func refreshConnected() {
@@ -596,7 +694,7 @@ final class AppModel {
                 p.name = newDevice.name
                 save(p)
             }
-            volume = OutputDeviceMonitor.volume(of: newDevice.id)
+            volume = readVolume(newDevice)
         }
         // The tap's aggregate device runs on the output device's clock, so rebuild it.
         if usesTap, capture.isRunning {

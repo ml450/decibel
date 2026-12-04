@@ -63,6 +63,14 @@ struct DeviceEditPage: View {
                          + (profile.calibrated ? "Custom value." : "Default for \(profile.kind.label.lowercased()): \(Int(profile.kind.defaultOffset)) dB."))
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if model.device?.uid == profile.uid {
+                        Divider()
+                        VolumeSourceRow()
+                    }
+                }
+                if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
+                   model.gameHub.everSeen || model.gameHub.state != .absent {
+                    GameHubCard()
                 }
             }
             .padding(14)
@@ -85,6 +93,99 @@ struct DeviceEditPage: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+        }
+    }
+}
+
+/// What the estimate takes as the device's volume, and where that comes from.
+private struct VolumeSourceRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let v = model.volume
+        HStack {
+            Text("Volume")
+            Spacer()
+            Text(value(v)).foregroundStyle(.secondary).monospacedDigit()
+        }
+        if let note = note(v) {
+            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func value(_ v: VolumeInfo) -> String {
+        if v.muted { return "Muted" }
+        guard let db = v.decibels else { return "Off" }
+        let text = db > -0.5 ? "Full" : "−\(Int((-db).rounded())) dB"
+        return v.source == .typicalCurve ? "≈ " + text : text
+    }
+
+    private func note(_ v: VolumeInfo) -> String? {
+        switch v.source {
+        case .macOS: nil
+        case .typicalCurve: "This device doesn't report how its volume maps to dB, so a typical curve is assumed."
+        case .hardware: model.gameHub.attenuation == nil
+            ? "Decibel doesn't know the GameHub's level yet. Change it once, here, with the keys or on the box."
+            : "Set on the GameHub."
+        case .fixed: "Decibel can't see this device's volume, so it assumes full volume. Readings may be too high."
+        }
+    }
+}
+
+/// The Arctis Nova Pro Omni's base station: its state and the volume keys.
+private struct GameHubCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let hub = model.gameHub
+        Card {
+            HStack {
+                Text("GameHub").font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Circle().fill(color(hub.state)).frame(width: 7, height: 7)
+                Text(status(hub.state)).font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            HStack {
+                Text("Volume keys")
+                Spacer()
+                Toggle("Volume keys", isOn: $model.gameHubKeys)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
+            }
+            Text("The keyboard's volume keys change the headset's volume, which macOS can't. Hold Option and Shift for small steps.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if model.volumeKeysNeedAccess {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Allow Decibel under Privacy & Security → Accessibility.")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button("Open") { VolumeKeys.openAccessibilitySettings() }.controlSize(.small)
+                }
+            }
+            if hub.otherControllerRunning {
+                Label("ArctisVolum is running. Quit and remove it, so only Decibel sets the headset's volume.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func status(_ s: GameHub.State) -> String {
+        switch s {
+        case .absent: "Not connected"
+        case .checking: "Connecting…"
+        case .ready: "Connected"
+        case .notResponding: "Not answering"
+        }
+    }
+
+    private func color(_ s: GameHub.State) -> Color {
+        switch s {
+        case .ready: .green
+        case .checking: .yellow
+        case .notResponding: .orange
+        case .absent: .secondary
         }
     }
 }

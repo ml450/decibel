@@ -29,6 +29,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if CommandLine.arguments.contains("--selftest") {
             exit(SelfTest.run() ? 0 : 1)
         }
+        // `--volumes`: what Decibel reads as each output's volume, and from where (for checking new devices).
+        if CommandLine.arguments.contains("--volumes") {
+            for d in OutputDeviceMonitor.outputDevices() {
+                let v = OutputDeviceMonitor.volume(of: d.id)
+                print("\(d.name) [\(d.transport.label)]: source \(v.source), slider \(String(format: "%.2f", v.scalar)), "
+                      + "\(v.decibels.map { String(format: "%.1f dB", $0) } ?? "off")\(v.muted ? ", muted" : "")")
+            }
+            exit(0)
+        }
+        // `--gamehub [seconds]`: listen to the GameHub without changing anything, and print what it says.
+        if let i = CommandLine.arguments.firstIndex(of: "--gamehub") {
+            let seconds = CommandLine.arguments.dropFirst(i + 1).first.flatMap(Double.init) ?? 20
+            GameHubProbe.run(seconds: seconds)
+            return
+        }
         if CommandLine.arguments.contains("--uninstall-dry-run") {
             Uninstaller.uninstall(keepHistory: !CommandLine.arguments.contains("--delete-history"), dryRun: true)
             exit(0)
@@ -65,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.range = range
             }
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
+            if args.contains("--page"), args.contains("gamehub") { model.applyGameHubDemo() }
             if let a = args.firstIndex(of: "--accent"), a + 1 < args.count, let c = AccentChoice(rawValue: args[a + 1]) {
                 Appearance.shared.persists = false
                 Appearance.shared.accent = c
@@ -270,5 +286,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
         return main
+    }
+}
+
+/// `--gamehub`: prints the box's state and every report it sends (turn the wheel to see `07 25 nn`).
+@MainActor
+enum GameHubProbe {
+    private static let hub = GameHub()
+
+    static func run(seconds: Double) {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        hub.sendsLevel = false
+        var last = hub.state
+        hub.onChange = {
+            if hub.state != last { print("state: \(hub.state)"); last = hub.state }
+        }
+        hub.onReport = { bytes in
+            let hex = bytes.prefix(24).map { String(format: "%02x", $0) }.joined(separator: " ")
+            print("report: \(hex)  → \(GameHub.parse(bytes))")
+        }
+        hub.start()
+        print("ArctisVolum running: \(GameHub.arctisVolumRunning())")
+        print("Remembered level: \(hub.attenuation.map { "−\($0) dB" } ?? "none")")
+        print("Listening for \(Int(seconds)) s…")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if hub.state == .absent { print("No GameHub found (USB 1038:2290, usage page FFC0).") }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            print("final state: \(hub.state)")
+            exit(0)
+        }
     }
 }
