@@ -70,7 +70,7 @@ struct DeviceEditPage: View {
                     HStack(alignment: .firstTextBaseline) {
                         // Reset sits by the label, where it stays put whatever the value's width.
                         HStack(spacing: 8) {
-                            Text("Offset")
+                            Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)   // like the other cards' headings
                             if !atDefault {
                                 Button {
                                     profile.offset = profile.kind.defaultOffset
