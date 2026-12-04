@@ -41,16 +41,22 @@ struct DeviceEditPage: View {
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    DeviceIcon(symbol: profile.symbol, size: 34)
+                    // The icon is the switch: click it to flip between speakers and headphones. The Mac's
+                    // own speakers are what they are.
+                    if builtInSpeakers && profile.kind == .macSpeakers {
+                        DeviceIcon(symbol: profile.symbol, size: 34)
+                    } else {
+                        KindIcon(kind: $profile.kind, speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers,
+                                 symbol: profile.symbol)
+                    }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(profile.displayName).font(.headline).lineLimit(1)
-                        Text(profile.transport.label).font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(profile.kind.label) · \(profile.transport.label)")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .contentTransition(.opacity)
+                            .animation(.smooth(duration: 0.2), value: profile.kind)
                     }
                     Spacer(minLength: 8)
-                    // The Mac's own speakers are what they are; everything else is speakers or headphones.
-                    if !(builtInSpeakers && profile.kind == .macSpeakers) {
-                        KindSwitch(kind: $profile.kind, speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers)
-                    }
                 }
                 .padding(.bottom, 2)
                 // How loud it's been first; the setting behind the numbers below it.
@@ -140,84 +146,47 @@ struct DeviceEditPage: View {
     }
 }
 
-/// Speakers or headphones, as a sliding switch: the accent thumb sits under the chosen icon. Like the
-/// D W M tabs, the other side gets a grey pill under the pointer that joins the thumb, and the icons
-/// are masked rather than recoloured, so they change colour exactly where the thumb is.
-private struct KindSwitch: View {
+/// The device icon, doubling as the speakers/headphones switch: a click flips it (the symbol morphs),
+/// and a small swap badge shows under the pointer.
+private struct KindIcon: View {
     @Binding var kind: DeviceKind
     /// What the speaker side means for this device (the Mac's own, or external).
     let speakers: DeviceKind
-    /// The side under the pointer: true = headphones.
-    @State private var hovered: Bool?
-    @Environment(\.colorScheme) private var scheme
-
-    private static let half: CGFloat = 34
-    private static let inset: CGFloat = 3
-    private static let height: CGFloat = 32
+    let symbol: String
+    @State private var hovering = false
 
     var body: some View {
-        let headphones = kind == .headphones
-        let hoverOther = hovered.map { $0 != headphones } ?? false
-        ZStack(alignment: .topLeading) {
-            Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.12 : 0.065))
-            if hoverOther {
-                // Both halves are always neighbours, so the hover pill always joins the thumb.
-                Self.pill(from: 0, halves: 2)
-                    .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                    .transition(.opacity)
-            }
-            Self.pill(from: headphones ? 1 : 0).foregroundStyle(Theme.accent)
-            icons(.secondary)
-            icons(.primary).mask(alignment: .topLeading) {
-                if hoverOther { Self.pill(from: headphones ? 0 : 1) }
-            }
-            icons(.white).mask(alignment: .topLeading) { Self.pill(from: headphones ? 1 : 0) }
-            HStack(spacing: 0) {
-                side(false)
-                side(true)
-            }
-            .padding(Self.inset)
+        let other: DeviceKind = kind == .headphones ? speakers : .headphones
+        Button { kind = other } label: {
+            DeviceIcon(symbol: symbol, size: 34)
+                .brightness(hovering ? 0.05 : 0)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 15, height: 15)
+                        .background(Circle().fill(.white))
+                        .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+                        .offset(x: 4, y: 4)
+                        .scaleEffect(hovering ? 1 : 0.4)
+                        .opacity(hovering ? 1 : 0)
+                }
         }
-        .frame(width: Self.half * 2 + Self.inset * 2, height: Self.height)
-        .animation(.spring(response: 0.3, dampingFraction: 0.78), value: headphones)
-        .animation(.snappy(duration: 0.2), value: hovered)
+        .buttonStyle(PressScale())
+        .onHover { hovering = $0 }
+        .animation(.snappy(duration: 0.18), value: hovering)
+        .help("\(kind.label). Click to switch to \(other.label.lowercased()).")
+        .accessibilityLabel("Type: \(kind.label)")
+        .accessibilityHint("Switches to \(other.label.lowercased())")
     }
+}
 
-    private func icons(_ style: Color) -> some View {
-        HStack(spacing: 0) {
-            Image(systemName: speakers.symbol).frame(width: Self.half, height: Self.height - Self.inset * 2)
-            Image(systemName: DeviceKind.headphones.symbol).frame(width: Self.half, height: Self.height - Self.inset * 2)
-        }
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(style)
-        .padding(Self.inset)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// One half's click and hover area.
-    private func side(_ isHeadphones: Bool) -> some View {
-        let target: DeviceKind = isHeadphones ? .headphones : speakers
-        let label = isHeadphones ? "Headphones" : "Speakers"
-        return Color.clear
-            .frame(width: Self.half, height: Self.height - Self.inset * 2)
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { hovered = isHeadphones } else if hovered == isHeadphones { hovered = nil }
-            }
-            .onTapGesture { kind = target }
-            .help(label)
-            .accessibilityElement()
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(kind == target ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { kind = target }
-    }
-
-    /// A pill over `halves` halves, starting at half `from`.
-    private static func pill(from: Int, halves: Int = 1) -> some View {
-        Capsule()
-            .frame(width: half * CGFloat(halves), height: height - inset * 2)
-            .offset(x: inset + half * CGFloat(from), y: inset)
+/// Shrinks a touch while pressed.
+private struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.93 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 

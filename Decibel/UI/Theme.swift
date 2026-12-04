@@ -189,6 +189,7 @@ struct DeviceIcon: View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.48, weight: .medium))
             .foregroundStyle(.white)
+            .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
             .background(Theme.accent.gradient, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
     }
