@@ -589,7 +589,7 @@ private struct RangeFrames: PreferenceKey {
 private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
     @State private var showHidden = false
-    @State private var eyeHovered = false
+    @State private var toggleHovered = false
     /// The device being renamed in place, and the name typed so far.
     @State private var renaming: String?
     @State private var draft = ""
@@ -625,7 +625,7 @@ private struct DevicesCard: View {
                         .contentTransition(.numericText())
                 }
                 Spacer(minLength: 8)
-                if hiddenCount > 0 { eyeButton(hiddenCount) }
+                if hiddenCount > 0 { hiddenToggle(hiddenCount) }
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
@@ -646,22 +646,26 @@ private struct DevicesCard: View {
         }
     }
 
-    /// Shows or hides the hidden devices: a crossed-out eye while they're hidden, an open one while shown.
-    private func eyeButton(_ count: Int) -> some View {
-        Button {
-            withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
-        } label: {
-            Image(systemName: showHidden ? "eye" : "eye.slash")
-                .contentTransition(.symbolEffect(.replace))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(eyeHovered ? Color.primary : Color.secondary)
-                .frame(width: 22, height: 16)
-                .contentShape(Rectangle())
+    /// "2 hidden · Show", like Reminders' "3 Completed · Show": says what's tucked away, and the word
+    /// says what a click does (an icon alone read as "hide this card").
+    private func hiddenToggle(_ count: Int) -> some View {
+        HStack(spacing: 4) {
+            Text("\(count) hidden").foregroundStyle(.tertiary)
+            Text("·").foregroundStyle(.tertiary)
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
+            } label: {
+                Text(showHidden ? "Hide" : "Show")
+                    .foregroundStyle(Theme.accent)
+                    .opacity(toggleHovered ? 0.7 : 1)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { toggleHovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: toggleHovered)
+            .help(showHidden ? "Hide hidden devices" : "Show \(count) hidden \(count == 1 ? "device" : "devices")")
         }
-        .buttonStyle(.plain)
-        .onHover { eyeHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: eyeHovered)
-        .help(showHidden ? "Hide hidden devices" : "Show \(count) hidden \(count == 1 ? "device" : "devices")")
+        .font(.system(size: 12, weight: .medium))
     }
 
     private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
@@ -678,10 +682,10 @@ private struct DevicesCard: View {
                 } else {
                     Text(p.displayName).font(.callout.weight(.medium)).lineLimit(1)
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: 3) {
                     connectionLabel(p)
                     if p.hidden {
-                        Image(systemName: "eye.slash").font(.caption2).foregroundStyle(.secondary).help("Hidden")
+                        Text("· Hidden").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
             }
