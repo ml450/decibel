@@ -279,7 +279,7 @@ private struct HUDView: View {
             VolumeIcon(volume: v, size: 22, style: .primary)
             SegmentBar(level: Self.level(v))
                 .frame(height: 3)
-                .animation(.smooth(duration: 0.2), value: Self.level(v))
+                .animation(.smooth(duration: 0.25), value: Self.level(v))
         }
         .padding(.leading, 20)
         .padding(.trailing, 26)
@@ -297,9 +297,9 @@ private struct HUDView: View {
     }
 }
 
-/// macOS's volume bar: sixteen short segments that light up from the left. Between steps (fine steps, the
-/// box's wheel) the segment at the edge is part lit: the whole dash, less bright. Animatable, so the
-/// segments light one after another rather than jump.
+/// macOS's volume bar: sixteen short segments that fill with white from the left. The white edge slides
+/// through each segment (animatable), so a change runs along the bar instead of segments flipping; between
+/// steps (fine steps, the box's wheel) the segment at the edge is part filled.
 private struct SegmentBar: View, Animatable {
     var level: Double
     static let segments = 16
@@ -321,7 +321,9 @@ private struct SegmentBar: View, Animatable {
                 ctx.fill(segment, with: .color(.primary.opacity(0.22)))
                 let part = min(1, max(0, lit - CGFloat(i)))
                 guard part > 0 else { continue }
-                ctx.fill(segment, with: .color(.primary.opacity(part)))
+                var filled = ctx
+                filled.clip(to: Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width * part, height: rect.height)))
+                filled.fill(segment, with: .color(.primary))
             }
         }
     }
