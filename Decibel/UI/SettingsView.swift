@@ -28,20 +28,17 @@ struct SettingsPage: View {
                     toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
                                                              set: { model.updater.betaUpdates = $0 }))
                         .help("Get test versions of Decibel before everyone else. They may have rough edges.")
-                    Divider()
-                    row("Share Decibel") {
-                        // A plain button like the others (a SwiftUI Menu ignores the width); it pops up the menu.
-                        actionButton("Share…") { ShareDecibel.showMenu() }
-                    }
-                    Divider()
-                    row("Quit Decibel") {
-                        actionButton("Quit") { NSApp.terminate(nil) }
+                    // The actions end the card as full-width buttons, like an alert's.
+                    VStack(spacing: 8) {
+                        Button("Share Decibel…") { ShareDecibel.showMenu() }
+                            .buttonStyle(.pill(wide: true))
+                        Button("Quit Decibel") { NSApp.terminate(nil) }
+                            .buttonStyle(.pill(wide: true))
                             .keyboardShortcut("q")
+                        Button("Uninstall Decibel…", role: .destructive) { Uninstaller.confirmAndUninstall(model: model) }
+                            .buttonStyle(.pill(.destructive, wide: true))
                     }
-                    Divider()
-                    row("Uninstall Decibel") {
-                        actionButton("Uninstall…", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
-                    }
+                    .padding(.top, 6)
                 }
             }
             .padding(12)
@@ -64,11 +61,6 @@ struct SettingsPage: View {
             trailing()
         }
         .frame(minHeight: 30)
-    }
-
-    private func actionButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(title, role: destructive ? .destructive : nil, action: action)
-            .buttonStyle(.pill(destructive ? .destructive : .normal, minWidth: Self.buttonWidth))
     }
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {

@@ -76,14 +76,13 @@ struct DeviceEditPage: View {
             }
             .padding(12)
             Divider()
-            HStack {
+            HStack(spacing: 10) {
                 Button("Reset") {
                     profile.offset = profile.kind.defaultOffset
                     profile.calibrated = false
                 }
-                .buttonStyle(.pill)
+                .buttonStyle(.pill(wide: true))
                 .help("Back to the default for \(profile.kind.label.lowercased())")
-                Spacer()
                 Button("Save") {
                     // A hand-tuned value is remembered as such, so new defaults never overwrite it.
                     profile.calibrated = profile.offset != profile.kind.defaultOffset
@@ -91,11 +90,10 @@ struct DeviceEditPage: View {
                     model.reloadStats()
                     model.page = .home
                 }
-                .buttonStyle(.pill(.prominent, minWidth: 70))
+                .buttonStyle(.pill(.prominent, wide: true))
                 .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(12)
         }
         .onChange(of: profile.kind) { _, kind in
             if !profile.calibrated { profile.offset = kind.defaultOffset }

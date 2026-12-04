@@ -243,21 +243,23 @@ struct ThinSlider: View {
 
 // MARK: Pills
 
-/// The app's one button look: a soft capsule, as the Loudness menus. Prominent ones take the accent.
+/// The app's one button look, after macOS's own alert buttons: a soft capsule with regular-weight text;
+/// prominent ones take the accent. `wide` buttons fill the row, for the actions that end a card.
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case normal, prominent, destructive }
     var kind: Kind = .normal
     var minWidth: CGFloat? = nil
+    var wide = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(kind: kind, pressed: configuration.isPressed, minWidth: minWidth) { configuration.label }
+        Pill(kind: kind, pressed: configuration.isPressed, minWidth: minWidth, wide: wide) { configuration.label }
     }
 }
 
 extension ButtonStyle where Self == PillButtonStyle {
     static var pill: PillButtonStyle { PillButtonStyle() }
-    static func pill(_ kind: PillButtonStyle.Kind, minWidth: CGFloat? = nil) -> PillButtonStyle {
-        PillButtonStyle(kind: kind, minWidth: minWidth)
+    static func pill(_ kind: PillButtonStyle.Kind = .normal, minWidth: CGFloat? = nil, wide: Bool = false) -> PillButtonStyle {
+        PillButtonStyle(kind: kind, minWidth: minWidth, wide: wide)
     }
 }
 
@@ -266,24 +268,27 @@ struct Pill<Content: View>: View {
     var kind: PillButtonStyle.Kind = .normal
     var pressed = false
     var minWidth: CGFloat? = nil
+    var wide = false
     @ViewBuilder var content: Content
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 13, weight: .medium))
             .lineLimit(1)
             .foregroundStyle(kind == .prominent ? AnyShapeStyle(Color.white)
                              : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .frame(minWidth: minWidth)
+            .padding(.horizontal, 14)
+            .padding(.vertical, wide ? 9 : 7)
+            .frame(minWidth: minWidth, maxWidth: wide ? .infinity : nil)
             .background {
                 if kind == .prominent {
                     Capsule().fill(Theme.accent).brightness(hovering ? 0.06 : 0)
                 } else {
-                    Capsule().fill(Color.secondary.opacity(hovering ? 0.2 : 0.12))
+                    // A clear grey, like macOS's secondary buttons, a touch lighter on hover.
+                    Capsule().fill(Color.primary.opacity(scheme == .dark ? (hovering ? 0.17 : 0.12) : (hovering ? 0.1 : 0.065)))
                 }
             }
             .opacity(!enabled ? 0.45 : pressed ? 0.7 : 1)

@@ -112,15 +112,15 @@ private struct CaptureStatusCard: View {
                 Text("Decibel calculates how loud your Mac's sound output is, once per second. macOS asks before an app can read the system audio (**System Audio Recording Only**). Audio is never recorded or stored, and your screen is not captured.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Allow…") { model.requestPermission() }.buttonStyle(.pill(.prominent))
-                    Button("Settings") { model.openPrivacySettings() }.buttonStyle(.pill)
-                    Button("Relaunch") { model.relaunch() }.buttonStyle(.pill)
+                HStack(spacing: 8) {
+                    Button("Allow…") { model.requestPermission() }.buttonStyle(.pill(.prominent, wide: true))
+                    Button("Settings") { model.openPrivacySettings() }.buttonStyle(.pill(wide: true))
+                    Button("Relaunch") { model.relaunch() }.buttonStyle(.pill(wide: true))
                 }
             case .failed(let message):
                 CardTitle(title: "Measuring Stopped", symbol: "exclamationmark.triangle")
                 Text(message).font(.callout).foregroundStyle(.secondary)
-                Button("Try Again") { model.startCapture() }.buttonStyle(.pill)
+                Button("Try Again") { model.startCapture() }.buttonStyle(.pill(.prominent, wide: true))
             case .starting, .running, .waiting:
                 HStack { ProgressView().controlSize(.small); Text("Starting…").foregroundStyle(.secondary) }
             }

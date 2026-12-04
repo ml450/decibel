@@ -427,12 +427,11 @@ private struct CustomTargetEditor: View {
                         model.deleteCustomTarget(original.id)
                         close()
                     }
-                    .buttonStyle(.pill(.destructive))
+                    .buttonStyle(.pill(.destructive, wide: true))
                 }
-                Spacer()
-                Button("Cancel") { close() }.buttonStyle(.pill)
+                Button("Cancel") { close() }.buttonStyle(.pill(wide: true))
                 Button(exists ? "Save" : "Add", action: save)
-                    .buttonStyle(.pill(.prominent))
+                    .buttonStyle(.pill(.prominent, wide: true))
                     .disabled(Self.parse(value) == nil)
             }
         }
