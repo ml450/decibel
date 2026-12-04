@@ -261,9 +261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // fast start); shrinking, a little behind it (slower, gentle start).
         let growing = height > current
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = growing ? 0.26 : 0.45
-            ctx.timingFunction = growing ? CAMediaTimingFunction(controlPoints: 0.1, 0.9, 0.2, 1)
-                                         : CAMediaTimingFunction(controlPoints: 0.45, 0, 0.2, 1)
+            ctx.duration = growing ? 0.34 : 0.37
+            ctx.timingFunction = growing ? CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.25, 1)
+                                         : CAMediaTimingFunction(controlPoints: 0.35, 0, 0.25, 1)
             ctx.allowsImplicitAnimation = true
             window.animator().setFrame(frame, display: true)
         }, completionHandler: { [weak self] in
