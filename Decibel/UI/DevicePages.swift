@@ -84,8 +84,8 @@ struct DeviceEditPage: View {
                                         profile.offset = profile.defaultOffset
                                         profile.calibrated = false
                                     } label: {
-                                        Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
-                                            .frame(width: 24, height: 22)
+                                        Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
+                                            .frame(width: 28, height: 26)
                                     }
                                     .buttonStyle(IconButton())
                                     .accessibilityLabel("Reset offset")
