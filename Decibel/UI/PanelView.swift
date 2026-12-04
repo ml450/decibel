@@ -177,7 +177,6 @@ struct LevelsCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Average")
                         .font(Theme.cardHeading)
-                        .textCase(.uppercase)
                         .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(Format.db(avg))
