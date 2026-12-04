@@ -440,11 +440,11 @@ final class PeriodScroller {
         return 30 + 80 * (1 - pow(1 - p, 3))
     }
 
-    /// A quick wobble, a point or so each way.
+    /// A gentle wobble, like iPhone icons in edit mode: half a point each way.
     private func shakeOffset(at date: Date) -> CGSize {
         guard shaking != nil, !reduceMotion else { return .zero }
-        let phase = date.timeIntervalSinceReferenceDate * 2 * .pi * 4.5
-        return CGSize(width: 1.4 * sin(phase), height: 0.6 * sin(phase * 2 + .pi / 3))
+        let phase = date.timeIntervalSinceReferenceDate * 2 * .pi * 3.2
+        return CGSize(width: 0.6 * sin(phase), height: 0.25 * sin(phase + .pi / 2))
     }
 
     /// Right-click a bar with listening to forget it (a day of testing, say): it shakes while the menu, and
@@ -455,7 +455,9 @@ final class PeriodScroller {
               let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
         shaking = start
         DispatchQueue.main.async {   // let it start shaking before the menu opens
-            PopupMenu.show([.init("Reset", destructive: true) { confirmReset(bucket) }], for: event)
+            // A header says which bar the menu is about, so it reads as a menu, not a lone button.
+            let header = "\(bucketLabel(bucket.start)) · \(Format.duration(bucket.seconds)) · \(Format.db(bucket.avgDB)) dB"
+            PopupMenu.show([.init("Reset", destructive: true) { confirmReset(bucket) }], header: header, for: event)
             shaking = nil
         }
         return true
@@ -1005,10 +1007,11 @@ enum PopupMenu {
         }
     }
 
-    static func show(_ items: [Item], for event: NSEvent) {
+    static func show(_ items: [Item], header: String? = nil, for event: NSEvent) {
         guard let view = event.window?.contentView else { return }
         let menu = NSMenu()
         menu.autoenablesItems = false
+        if let header { menu.addItem(.sectionHeader(title: header)) }
         let target = Target()
         for (index, item) in items.enumerated() {
             let entry = NSMenuItem(title: item.title, action: #selector(Target.choose(_:)), keyEquivalent: "")
