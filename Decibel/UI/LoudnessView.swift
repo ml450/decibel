@@ -3,35 +3,56 @@ import SwiftUI
 /// "Hearing | Loudness" at the top of the panel.
 struct PanelTabs: View {
     @Environment(AppModel.self) private var model
-    @Namespace private var pill
 
+    /// The labels are drawn twice, grey and white, and the white ones only show through the accent
+    /// thumb. So the colour changes exactly where the thumb is as it slides, and no label ever
+    /// switches style mid-animation (which flickered for a frame or two).
     var body: some View {
+        let onLoudness = model.page == .loudness
+        ZStack {
+            labels.foregroundStyle(.secondary)
+            labels.foregroundStyle(.white)
+                .mask { thumb(onLoudness) }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .background { thumb(onLoudness).foregroundStyle(Theme.accent) }
+        .padding(2)
+        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+        .animation(.snappy(duration: 0.25), value: onLoudness)
+    }
+
+    private var labels: some View {
         HStack(spacing: 0) {
             tab("Hearing", symbol: "ear", page: .home)
             tab("Loudness", symbol: "waveform", page: .loudness, live: model.loudnessRunning)
         }
-        .padding(2)
-        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+    }
+
+    /// The selected half.
+    private func thumb(_ onLoudness: Bool) -> some View {
+        GeometryReader { geo in
+            Capsule()
+                .frame(width: geo.size.width / 2)
+                .offset(x: onLoudness ? geo.size.width / 2 : 0)
+        }
     }
 
     private func tab(_ title: String, symbol: String, page: PanelPage, live: Bool = false) -> some View {
-        let selected = model.page == page
-        return HStack(spacing: 5) {
+        HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
             Text(title)
-            if live && !selected {
+            if live && model.page != page {
                 Circle().fill(.red).frame(width: 6, height: 6)   // measuring in the background
             }
         }
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(selected ? Color.white : Color.secondary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
-        .background {
-            if selected { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "pill", in: pill) }
-        }
         .contentShape(Capsule())
         .onTapGesture { withAnimation(.snappy(duration: 0.25)) { model.page = page } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(model.page == page ? [.isButton, .isSelected] : .isButton)
     }
 }
 
