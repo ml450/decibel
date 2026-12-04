@@ -140,53 +140,84 @@ struct DeviceEditPage: View {
     }
 }
 
-/// Speakers or headphones, as a sliding switch: the accent thumb sits under the chosen icon, and a
-/// click slides it to the other one.
+/// Speakers or headphones, as a sliding switch: the accent thumb sits under the chosen icon. Like the
+/// D W M tabs, the other side gets a grey pill under the pointer that joins the thumb, and the icons
+/// are masked rather than recoloured, so they change colour exactly where the thumb is.
 private struct KindSwitch: View {
     @Binding var kind: DeviceKind
     /// What the speaker side means for this device (the Mac's own, or external).
     let speakers: DeviceKind
-    @State private var hovering = false
+    /// The side under the pointer: true = headphones.
+    @State private var hovered: Bool?
     @Environment(\.colorScheme) private var scheme
 
     private static let half: CGFloat = 34
     private static let inset: CGFloat = 3
+    private static let height: CGFloat = 32
 
     var body: some View {
         let headphones = kind == .headphones
-        Button {
-            kind = headphones ? speakers : .headphones
-        } label: {
-            ZStack(alignment: .leading) {
-                // The same clear grey as the pills, a touch lighter on hover.
-                Capsule().fill(Color.primary.opacity(scheme == .dark ? (hovering ? 0.17 : 0.12) : (hovering ? 0.1 : 0.065)))
-                Capsule()
-                    .fill(Theme.accent)
-                    .frame(width: Self.half, height: 32 - Self.inset * 2)
-                    .offset(x: Self.inset + (headphones ? Self.half : 0))
-                HStack(spacing: 0) {
-                    icon("speaker.wave.2.fill", on: !headphones)
-                    icon("headphones", on: headphones)
-                }
-                .padding(.horizontal, Self.inset)
+        let hoverOther = hovered.map { $0 != headphones } ?? false
+        ZStack(alignment: .topLeading) {
+            Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.12 : 0.065))
+            if hoverOther {
+                // Both halves are always neighbours, so the hover pill always joins the thumb.
+                Self.pill(from: 0, halves: 2)
+                    .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                    .transition(.opacity)
             }
-            .frame(width: Self.half * 2 + Self.inset * 2, height: 32)
-            .contentShape(Capsule())
+            Self.pill(from: headphones ? 1 : 0).foregroundStyle(Theme.accent)
+            icons(.secondary)
+            icons(.primary).mask(alignment: .topLeading) {
+                if hoverOther { Self.pill(from: headphones ? 0 : 1) }
+            }
+            icons(.white).mask(alignment: .topLeading) { Self.pill(from: headphones ? 1 : 0) }
+            HStack(spacing: 0) {
+                side(false)
+                side(true)
+            }
+            .padding(Self.inset)
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .frame(width: Self.half * 2 + Self.inset * 2, height: Self.height)
         .animation(.spring(response: 0.3, dampingFraction: 0.78), value: headphones)
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(headphones ? "Headphones. Click for speakers." : "Speakers. Click for headphones.")
-        .accessibilityLabel("Type")
-        .accessibilityValue(headphones ? "Headphones" : "Speakers")
+        .animation(.snappy(duration: 0.2), value: hovered)
     }
 
-    private func icon(_ symbol: String, on: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
-            .frame(width: Self.half, height: 26)
+    private func icons(_ style: Color) -> some View {
+        HStack(spacing: 0) {
+            Image(systemName: speakers.symbol).frame(width: Self.half, height: Self.height - Self.inset * 2)
+            Image(systemName: DeviceKind.headphones.symbol).frame(width: Self.half, height: Self.height - Self.inset * 2)
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(style)
+        .padding(Self.inset)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// One half's click and hover area.
+    private func side(_ isHeadphones: Bool) -> some View {
+        let target: DeviceKind = isHeadphones ? .headphones : speakers
+        let label = isHeadphones ? "Headphones" : "Speakers"
+        return Color.clear
+            .frame(width: Self.half, height: Self.height - Self.inset * 2)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { hovered = isHeadphones } else if hovered == isHeadphones { hovered = nil }
+            }
+            .onTapGesture { kind = target }
+            .help(label)
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(kind == target ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { kind = target }
+    }
+
+    /// A pill over `halves` halves, starting at half `from`.
+    private static func pill(from: Int, halves: Int = 1) -> some View {
+        Capsule()
+            .frame(width: half * CGFloat(halves), height: height - inset * 2)
+            .offset(x: inset + half * CGFloat(from), y: inset)
     }
 }
 
