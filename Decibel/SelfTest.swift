@@ -67,6 +67,11 @@ enum SelfTest {
         check("GameHub wheel report", GameHub.parse([0x07, 0x25, 0x14, 0, 0]) == .wheel(attenuation: 20), "07 25 14 → −20 dB")
         check("GameHub status reply", GameHub.parse([0x01, 0xB0, 0, 0, 4, 1, 0x5B]) == .status, "01 b0 … → answering")
         check("GameHub other report", GameHub.parse([0x07, 0x40, 0x01]) == .other, "07 40 01 → ignored")
+        var down = [0]
+        while down.last! < 56 { down.append(GameHub.step(from: down.last!, louder: false)) }
+        check("GameHub key steps", down.count == 17 && GameHub.step(from: 11, louder: true) == 7
+                && GameHub.step(from: 12, louder: true) == 11 && GameHub.step(from: 0, louder: true) == 0,
+              "16 presses from 0 to 56 dB, 3.5 dB apart")
         check("GameHub audio recognised", GameHub.isGameHubAudio(name: "Arctis Nova Pro Omni", transport: .usb)
                 && !GameHub.isGameHubAudio(name: "Arctis Nova Pro Omni (Matias)", transport: .bluetooth), "USB only")
         let up = VolumeKeys.decode(subtype: 8, data1: 0x0000_0A00)

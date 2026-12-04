@@ -659,19 +659,18 @@ final class AppModel {
     private func volumeKey(_ key: VolumeKeys.Key, fine: Bool) -> Bool {
         guard gameHubKeys, let device, gameHub.drives(device), gameHub.state == .ready,
               !gameHub.otherControllerRunning, !OutputDeviceMonitor.volume(of: device.id).hasControl else { return false }
-        let step = fine ? 1 : 3
         let level = gameHub.attenuation ?? 0
         let muted = OutputDeviceMonitor.isMuted(device.id)
         switch key {
         case .up:
             if muted { OutputDeviceMonitor.setMuted(false, of: device.id) }
-            else { gameHub.set(attenuation: level - step) }
+            else { gameHub.set(attenuation: fine ? level - 1 : GameHub.step(from: level, louder: true)) }
         case .down:
             guard !muted else { break }
             if level >= GameHub.maxAttenuation {
                 OutputDeviceMonitor.setMuted(true, of: device.id)   // past the bottom: off, like macOS
             } else {
-                gameHub.set(attenuation: level + step)
+                gameHub.set(attenuation: fine ? level + 1 : GameHub.step(from: level, louder: false))
             }
         case .mute:
             OutputDeviceMonitor.setMuted(!muted, of: device.id)

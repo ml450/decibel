@@ -48,6 +48,15 @@ final class GameHub {
         state != .absent && Self.isGameHubAudio(name: output.name, transport: output.transport)
     }
 
+    /// macOS's sixteen volume steps on the box's 56 dB (3.5 dB apart, on whole dB): 0, 4, 7, 11 … 53, 56.
+    /// One key press is one step, so the bubble's bar moves one whole segment.
+    nonisolated static let steps: [Int] = (0...16).map { Int((Double($0) * 56 / 16).rounded()) }
+
+    /// The next step louder or quieter; from a level between steps (the wheel, fine steps), the nearest one that way.
+    nonisolated static func step(from level: Int, louder: Bool) -> Int {
+        louder ? steps.last { $0 < level } ?? 0 : steps.first { $0 > level } ?? 56
+    }
+
     nonisolated static func isGameHubAudio(name: String, transport: Transport) -> Bool {
         transport == .usb && name.lowercased().contains("arctis")
     }

@@ -222,8 +222,10 @@ final class VolumeHUD {
     /// The bubble at a few levels on a stand-in for the glass (ImageRenderer can't draw it), for
     /// `--snapshot out.png --page hud`.
     static func snapshot(dark: Bool) -> some View {
-        let levels: [VolumeInfo] = [Self.demoVolume(attenuation: 0), Self.demoVolume(attenuation: 31),
-                                    Self.demoVolume(attenuation: 47), Self.demoVolume(attenuation: 20, muted: true)]
+        // Full, two key steps, a fine step in between (part lit), and off.
+        let levels: [VolumeInfo] = [Self.demoVolume(attenuation: 0), Self.demoVolume(attenuation: 28),
+                                    Self.demoVolume(attenuation: 30), Self.demoVolume(attenuation: 46),
+                                    Self.demoVolume(attenuation: 20, muted: true)]
         return VStack(spacing: 14) {
             ForEach(levels.indices, id: \.self) { i in
                 let state = HUDState()
@@ -245,10 +247,11 @@ final class VolumeHUD {
         demoHUD = hud
         var steps: [(Double, VolumeInfo)] = []
         var t = 0.5
-        for a in stride(from: 20, through: 56, by: 3) { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
+        for a in GameHub.steps where a >= 21 { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
         steps.append((t, demoVolume(attenuation: 56, muted: true)))
         t += 2.6   // long enough to fade out and drop in again
-        for a in stride(from: 56, through: 8, by: -3) { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
+        for a in GameHub.steps.reversed() where a >= 7 { steps.append((t, demoVolume(attenuation: a))); t += 0.18 }
+        for a in [8, 9, 10] { steps.append((t, demoVolume(attenuation: a))); t += 0.3 }   // fine steps
         for (time, volume) in steps {
             DispatchQueue.main.asyncAfter(deadline: .now() + time) { hud.show(volume) }
         }
@@ -272,12 +275,11 @@ private struct HUDView: View {
 
     var body: some View {
         let v = state.volume
-        let level = VolumeIcon.isOff(v) ? 0 : v.scalar
         HStack(spacing: 8) {
             VolumeIcon(volume: v, size: 22, style: .primary)
-            SegmentBar(level: level)
+            SegmentBar(level: Self.level(v))
                 .frame(height: 3)
-                .animation(.smooth(duration: 0.2), value: level)
+                .animation(.smooth(duration: 0.2), value: Self.level(v))
         }
         .padding(.leading, 20)
         .padding(.trailing, 26)
@@ -286,10 +288,18 @@ private struct HUDView: View {
         .accessibilityLabel("Volume")
         .accessibilityValue(VolumeIcon.isOff(v) ? "Off" : "\(Int((v.scalar * 100).rounded())) %")
     }
+
+    /// The GameHub's steps land on whole dB, up to half a dB off a sixteenth: those show as whole segments.
+    static func level(_ v: VolumeInfo) -> Double {
+        guard !VolumeIcon.isOff(v) else { return 0 }
+        let segments = v.scalar * Double(SegmentBar.segments)
+        return (abs(segments - segments.rounded()) < 0.15 ? segments.rounded() : segments) / Double(SegmentBar.segments)
+    }
 }
 
-/// macOS's volume bar: sixteen short segments that light up from the left. The segment at the edge
-/// lights part way, so the GameHub's smaller steps show; animatable, so the light slides rather than jumps.
+/// macOS's volume bar: sixteen short segments that light up from the left. Between steps (fine steps, the
+/// box's wheel) the segment at the edge is part lit: the whole dash, less bright. Animatable, so the
+/// segments light one after another rather than jump.
 private struct SegmentBar: View, Animatable {
     var level: Double
     static let segments = 16
@@ -309,12 +319,9 @@ private struct SegmentBar: View, Animatable {
                 let rect = CGRect(x: CGFloat(i) * (width + Self.gap), y: 0, width: width, height: size.height)
                 let segment = Path(roundedRect: rect, cornerRadius: size.height / 2)
                 ctx.fill(segment, with: .color(.primary.opacity(0.22)))
-                // Part of a segment is a shorter dash (a dot at least), not a clipped sliver.
                 let part = min(1, max(0, lit - CGFloat(i)))
-                guard part > 0.04 else { continue }
-                var dash = rect
-                dash.size.width = max(size.height, rect.width * part)
-                ctx.fill(Path(roundedRect: dash, cornerRadius: size.height / 2), with: .color(.primary))
+                guard part > 0 else { continue }
+                ctx.fill(segment, with: .color(.primary.opacity(part)))
             }
         }
     }
