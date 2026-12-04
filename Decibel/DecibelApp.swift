@@ -268,12 +268,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let newHeight = height + chrome
         frame.origin.y = frame.maxY - newHeight
         frame.size.height = newHeight
-        // The edge must never cut into the panel: growing, it runs a little ahead of the content (quicker,
-        // fast start); shrinking, a little behind it (slower, gentle start).
+        // The footer sits on this edge, so it should move like the rows. Growing, it follows SwiftUI's
+        // .smooth(duration: 0.35) (the curve below is that spring, to within about 1%); shrinking, a little
+        // behind the content (slower, gentle start) so the edge never cuts into it.
         let growing = height > current
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = growing ? 0.34 : 0.37
-            ctx.timingFunction = growing ? CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.25, 1)
+            ctx.duration = growing ? 0.35 : 0.37
+            ctx.timingFunction = growing ? CAMediaTimingFunction(controlPoints: 0.2, 0.15, 0.25, 1)
                                          : CAMediaTimingFunction(controlPoints: 0.35, 0, 0.25, 1)
             ctx.allowsImplicitAnimation = true
             window.animator().setFrame(frame, display: true)
