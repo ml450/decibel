@@ -165,6 +165,9 @@ struct LevelsCard: View {
     /// The bar being reset: it shakes while its menu and the "are you sure" are open, like an app icon
     /// about to be deleted on the iPhone.
     @State private var shaking: Date?
+    /// While a bar shakes: the pointer is on its trash badge (a click there resets; anywhere else stops it).
+    @State private var badgeHovered = false
+    @State private var clickAway = EventWatcher()
     @State private var rightClicks = RightClickWatcher()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -267,6 +270,10 @@ struct LevelsCard: View {
                                 selection = nil
                             }
                         }
+                    if let shaking, let bucket = s.buckets.first(where: { $0.start == shaking }),
+                       let spot = badgeSpot(bucket, range: range, proxy: proxy, geo: geo) {
+                        trashBadge(bucket).position(spot)
+                    }
                 }
             }
             }
@@ -286,7 +293,7 @@ struct LevelsCard: View {
             .onHover { inside in
                 if inside {
                     startScrolling()
-                    rightClicks.start { resetMenu($0) }
+                    rightClicks.start { startShaking($0) }
                 } else {
                     scroller.stop()
                     rightClicks.stop()
@@ -295,6 +302,7 @@ struct LevelsCard: View {
             .onDisappear {
                 scroller.stop()
                 rightClicks.stop()
+                stopShaking()
             }
         }
         .onChange(of: selection) {
@@ -447,23 +455,63 @@ final class PeriodScroller {
         return CGSize(width: 0.6 * sin(phase), height: 0.25 * sin(phase + .pi / 2))
     }
 
-    /// Right-click a bar with listening to forget it (a day of testing, say): it shakes while the menu, and
-    /// the "are you sure" after it, are open.
-    private func resetMenu(_ event: NSEvent) -> Bool {
+    /// Right-click a bar with listening to forget it (a day of testing, say): like an app on the iPhone, it
+    /// shakes and gets a red trash badge. Clicking the badge asks, then resets; any other click or Esc stops it.
+    private func startShaking(_ event: NSEvent) -> Bool {
         guard let date = selection, summary.interval.contains(date), date <= Date(),
               let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
-              let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
-        shaking = start
-        DispatchQueue.main.async {   // let it start shaking before the menu opens
-            // A header says which bar the menu is about, so it reads as a menu, not a lone button.
-            let header = "\(bucketLabel(bucket.start)) · \(Format.duration(bucket.seconds)) · \(Format.db(bucket.avgDB)) dB"
-            PopupMenu.show([.init("Reset", destructive: true) { confirmReset(bucket) }], header: header, for: event)
-            shaking = nil
+              summary.buckets.contains(where: { $0.start == start }) else { return false }
+        withAnimation(.snappy(duration: 0.2)) { shaking = start }
+        clickAway.start([.leftMouseDown, .rightMouseDown, .keyDown]) { event in
+            if event.type == .keyDown {
+                guard event.keyCode == 53 else { return event }   // Esc
+                stopShaking()
+                return nil
+            }
+            if !badgeHovered { stopShaking() }
+            return event
         }
         return true
     }
 
+    private func stopShaking() {
+        clickAway.stop()
+        badgeHovered = false
+        withAnimation(.snappy(duration: 0.2)) { shaking = nil }
+    }
+
+    /// The badge sits on the bar's top edge, kept inside the chart.
+    private func badgeSpot(_ b: Bucket, range: TimeRange, proxy: ChartProxy, geo: GeometryProxy) -> CGPoint? {
+        guard let plotFrame = proxy.plotFrame,
+              let interval = Calendar.current.dateInterval(of: range.bucket, for: b.start),
+              let x = proxy.position(forX: interval.start.addingTimeInterval(interval.duration / 2)),
+              let y = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
+        let plot = geo[plotFrame]
+        return CGPoint(x: plot.minX + x, y: max(12, plot.minY + y))
+    }
+
+    private func trashBadge(_ bucket: Bucket) -> some View {
+        Button { confirmReset(bucket) } label: {
+            Image(systemName: "trash.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.red))
+                .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
+                .scaleEffect(badgeHovered ? 1.1 : 1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { badgeHovered = $0 }
+        .animation(.snappy(duration: 0.15), value: badgeHovered)
+        .transition(.scale(scale: 0.3).combined(with: .opacity))
+        .help("Reset \(bucketLabel(bucket.start))")
+        .accessibilityLabel("Reset \(bucketLabel(bucket.start))")
+    }
+
     private func confirmReset(_ bucket: Bucket) {
+        clickAway.stop()
+        defer { stopShaking() }
         let range = model.range
         guard let interval = Calendar.current.dateInterval(of: range.bucket, for: bucket.start) else { return }
         let name = device.flatMap { model.profiles[$0]?.displayName }
@@ -989,6 +1037,22 @@ final class RightClickWatcher {
     }
 }
 
+/// A local event monitor that can be started and stopped; the handler returns the event, or nil to swallow it.
+@MainActor
+final class EventWatcher {
+    private var monitor: Any?
+
+    func start(_ mask: NSEvent.EventTypeMask, _ handler: @escaping (NSEvent) -> NSEvent?) {
+        stop()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: handler)
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+
 /// AppKit context menus, for what SwiftUI's can't do: destructive items in red, and knowing exactly when
 /// the menu is open (`show` returns once it has closed and the chosen item has run).
 @MainActor
@@ -1007,11 +1071,10 @@ enum PopupMenu {
         }
     }
 
-    static func show(_ items: [Item], header: String? = nil, for event: NSEvent) {
+    static func show(_ items: [Item], for event: NSEvent) {
         guard let view = event.window?.contentView else { return }
         let menu = NSMenu()
         menu.autoenablesItems = false
-        if let header { menu.addItem(.sectionHeader(title: header)) }
         let target = Target()
         for (index, item) in items.enumerated() {
             let entry = NSMenuItem(title: item.title, action: #selector(Target.choose(_:)), keyEquivalent: "")
