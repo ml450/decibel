@@ -63,6 +63,8 @@ struct DeviceEditPage: View {
                             .animation(.smooth(duration: 0.2), value: profile.kind)
                     }
                     Spacer(minLength: 8)
+                    // What it plays at right now; a device that isn't playing shows nothing here.
+                    if model.device?.uid == profile.uid { HeaderLevel() }
                 }
                 .padding(.bottom, 2)
                 // How loud it's been first; the setting behind the numbers below it.
@@ -265,6 +267,31 @@ private struct IconButton: ButtonStyle {
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.12), value: hovering)
         }
+    }
+}
+
+/// The live level at the right of a device page's header: "72 dB" coloured by level, grey when quiet.
+private struct HeaderLevel: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if let spl = model.liveSPL {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(Format.db(spl))
+                        .font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(Theme.levelColor(spl))
+                        .contentTransition(.numericText())
+                    Text("dB").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                .animation(.snappy, value: Int(spl))
+            } else {
+                Text(model.volume.isSilent && model.liveDBFS != nil ? "Muted" : "Silent")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .transition(.opacity)
     }
 }
 
