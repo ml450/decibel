@@ -401,7 +401,7 @@ private struct MatchSession: View {
         switch phase {
         case 0: [
             Step("Set both to the same volume",
-             "Pick each headset in Sound in the menu bar. Turn it all the way down, then press volume up 8 times."),
+             "With your selected headset, turn the volume down to 0%, then press volume up 6 times on your keyboard. Repeat the process with your second headset."),
             Step("Wear one earcup of each", ears: (left: ref, right: this)),
             Step("Press Start", "You'll hear a soft, pulsing noise in both ears."),
         ]
