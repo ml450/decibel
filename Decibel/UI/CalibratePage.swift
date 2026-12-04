@@ -223,6 +223,10 @@ private struct HeadsetCarousel<Tile: View>: View {
                     let position = CGFloat(distance) + drag / Self.spacing
                     let away = min(abs(position), 1)
                     tile(p, distance == 0)
+                        // Always drawn as one flat layer. Otherwise the grey text is see-through to the
+                        // glass at rest, but flattened the moment a press or drag adds fade and blur, so
+                        // its tone jumped between holding and letting go.
+                        .compositingGroup()
                         .scaleEffect(1 - 0.22 * away)
                         .opacity(abs(position) > 1.6 ? 0 : 1 - 0.65 * away)
                         .blur(radius: 1.5 * away)   // the faded neighbours a touch out of focus
