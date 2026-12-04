@@ -188,10 +188,14 @@ private struct HeadsetCarousel<Tile: View>: View {
             ZStack {
                 ForEach(Array(items.enumerated()), id: \.element.uid) { i, p in
                     let distance = i - index
+                    // Where the tile is right now, in steps from the centre: follows the finger, so sizes
+                    // and fades change as you drag rather than only when you let go.
+                    let position = CGFloat(distance) + drag / Self.spacing
+                    let away = min(abs(position), 1)
                     tile(p, distance == 0)
-                        .scaleEffect(distance == 0 ? 1 : 0.78)
-                        .opacity(distance == 0 ? 1 : abs(distance) == 1 ? 0.35 : 0)
-                        .offset(x: CGFloat(distance) * Self.spacing + drag)
+                        .scaleEffect(1 - 0.22 * away)
+                        .opacity(abs(position) > 1.6 ? 0 : 1 - 0.65 * away)
+                        .offset(x: position * Self.spacing)
                         .zIndex(distance == 0 ? 1 : 0)
                         .allowsHitTesting(abs(distance) <= 1)
                         .onTapGesture { if distance != 0 { go(to: i) } }
@@ -203,12 +207,16 @@ private struct HeadsetCarousel<Tile: View>: View {
             .clipped()
             .padding(.horizontal, -12)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 8)
-                .onChanged { drag = $0.translation.width * 0.6 }
+            .gesture(DragGesture(minimumDistance: 6)
+                .onChanged { drag = limited($0.translation.width) }
                 .onEnded { value in
-                    let step = value.translation.width < -40 ? 1 : value.translation.width > 40 ? -1 : 0
-                    withAnimation(.smooth(duration: 0.35)) { drag = 0 }
-                    if step != 0 { go(to: index + step) }
+                    // Past a third of the way, or flicked, it moves on; otherwise it settles back.
+                    let travel = limited(value.predictedEndTranslation.width)
+                    let step = travel < -Self.spacing / 3 ? 1 : travel > Self.spacing / 3 ? -1 : 0
+                    withAnimation(.smooth(duration: 0.35)) {
+                        drag = 0
+                        if step != 0 { go(to: index + step) }
+                    }
                 })
             .onHover { inside in
                 hovering = inside
@@ -243,6 +251,14 @@ private struct HeadsetCarousel<Tile: View>: View {
         .foregroundStyle(.secondary)
         .opacity(items.indices.contains(i) ? 1 : 0.25)
         .allowsHitTesting(items.indices.contains(i))
+    }
+
+    /// A drag reaches the next headset and no further; at either end it gives only a little, with
+    /// resistance, like an iOS list.
+    private func limited(_ x: CGFloat) -> CGFloat {
+        let canGo = x < 0 ? index + 1 < items.count : index > 0
+        guard canGo else { return x / (1 + abs(x) / 24) }
+        return max(-Self.spacing, min(Self.spacing, x))
     }
 
     private func go(to i: Int) {
