@@ -127,7 +127,7 @@ extension HomePage {
             DevicesCard()
         }
         .padding(.horizontal, 12)
-        .padding(.top, 10)
+        .padding(.top, 12)   // same gap under the tab bar as Loudness and Calibrate
         .padding(.bottom, 12)
         .animation(.smooth(duration: 0.3), value: model.nowPlaying.track?.key)
     }

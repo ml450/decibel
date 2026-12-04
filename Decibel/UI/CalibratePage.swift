@@ -341,44 +341,48 @@ private struct MatchSession: View {
     @ViewBuilder
     private func matching(profile: DeviceProfile, refDevice: OutputDevice, device: OutputDevice) -> some View {
         let ref = reference.displayName, this = profile.displayName
-        return Card {
+        return VStack(spacing: 10) {
             // What's being calibrated, big, and against what: no doubt which headset the wheel sets.
-            HStack(spacing: 10) {
-                DeviceIcon(symbol: profile.symbol, size: 40)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(this).font(.system(size: 16, weight: .semibold))
-                    Text("Calibrating against \(ref)").font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-                Text(phase == 0 ? (targets.count > 1 ? "\(index + 1) of \(targets.count)" : "") : "Pass \(phase) of 2")
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
-            }
-            .padding(.bottom, 14)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(steps(ref: ref, this: this).enumerated()), id: \.offset) { n, step in
-                    StepRow(number: n + 1, title: step.0, detail: step.1)
+            Card {
+                HStack(spacing: 10) {
+                    DeviceIcon(symbol: profile.symbol, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(this).font(.system(size: 16, weight: .semibold))
+                        Text("Calibrating against \(ref)").font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Text(phase == 0 ? (targets.count > 1 ? "\(index + 1) of \(targets.count)" : "") : "Pass \(phase) of 2")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            .id(phase)
-            .transition(.opacity)
-            .animation(.smooth(duration: 0.25), value: phase)
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(steps(ref: ref, this: this).enumerated()), id: \.offset) { n, step in
+                        StepRow(number: n + 1, step: step)
+                    }
+                }
+                .id(phase)
+                .transition(.opacity)
+                .animation(.smooth(duration: 0.25), value: phase)
+            }
             if phase > 0 {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(Format.wheelValue(value))
-                            .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
-                            .contentTransition(.numericText(value: value))
-                        Text("dB").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Offset for \(this)").font(.system(size: 12)).foregroundStyle(.secondary)
+                Card {
+                    // Laid out like the Offset card on a device's page: heading, then the value big.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Offset for \(this)").font(Theme.cardHeading).foregroundStyle(.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(Format.wheelValue(value))
+                                .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                                .contentTransition(.numericText(value: value))
+                            Text("dB").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        }
+                        .animation(.snappy(duration: 0.2), value: value)
+                        if let problem {
+                            Text(problem).font(.system(size: 12)).foregroundStyle(Theme.loud)
+                        }
                     }
-                    .animation(.snappy(duration: 0.2), value: value)
-                    if let problem {
-                        Text(problem).font(.system(size: 12)).foregroundStyle(Theme.loud)
-                    }
+                    ValueWheel(value: $value, range: 40...140, step: 0.5, marker: profile.offset)
                 }
-                .padding(.top, 4)
-                ValueWheel(value: $value, range: 40...140, step: 0.5, marker: profile.offset)
             }
             HStack(spacing: 8) {
                 Button(phase == 0 ? "Back" : "Stop") { finish(save: false); done() }
@@ -388,34 +392,31 @@ private struct MatchSession: View {
                 }
                 .buttonStyle(.pill(.prominent, wide: true))
             }
-            .padding(.top, 4)
         }
         .onChange(of: value) { update(profile: profile, refDevice: refDevice, device: device) }
     }
 
     /// What to do now, one step at a time.
-    private func steps(ref: String, this: String) -> [(String, String)] {
+    private func steps(ref: String, this: String) -> [Step] {
         switch phase {
         case 0: [
-            ("Set both to the same volume",
+            Step("Set both to the same volume",
              "Pick each headset in Sound in the menu bar. Turn it all the way down, then press volume up 8 times."),
-            ("Wear one earcup of each",
-             "Left ear: \(ref)\nRight ear: \(this)"),
-            ("Press Start", "You'll hear a soft, pulsing noise in both ears."),
+            Step("Wear one earcup of each", ears: (left: ref, right: this)),
+            Step("Press Start", "You'll hear a soft, pulsing noise in both ears."),
         ]
         case 1: [
-            ("Listen for where the sound sits",
+            Step("Listen for where the sound sits",
              "When both are equally loud, it seems to come from the middle of your head."),
-            ("Turn the wheel to centre it",
+            Step("Turn the wheel to centre it",
              "Louder in your right ear? Go to a higher number. Louder in your left? A lower one."),
-            ("Press Swap Ears", "You'll do it once more with the headsets on the other ears."),
+            Step("Press Swap Ears", "You'll do it once more with the headsets on the other ears."),
         ]
         default: [
-            ("Swap the headsets",
-             "Left ear: \(this)\nRight ear: \(ref)"),
-            ("Centre the sound again",
+            Step("Swap the headsets", ears: (left: this, right: ref)),
+            Step("Centre the sound again",
              "Louder in your left ear? Go to a higher number. Louder in your right? A lower one."),
-            ("Press Save", "Both rounds are averaged into \(this)'s offset."),
+            Step("Press Save", "Both rounds are averaged into \(this)'s offset."),
         ]
         }
     }
@@ -492,11 +493,20 @@ private struct MatchSession: View {
     }
 }
 
-/// "① Title" with a line of detail under it.
+/// One step: a title, and either a line of detail or which headset goes on which ear.
+private struct Step {
+    let title: String
+    var detail: String? = nil
+    var ears: (left: String, right: String)? = nil
+
+    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+    init(_ title: String, ears: (left: String, right: String)) { self.title = title; self.ears = ears }
+}
+
+/// "① Title" with its detail under it.
 private struct StepRow: View {
     let number: Int
-    let title: String
-    let detail: String
+    let step: Step
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -505,11 +515,27 @@ private struct StepRow: View {
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(Theme.accent))
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14, weight: .semibold))
-                Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(step.title).font(.system(size: 14, weight: .semibold))
+                if let detail = step.detail {
+                    Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let ears = step.ears {
+                    ear("L", ears.left, colour: Color(white: 0.55))
+                    ear("R", ears.right, colour: Color(red: 0.86, green: 0.2, blue: 0.2))
+                }
             }
+        }
+    }
+
+    /// A small round badge, like the L and R marks inside headphones, then the headset's name.
+    private func ear(_ side: String, _ name: String, colour: Color) -> some View {
+        HStack(spacing: 6) {
+            Text(side).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 17, height: 17)
+                .background(Circle().fill(colour))
+            Text(name).font(.system(size: 13)).foregroundStyle(.secondary)
         }
     }
 }
