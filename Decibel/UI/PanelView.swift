@@ -598,10 +598,10 @@ private struct FooterStatus: View {
                 Text("Checking for updates…").foregroundStyle(.secondary)
             case .upToDate:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text("Decibel \(updater.currentVersion) is up to date")
+                Text("Decibel \(Updater.displayVersion(updater.currentVersion)) is up to date")
             case .available(let version):
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Theme.accent)
-                Text("Version \(version) available")
+                Text("Version \(Updater.displayVersion(version)) available")
                 Button("Install") { install() }.buttonStyle(.pill(.prominent))
             case .installing:
                 ProgressView().controlSize(.small)
@@ -613,7 +613,7 @@ private struct FooterStatus: View {
                 switch model.captureState {
                 case .running, .waiting, .starting:
                     // Just the version; the footer only speaks up when something needs attention.
-                    Text("Decibel \(updater.currentVersion)").foregroundStyle(.secondary)
+                    Text("Decibel \(Updater.displayVersion(updater.currentVersion))").foregroundStyle(.secondary)
                 default:
                     Image(systemName: "pause.circle.fill").foregroundStyle(.secondary)
                     Text("Not measuring")

@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Builds Decibel, runs the self-test, and publishes Decibel.zip as a GitHub release.
 # Usage: scripts/release.sh 1.1 "What changed"
+#        scripts/release.sh 2.8-beta.1 "What changed"   → a pre-release, offered only to Macs with
+#        "Beta versions" on (the website and everyone else stay on the latest finished version)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,7 +12,15 @@ BUILD=$(git rev-list --count HEAD)
 
 [[ -z "$(git status --porcelain)" ]] || { echo "Commit your changes first."; exit 1; }
 
-sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $VERSION;/; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $BUILD;/" Decibel.xcodeproj/project.pbxproj
+[[ "$VERSION" =~ '^[0-9]+(\.[0-9]+)*(-beta\.[0-9]+)?$' ]] || { echo "Version must look like 2.8 or 2.8-beta.1"; exit 1; }
+BETA=()
+TITLE="Decibel $VERSION"
+if [[ "$VERSION" == *-beta.* ]]; then
+  BETA=(--prerelease)
+  TITLE="Decibel ${VERSION/-beta./ beta }"
+fi
+
+sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = \"$VERSION\";/; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $BUILD;/" Decibel.xcodeproj/project.pbxproj
 
 xcodebuild -project Decibel.xcodeproj -scheme Decibel -configuration Release \
   -derivedDataPath build/DerivedData clean build | grep -E "error|BUILD" || true
@@ -23,5 +33,5 @@ ditto -c -k --keepParent "$APP" build/Decibel.zip
 git diff --quiet || git commit -qam "Release $VERSION"
 git tag "v$VERSION"
 git push -q origin HEAD "v$VERSION"
-gh release create "v$VERSION" build/Decibel.zip --title "Decibel $VERSION" --notes "$NOTES"
-echo "Released Decibel $VERSION"
+gh release create "v$VERSION" build/Decibel.zip --title "$TITLE" --notes "$NOTES" "${BETA[@]}"
+echo "Released $TITLE"

@@ -21,9 +21,13 @@ struct SettingsPage: View {
                     AccentPicker()
                 }
 
-                section("Decibel \(model.updater.currentVersion)") {
+                section("Decibel \(Updater.displayVersion(model.updater.currentVersion))") {
                     // Same row everywhere: name on the left, one equally sized button on the right.
                     row("Updates") { UpdateStatus() }
+                    Divider()
+                    toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
+                                                             set: { model.updater.betaUpdates = $0 }))
+                        .help("Get test versions of Decibel before everyone else. They may have rough edges.")
                     Divider()
                     row("Share Decibel") {
                         // A plain button like the others (a SwiftUI Menu ignores the width); it pops up the menu.
@@ -176,7 +180,7 @@ private struct UpdateStatus: View {
             case .installing:
                 Text("Installing…").font(.system(size: 13)).foregroundStyle(.secondary)
             case .available(let version):
-                button("Install \(version)", prominent: true) { await updater.install(beforeQuit: { model.flush() }) }
+                button("Install \(Updater.displayVersion(version))", prominent: true) { await updater.install(beforeQuit: { model.flush() }) }
             case .upToDate:
                 Text("Up to date").font(.system(size: 13)).fixedSize().foregroundStyle(.secondary)
             case .failed:

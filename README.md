@@ -31,6 +31,16 @@ scripts/release.sh 1.1 "What changed"
 
 The script sets the version, builds, runs the self-test, zips the app, tags the commit, pushes it and creates the GitHub release.
 
+### Beta versions
+
+Turn on **Beta versions** in Settings to also get test versions (GitHub pre-releases) before everyone else. Publish one with a beta version number; it never becomes the "latest" release, so the website and Macs without the switch stay on the finished version:
+
+```bash
+scripts/release.sh 2.8-beta.1 "What changed"
+```
+
+When the beta is good, release the same changes as `2.8`; beta Macs update to it like everyone else.
+
 ## Build & run
 
 ```bash

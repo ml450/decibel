@@ -23,6 +23,19 @@ final class Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
+    /// Also offer test versions (GitHub pre-releases such as 2.8-beta.1), not just the finished ones.
+    var betaUpdates = UserDefaults.standard.bool(forKey: "betaUpdates") {
+        didSet {
+            UserDefaults.standard.set(betaUpdates, forKey: "betaUpdates")
+            Task { await check(userInitiated: false) }
+        }
+    }
+
+    /// "2.8 beta 1" for "2.8-beta.1".
+    nonisolated static func displayVersion(_ v: String) -> String {
+        v.replacingOccurrences(of: "-beta.", with: " beta ").replacingOccurrences(of: "-beta", with: " beta")
+    }
+
     var updateAvailable: Bool {
         if case .available = state { return true }
         return false
@@ -48,7 +61,7 @@ final class Updater {
         if userInitiated { state = .checking }
         lastCheck = Date()
         do {
-            let latest = try await Self.latestVersion()
+            let latest = try await (betaUpdates ? Self.newestVersionIncludingBetas() : Self.latestVersion())
             if Self.isNewer(latest, than: currentVersion) {
                 downloadURL = URL(string: "https://github.com/\(Self.repo)/releases/download/v\(latest)/\(Self.assetName)")
                 state = .available(version: latest)
@@ -75,6 +88,23 @@ final class Updater {
             throw UpdateError("No release found")
         }
         return final.lastPathComponent.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+    }
+
+    /// The newest release of any kind, betas included, from the releases feed (also not rate-limited).
+    static func newestVersionIncludingBetas() async throws -> String {
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom")!)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let feed = String(data: data, encoding: .utf8),
+              let newest = versions(inFeed: feed).max(by: { isNewer($1, than: $0) }) else {
+            throw UpdateError("No release found")
+        }
+        return newest
+    }
+
+    /// Version numbers from the feed's links to …/releases/tag/vX.
+    nonisolated static func versions(inFeed feed: String) -> [String] {
+        feed.matches(of: #/releases/tag/v([0-9][0-9A-Za-z.\-]*)/#).map { String($0.output.1) }
     }
 
     /// Downloads the zip, verifies it is a validly signed Decibel, swaps it in and relaunches.
@@ -142,14 +172,25 @@ final class Updater {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Decibel.app")
     }
 
+    /// "2.8" > "2.8-beta.2" > "2.8-beta.1" > "2.7.1": a beta comes before the finished version it leads to.
     nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
-        let pa = a.split(separator: ".").map { Int($0) ?? 0 }
-        let pb = b.split(separator: ".").map { Int($0) ?? 0 }
-        for i in 0..<max(pa.count, pb.count) {
-            let x = i < pa.count ? pa[i] : 0, y = i < pb.count ? pb[i] : 0
+        func parts(_ v: String) -> (core: [Int], beta: Int?) {
+            let halves = v.split(separator: "-", maxSplits: 1)
+            let core = (halves.first ?? "").split(separator: ".").map { Int($0) ?? 0 }
+            guard halves.count > 1 else { return (core, nil) }
+            return (core, Int(halves[1].filter(\.isNumber)) ?? 0)
+        }
+        let pa = parts(a), pb = parts(b)
+        for i in 0..<max(pa.core.count, pb.core.count) {
+            let x = i < pa.core.count ? pa.core[i] : 0, y = i < pb.core.count ? pb.core[i] : 0
             if x != y { return x > y }
         }
-        return false
+        switch (pa.beta, pb.beta) {
+        case (nil, nil): return false
+        case (nil, _): return true           // the finished version beats its betas
+        case (_, nil): return false
+        case let (x?, y?): return x > y
+        }
     }
 
     private func resetAfterDelay() {
