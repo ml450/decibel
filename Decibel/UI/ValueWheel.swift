@@ -29,8 +29,8 @@ struct ValueWheel: View {
                 // Flat accent, like the bars and pills elsewhere: no gradient or glow.
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: 3, height: 24)
-                    .padding(.top, 1)
+                    .frame(width: 3, height: 18)
+                    .padding(.top, 7)   // under the default's dot, with a little gap, like the dot on an i
             }
             .frame(height: 40)
             .contentShape(Rectangle())
@@ -178,7 +178,8 @@ private struct WheelDrum: View, Animatable {
                     ctx.draw(label, at: CGPoint(x: x, y: baseline + 4), anchor: .top)
                 }
                 if let marker, abs(v - marker) < 1e-6 {
-                    let dot = Path(ellipseIn: CGRect(x: x - 2, y: baseline - height - 7, width: 4, height: 4))
+                    // Always at the top, so it sits above the marker line too rather than under it.
+                    let dot = Path(ellipseIn: CGRect(x: x - 2, y: 0, width: 4, height: 4))
                     ctx.fill(dot, with: .color(Theme.accent.opacity(facing)))
                 }
             }
