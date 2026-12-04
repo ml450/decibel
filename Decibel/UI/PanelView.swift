@@ -965,8 +965,6 @@ private struct FooterBar: View {
 
     @ViewBuilder
     private var controls: some View {
-        UpdateButton()
-
         if showsSettings { settingsButton }
     }
 
@@ -1011,7 +1009,7 @@ private struct FooterStatus: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 Text("Decibel \(Updater.displayVersion(updater.currentVersion)) is up to date")
             case .available(let version):
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Theme.accent)
+                // Just the text and Install: an icon as well said the same thing three times.
                 Text("Version \(Updater.displayVersion(version)) available")
                 Button("Install") { install() }.buttonStyle(.pill(.prominent))
             case .installing:
@@ -1036,27 +1034,6 @@ private struct FooterStatus: View {
 
     private func install() {
         Task { await model.updater.install(beforeQuit: { model.flush() }) }
-    }
-}
-
-/// Next to the gear: checks for updates, or installs one when it's available (blue dot).
-private struct UpdateButton: View {
-    @Environment(AppModel.self) private var model
-
-    /// Only shown when an update is ready (or installing).
-    var body: some View {
-        let updater = model.updater
-        if updater.state == .installing {
-            ProgressView().controlSize(.small).frame(width: 22, height: 22)
-        } else if updater.updateAvailable {
-            Button {
-                Task { await updater.install(beforeQuit: { model.flush() }) }
-            } label: {
-                FooterIcon(symbol: "arrow.down.circle.fill", color: Theme.accent)
-            }
-            .buttonStyle(.borderless)
-            .transition(.scale.combined(with: .opacity))
-        }
     }
 }
 

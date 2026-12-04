@@ -156,7 +156,7 @@ struct ColorWheel: View {
     }
 }
 
-/// "Update" checks (the footer says what it found); "Install" when a newer version is there.
+/// "Update" checks (the footer says what it found); with a newer version there, it turns blue and installs.
 private struct UpdateButton: View {
     @Environment(AppModel.self) private var model
 
@@ -164,7 +164,7 @@ private struct UpdateButton: View {
         let updater = model.updater
         switch updater.state {
         case .available:
-            Button("Install") { Task { await updater.install(beforeQuit: { model.flush() }) } }
+            Button("Update") { Task { await updater.install(beforeQuit: { model.flush() }) } }
                 .buttonStyle(.pill(.prominent, wide: true))
         case .checking, .installing:
             Button {} label: { ProgressView().controlSize(.small) }
