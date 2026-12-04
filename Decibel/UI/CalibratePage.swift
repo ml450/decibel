@@ -167,7 +167,10 @@ private struct OhmSwitch: View {
                 let on = selected == h
                 Text("\(Int(h.impedance)) Ω")
                     .font(.system(size: 12, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(on ? Color.white : hovered == h ? Color.primary : Color.secondary)
+                    // The hierarchical greys, like the tabs and the dB line above: a plain Color.secondary
+                    // skips the glass's vibrancy and reads lighter.
+                    .foregroundStyle(on ? AnyShapeStyle(.white)
+                                        : hovered == h ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     .frame(width: 56, height: 20)
                     .background {
                         if on { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "thumb", in: thumb) }
