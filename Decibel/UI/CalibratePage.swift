@@ -411,22 +411,43 @@ private struct MatchSession: View {
                 }
             }
             HStack(spacing: 8) {
-                // Pass 2 can step back to pass 1 (the ears as they were, its value back on the wheel).
-                Button(phase == 0 ? "Back" : phase == 1 ? "Stop" : "Back") {
-                    if phase == 2 {
-                        withAnimation(.smooth(duration: 0.25)) {
+                // Back goes one step back (pass 2 to pass 1 with its value, pass 1 to the setup steps,
+                // the setup steps out); Stop leaves at once. Before the sound starts, they're the same.
+                Button {
+                    withAnimation(.smooth(duration: 0.25)) {
+                        switch phase {
+                        case 2:
                             phase = 1
                             if let first = firstPass { value = first }
                             firstPass = nil
+                        case 1:
+                            finish(save: false)
+                        default:
+                            finish(save: false); done()
                         }
-                        update(profile: profile, refDevice: refDevice, device: device)
-                    } else {
-                        finish(save: false); done()
                     }
+                    update(profile: profile, refDevice: refDevice, device: device)
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
                 }
-                .buttonStyle(.pill(.normal, wide: true))
-                Button(phase == 0 ? "Start" : phase == 1 ? "Swap Ears" : "Save") {
+                // Three across: Back and Stop as wide as they need, the main one takes the rest.
+                .buttonStyle(.pill(.normal, minWidth: phase > 0 ? 84 : nil, wide: phase == 0))
+                if phase > 0 {
+                    Button {
+                        finish(save: false); done()
+                    } label: {
+                        Label("Stop", systemImage: "stop.fill")
+                    }
+                    .buttonStyle(.pill(.normal, minWidth: 84))
+                }
+                Button {
                     advance(profile: profile, refDevice: refDevice, device: device)
+                } label: {
+                    switch phase {
+                    case 0: Label("Start", systemImage: "play.fill")
+                    case 1: Label("Swap Ears", systemImage: "arrow.left.arrow.right")
+                    default: Label("Save", systemImage: "checkmark")
+                    }
                 }
                 .buttonStyle(.pill(.prominent, wide: true))
             }
