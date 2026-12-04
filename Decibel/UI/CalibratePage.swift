@@ -397,8 +397,8 @@ private struct MatchSession: View {
     private func steps(ref: String, this: String) -> [(String, String)] {
         switch phase {
         case 0: [
-            ("Match the volumes",
-             "Open Sound in the menu bar and select each headset in turn. Turn it all the way down, then press volume up 8 times. With both at the same volume, the two are much easier to compare."),
+            ("Set both to the same volume",
+             "Pick each headset in Sound in the menu bar. Turn it all the way down, then press volume up 8 times."),
             ("Wear one earcup of each",
              "\(ref) over your left ear, \(this) over your right."),
             ("Press Start", "You'll hear a soft, pulsing noise in both ears."),
