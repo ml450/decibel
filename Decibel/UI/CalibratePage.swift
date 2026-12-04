@@ -217,12 +217,12 @@ private struct HeadsetCarousel<Tile: View>: View {
             .onDisappear { scroll.stop() }
             // Dots even for a single choice, so both cards read the same.
             if !items.isEmpty {
-                HStack(spacing: 10) {
+                HStack(spacing: 14) {
                     arrow("chevron.left", to: index - 1)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         ForEach(items.indices, id: \.self) { i in
                             Circle().fill(i == index ? Color.primary : Color.secondary.opacity(0.4))
-                                .frame(width: 6, height: 6)
+                                .frame(width: 8, height: 8)
                         }
                     }
                     arrow("chevron.right", to: index + 1)
@@ -235,8 +235,8 @@ private struct HeadsetCarousel<Tile: View>: View {
     @ViewBuilder
     private func arrow(_ symbol: String, to i: Int) -> some View {
         Button { go(to: i) } label: {
-            Image(systemName: symbol).font(.system(size: 11, weight: .bold))
-                .frame(width: 22, height: 22)
+            Image(systemName: symbol).font(.system(size: 15, weight: .bold))
+                .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
