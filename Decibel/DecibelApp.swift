@@ -128,16 +128,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        // We size the popover ourselves, from the content's height. Left to the hosting controller, the
+        // We size the popover ourselves, from the panel's height. Left to the hosting controller, the
         // content view grew before the window did, so the whole panel poked up past its top edge and then
-        // came back down (Show hidden). Now the window takes the new height in one step, top edge fixed.
-        let host = NSHostingController(rootView: PanelView().environment(model))
+        // came back down (Show hidden). Growing: the window takes the new height at once and the panel
+        // animates down into it. Shrinking: the window waits until the panel has closed up, so nothing at
+        // the bottom (the footer) is cut off on the way.
+        let host = NSHostingController(rootView: PanelRoot().environment(model))
         host.sizingOptions = []
         popover.contentViewController = host
-        popover.contentSize = NSSize(width: PanelView.width, height: host.view.fittingSize.height)
+        popover.contentSize = NSSize(width: PanelView.width,
+                                     height: NSHostingView(rootView: PanelView().environment(model)).fittingSize.height)
         PanelView.onHeight = { [weak self] height in
-            guard let self, abs(self.popover.contentSize.height - height) > 0.5 else { return }
-            self.popover.contentSize = NSSize(width: PanelView.width, height: height)
+            guard let self else { return }
+            self.pendingShrink?.cancel()
+            let apply = { [weak self] in
+                guard let self, abs(self.popover.contentSize.height - height) > 0.5 else { return }
+                // The new size and the panel laid out in it reach the screen together.
+                let view = self.popover.contentViewController?.view
+                view?.window?.disableScreenUpdatesUntilFlush()
+                self.popover.contentSize = NSSize(width: PanelView.width, height: height)
+                view?.layoutSubtreeIfNeeded()
+            }
+            if height < self.popover.contentSize.height - 0.5, self.popover.isShown {
+                let work = DispatchWorkItem(block: apply)
+                self.pendingShrink = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+            } else {
+                apply()
+            }
         }
 
         statusItem = StatusItemController()
@@ -234,6 +252,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.show(relativeTo: statusItem.earRect, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
+
+    private var pendingShrink: DispatchWorkItem?
 
     func popoverWillShow(_ notification: Notification) {
         statusItem.holdWidth = true

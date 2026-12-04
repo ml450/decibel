@@ -56,11 +56,19 @@ struct PanelView: View {
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .onHeightChange { Self.onHeight?($0) }   // the popover takes this height (see AppDelegate)
-        // Pinned to the top. The window takes a new height a few frames after the content does; until
-        // then taller content must hang off the bottom (minHeight 0), not be centred, which pushed the
-        // whole panel up and then back down when it grew (Show hidden).
-        .frame(maxHeight: .infinity, alignment: .top)
         // No background of our own: the popover's material (arrow included) shows through as one surface.
+    }
+}
+
+/// What the popover hosts: the panel, held to the window's top edge. The window takes the panel's new
+/// height at once while the panel animates to it; the panel must neither be centred in the meantime
+/// (it dropped by half the change, then slid back up) nor push the window around. A GeometryReader takes
+/// exactly the window's size, unanimated, and lays the panel out from its top.
+struct PanelRoot: View {
+    var body: some View {
+        GeometryReader { geo in
+            PanelView().frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
     }
 }
 
@@ -780,11 +788,14 @@ private struct DevicesCard: View {
     /// "Show 2 hidden" / "Hide 2 hidden", under a divider like the rows above it.
     private func hiddenToggle(_ count: Int) -> some View {
         Button {
-            // Hiding: the rows fade out first, then the panel closes up in one step.
             var t = Transaction(); t.disablesAnimations = true
             if showHidden {
+                // Hiding: the rows fade out, then the rows below slide up over them (the window follows
+                // once they're there).
                 withAnimation(.easeIn(duration: 0.15)) { hiddenFade = 0 } completion: {
-                    withTransaction(t) { showHidden = false; hiddenFade = 1 }
+                    withAnimation(.smooth(duration: 0.35)) { showHidden = false } completion: {
+                        withTransaction(t) { hiddenFade = 1 }
+                    }
                 }
             } else {
                 // The rows below slide down to make room while the hidden ones fade in.
