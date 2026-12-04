@@ -992,18 +992,22 @@ private struct SettingsGear: View {
 
     var body: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.35)) { turn += 120 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
-                model.page = .settings
-            }
+            // A quick turn alongside the page change, never ahead of it.
+            withAnimation(.easeOut(duration: 0.3)) { turn += 90 }
+            model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
+            model.page = .settings
         } label: {
-            FooterIcon(symbol: "gearshape", color: hovering ? .primary : .secondary, size: 16)
-                .rotationEffect(.degrees(turn))
-                .contentShape(Rectangle())
+            // Grey gear with a white one fading in over it: opacity animates smoothly, a colour swap doesn't.
+            ZStack {
+                FooterIcon(symbol: "gearshape", color: .secondary, size: 16)
+                FooterIcon(symbol: "gearshape", color: .primary, size: 16)
+                    .opacity(hovering ? 1 : 0)
+            }
+            .rotationEffect(.degrees(turn))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+        .onHover { inside in withAnimation(.easeInOut(duration: 0.2)) { hovering = inside } }
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityLabel("Settings")
     }
