@@ -21,7 +21,8 @@ struct SettingsPage: View {
                     AccentPicker()
                 }
 
-                section("Decibel \(Updater.displayVersion(model.updater.currentVersion))") {
+                // The version sits in the footer, as on the other pages.
+                Card {
                     row("Updates") { UpdateStatus() }
                     // Only for testers: shown while ⌥ Option is held in Settings, or once it's on.
                     if model.updater.betaUpdates || optionHeld {
@@ -31,13 +32,11 @@ struct SettingsPage: View {
                             .help("Get test versions of Decibel before everyone else. They may have rough edges.")
                     }
                     Divider()
-                    // The heading already says Decibel, so these need no labels of their own: one row of three.
+                    // The heading already says Decibel, so these need no labels of their own. (⌘Q quits,
+                    // from the app's menu.)
                     HStack(spacing: 8) {
                         actionButton("Share…") { ShareDecibel.showMenu() }
                             .help("Send Decibel to someone")
-                        actionButton("Quit") { NSApp.terminate(nil) }
-                            .keyboardShortcut("q")
-                            .help("Quit Decibel (⌘Q)")
                         actionButton("Uninstall…", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                             .help("Remove Decibel from this Mac")
                     }

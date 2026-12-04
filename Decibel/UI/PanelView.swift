@@ -33,7 +33,13 @@ struct PanelView: View {
                     FooterBar()
                 }
                 .transition(Self.pageTransition)
-            case .settings: SettingsPage().transition(Self.pageTransition)
+            case .settings:
+                VStack(spacing: 0) {
+                    SettingsPage()
+                    Divider()
+                    FooterBar(showsSettings: false)
+                }
+                .transition(Self.pageTransition)
             case .device(let uid):
                 // The device page keeps the footer (version and Settings), like the tabs.
                 VStack(spacing: 0) {
@@ -169,6 +175,7 @@ struct LevelsCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Average")
                         .font(Theme.cardHeading)
+                        .textCase(.uppercase)
                         .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(Format.db(avg))
@@ -427,30 +434,92 @@ final class PeriodScroller {
     }
 }
 
-/// Small pill tabs instead of a full-width segmented control.
+/// Small pill tabs instead of a full-width segmented control. The pointer gets a soft grey pill;
+/// next to the selected tab it joins the accent one, apart from it it stays a pill of its own.
 private struct RangeTabs: View {
     @Binding var range: TimeRange
-    @Namespace private var pill
+    @State private var frames: [TimeRange: CGRect] = [:]
+    @State private var hovered: TimeRange?
+    @Environment(\.colorScheme) private var scheme
+    private static let space = "rangeTabs"
 
     var body: some View {
+        let selected = frames[range]
+        let hover = hovered.flatMap { h in h == range ? nil : frames[h] }
+        labels(.secondary, interactive: true)
+            .background(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    if let hover {
+                        Self.pill(merged(hover, selected))
+                            .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                            .transition(.opacity)
+                    }
+                    if let selected { Self.pill(selected).foregroundStyle(Theme.accent) }
+                }
+            }
+            // The same labels again, brighter under the hover pill and white under the accent one. They're
+            // masked rather than recoloured, so the colour moves with the pills and never flickers.
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    labels(.primary, interactive: false)
+                        .mask(alignment: .topLeading) { if let hover { Self.pill(hover) } }
+                    labels(.white, interactive: false)
+                        .mask(alignment: .topLeading) { if let selected { Self.pill(selected) } }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .coordinateSpace(name: Self.space)
+            .onPreferenceChange(RangeFrames.self) { frames = $0 }
+            .padding(2)
+            .background(Capsule().fill(Color.secondary.opacity(0.12)))
+            .animation(.snappy(duration: 0.25), value: range)
+            .animation(.snappy(duration: 0.2), value: hovered)
+    }
+
+    private func labels(_ style: Color, interactive: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(TimeRange.allCases) { r in
-                Text(r.rawValue)
+                let label = Text(r.rawValue)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(r == range ? Color.white : Color.secondary)
+                    .foregroundStyle(style)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background {
-                        if r == range {
-                            Capsule().fill(Theme.accent).matchedGeometryEffect(id: "pill", in: pill)
+                if interactive {
+                    label
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: RangeFrames.self, value: [r: g.frame(in: .named(Self.space))])
+                        })
+                        .contentShape(Capsule())
+                        .onHover { inside in
+                            if inside { hovered = r } else if hovered == r { hovered = nil }
                         }
-                    }
-                    .contentShape(Capsule())
-                    .onTapGesture { withAnimation(.snappy(duration: 0.25)) { range = r } }
+                        .onTapGesture { withAnimation(.snappy(duration: 0.25)) { range = r } }
+                        .accessibilityAddTraits(r == range ? [.isButton, .isSelected] : .isButton)
+                } else {
+                    label
+                }
             }
         }
-        .padding(2)
-        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+    }
+
+    /// Next to the selected tab, the hover pill reaches under the accent one so the two read as one shape.
+    private func merged(_ hover: CGRect, _ selected: CGRect?) -> CGRect {
+        guard let selected, abs(hover.maxX - selected.minX) < 1 || abs(selected.maxX - hover.minX) < 1 else { return hover }
+        return hover.union(selected)
+    }
+
+    private static func pill(_ rect: CGRect) -> some View {
+        Capsule()
+            .frame(width: rect.width, height: rect.height)
+            .offset(x: rect.minX, y: rect.minY)
+    }
+}
+
+private struct RangeFrames: PreferenceKey {
+    static let defaultValue: [TimeRange: CGRect] = [:]
+    static func reduce(value: inout [TimeRange: CGRect], nextValue: () -> [TimeRange: CGRect]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 
@@ -545,6 +614,8 @@ extension DevicesCard {
 
 private struct FooterBar: View {
     @Environment(AppModel.self) private var model
+    /// Off on the Settings page itself.
+    var showsSettings = true
 
     var body: some View {
         HStack(spacing: 8) {
@@ -552,7 +623,7 @@ private struct FooterBar: View {
             Spacer()
             if model.isSnapshot {
                 // ImageRenderer can't draw AppKit-backed buttons and menus.
-                FooterIcon(symbol: "gearshape", size: 16)
+                if showsSettings { FooterIcon(symbol: "gearshape", size: 16) }
             } else {
                 controls
             }
@@ -565,6 +636,10 @@ private struct FooterBar: View {
     private var controls: some View {
         UpdateButton()
 
+        if showsSettings { settingsButton }
+    }
+
+    private var settingsButton: some View {
         Button {
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
