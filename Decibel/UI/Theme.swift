@@ -253,19 +253,21 @@ struct PillButtonStyle: ButtonStyle {
     var kind: Kind = .normal
     var minWidth: CGFloat? = nil
     var wide = false
-    /// A circle the pill's height, for a lone symbol (Back).
+    /// A circle, for a lone symbol (Back, Reset).
     var round = false
+    var diameter: CGFloat = 30
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(kind: kind, pressed: configuration.isPressed, minWidth: minWidth, wide: wide, round: round) { configuration.label }
+        Pill(kind: kind, pressed: configuration.isPressed, minWidth: minWidth, wide: wide, round: round,
+             diameter: diameter) { configuration.label }
     }
 }
 
 extension ButtonStyle where Self == PillButtonStyle {
     static var pill: PillButtonStyle { PillButtonStyle() }
     static func pill(_ kind: PillButtonStyle.Kind = .normal, minWidth: CGFloat? = nil, wide: Bool = false,
-                     round: Bool = false) -> PillButtonStyle {
-        PillButtonStyle(kind: kind, minWidth: minWidth, wide: wide, round: round)
+                     round: Bool = false, diameter: CGFloat = 30) -> PillButtonStyle {
+        PillButtonStyle(kind: kind, minWidth: minWidth, wide: wide, round: round, diameter: diameter)
     }
 }
 
@@ -276,6 +278,7 @@ struct Pill<Content: View>: View {
     var minWidth: CGFloat? = nil
     var wide = false
     var round = false
+    var diameter: CGFloat = 30
     @ViewBuilder var content: Content
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
@@ -289,7 +292,7 @@ struct Pill<Content: View>: View {
                              : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))
             .padding(.horizontal, round ? 0 : 14)
             .padding(.vertical, round ? 0 : wide ? 9 : 7)
-            .frame(width: round ? 30 : nil, height: round ? 30 : nil)
+            .frame(width: round ? diameter : nil, height: round ? diameter : nil)
             .frame(minWidth: minWidth, maxWidth: wide ? .infinity : nil)
             .background {
                 if kind == .prominent {
@@ -306,7 +309,7 @@ struct Pill<Content: View>: View {
     }
 }
 
-/// A pill for menus: a title, an optional grey detail, no arrow.
+/// A pill for menus: a title, an optional grey detail, and macOS's pop-up arrows so it reads as a menu.
 struct PillLabel: View {
     let title: String
     var detail: String? = nil
@@ -318,6 +321,10 @@ struct PillLabel: View {
                 if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
                 Text(title)
                 if let detail { Text(detail).foregroundStyle(.secondary) }
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 1)
             }
         }
     }

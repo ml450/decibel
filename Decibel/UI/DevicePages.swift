@@ -52,18 +52,23 @@ struct DeviceEditPage: View {
                 .padding(.bottom, 2)
                 Card {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Offset")
-                        Spacer()
-                        if !atDefault {
-                            Button("Reset") {
-                                profile.offset = profile.kind.defaultOffset
-                                profile.calibrated = false
+                        // Reset sits by the label, where it stays put whatever the value's width.
+                        HStack(spacing: 8) {
+                            Text("Offset")
+                            if !atDefault {
+                                Button {
+                                    profile.offset = profile.kind.defaultOffset
+                                    profile.calibrated = false
+                                } label: {
+                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
+                                }
+                                .buttonStyle(.pill(round: true, diameter: 24))
+                                .help("Reset to \(Format.wheelValue(profile.kind.defaultOffset)) dB, the default for \(profile.kind.label.lowercased())")
+                                .accessibilityLabel("Reset offset")
+                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
                             }
-                            .buttonStyle(.pill)
-                            .help("Back to the default for \(profile.kind.label.lowercased()), \(Format.wheelValue(profile.kind.defaultOffset)) dB")
-                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
-                            .padding(.trailing, 6)
                         }
+                        Spacer()
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(Format.wheelValue(profile.offset))
                                 .font(.system(size: 17, weight: .semibold, design: .rounded))
@@ -73,7 +78,7 @@ struct DeviceEditPage: View {
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
-                    .frame(minHeight: 30)   // room for Reset, so the row doesn't grow when it shows
+                    .frame(minHeight: 26)   // room for Reset, so the row doesn't grow when it shows
                     .animation(.snappy(duration: 0.2), value: atDefault)
                     .help("How loud a full-scale signal is at maximum volume, in dB(A). The dot on the wheel is the default for \(profile.kind.label.lowercased()).")
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
