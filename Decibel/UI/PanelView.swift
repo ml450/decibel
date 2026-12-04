@@ -250,6 +250,15 @@ struct LevelsCard: View {
                         .foregroundStyle(colour)
                         .cornerRadius(4)
                         .offset(held == b.start ? shake : .zero)
+                    // The bar being held fades to red over the first part of the hold.
+                    if held == b.start {
+                        BarMark(x: .value("Time", b.start, unit: range.bucket),
+                                yStart: .value("Floor", 30), yEnd: .value("Average", top), width: width)
+                            .foregroundStyle(Color.red)
+                            .opacity(Self.ease(min(1, hold * 4)))
+                            .cornerRadius(4)
+                            .offset(shake)
+                    }
                 }
                 RuleMark(y: .value("Limit", 80))
                     .foregroundStyle(Theme.loud.opacity(0.55))
@@ -1134,7 +1143,7 @@ enum PopupMenu {
     }
 }
 
-/// The trash can in a bar being held: red, fading in as the bar starts to drain.
+/// The trash can in a bar being held: white on the bar as it turns red, fading in as it starts to drain.
 private struct HoldTrash: View {
     let progress: Double
     let size: CGFloat
@@ -1143,7 +1152,7 @@ private struct HoldTrash: View {
         let appear = min(1, progress * Self.fadeShare)
         Image(systemName: "trash.fill")
             .font(.system(size: size * 0.7, weight: .semibold))
-            .foregroundStyle(.red)
+            .foregroundStyle(.white)
             .frame(width: size, height: size)
             .opacity(appear)
             .scaleEffect(0.85 + 0.15 * appear)
