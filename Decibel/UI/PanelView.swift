@@ -166,6 +166,8 @@ struct LevelsCard: View {
     /// about to be deleted on the iPhone.
     /// The bar whose menu is open: it stays picked out until the menu (and its alert) close.
     @State private var menuBar: Date?
+    /// Where the pointer and the chart are, kept outside SwiftUI's state (it changes with every move).
+    @State private var pointer = ChartPointer()
     /// While a bar shakes: the pointer is on its trash badge (a click there resets; anywhere else stops it).
     @State private var rightClicks = RightClickWatcher()
 
@@ -259,6 +261,9 @@ struct LevelsCard: View {
                             switch phase {
                             case .active(let point):
                                 guard let plot = proxy.plotFrame else { return }
+                                pointer.point = point
+                                pointer.proxy = proxy
+                                pointer.plot = geo[plot]
                                 selection = proxy.value(atX: point.x - geo[plot].origin.x, as: Date.self)
                             case .ended:
                                 selection = nil
@@ -440,16 +445,31 @@ final class PeriodScroller {
               let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { menuBar = start; dimmedExcept = start; restoreStart = nil }
+        let anchor = menuAnchor(for: bucket, event: event)
         DispatchQueue.main.async {
             // Short, like Photos' "Delete": the picked-out bar already says which one.
             PopupMenu.show([.init("Delete", symbol: "trash", destructive: true) {
                 confirmDelete(bucket)
-            }], for: event)
+            }], for: event, at: anchor)
             menuBar = nil
             // Back to normal the usual way, unless the pointer is over a bar again.
             if selection == nil { releaseDimming() }
         }
         return true
+    }
+
+    /// The menu opens at the bar, beside its top, wherever in the column the click was, so it never
+    /// floats between two bars. In window coordinates.
+    private func menuAnchor(for b: Bucket, event: NSEvent) -> NSPoint? {
+        guard let proxy = pointer.proxy, let plot = pointer.plot, let point = pointer.point,
+              let interval = Calendar.current.dateInterval(of: model.range.bucket, for: b.start),
+              let x0 = proxy.position(forX: interval.start), let x1 = proxy.position(forX: interval.end),
+              let top = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
+        let ratio = model.range == .sixMonths || model.range == .year ? 0.35 : 0.275   // half the bar's width
+        let x = plot.minX + (x0 + x1) / 2 + (x1 - x0) * ratio + 4
+        let y = plot.minY + top
+        // SwiftUI's y grows downwards, the window's upwards.
+        return NSPoint(x: event.locationInWindow.x + (x - point.x), y: event.locationInWindow.y - (y - point.y))
     }
 
     /// The colour rises back into the dimmed bars, then the dimming ends. Only this round's timer may end it.
@@ -1023,7 +1043,8 @@ enum PopupMenu {
         }
     }
 
-    static func show(_ items: [Item], for event: NSEvent) {
+    /// `at`: where the menu's top left goes, in window coordinates; nil = at the pointer.
+    static func show(_ items: [Item], for event: NSEvent, at anchor: NSPoint? = nil) {
         guard let view = event.window?.contentView else { return }
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -1046,7 +1067,11 @@ enum PopupMenu {
             }
             menu.addItem(entry)
         }
-        NSMenu.popUpContextMenu(menu, with: event, for: view)
+        if let anchor {
+            menu.popUp(positioning: nil, at: view.convert(anchor, from: nil), in: view)
+        } else {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        }
         // Run the choice after the menu has gone, so an alert it opens doesn't sit on top of the menu.
         if let chosen = target.chosen { items[chosen].action() }
     }
@@ -1055,4 +1080,12 @@ enum PopupMenu {
         var chosen: Int?
         @objc func choose(_ sender: NSMenuItem) { chosen = sender.tag }
     }
+}
+
+/// The chart's last hover position and geometry, for placing its menu.
+@MainActor
+final class ChartPointer {
+    var point: CGPoint?
+    var proxy: ChartProxy?
+    var plot: CGRect?
 }
