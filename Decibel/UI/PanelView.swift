@@ -91,7 +91,7 @@ extension HomePage {
             .fixedSize(horizontal: false, vertical: true)
             // Only problems get a card. "Starting" lasts a moment and would make the panel jump.
             if model.captureState.needsAttention && !model.isSnapshot { CaptureStatusCard() }
-            LevelsCard()
+            LevelsCard(summary: model.summary, publishesHover: true)
             DevicesCard()
         }
         .padding(.horizontal, 12)
@@ -113,16 +113,14 @@ private struct CaptureStatusCard: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button("Allow…") { model.requestPermission() }
-                        .buttonStyle(.borderedProminent).tint(Theme.accent)
-                    Button("Settings") { model.openPrivacySettings() }
-                    Button("Relaunch") { model.relaunch() }
+                    Button("Allow…") { model.requestPermission() }.buttonStyle(.pill(.prominent))
+                    Button("Settings") { model.openPrivacySettings() }.buttonStyle(.pill)
+                    Button("Relaunch") { model.relaunch() }.buttonStyle(.pill)
                 }
-                .controlSize(.small)
             case .failed(let message):
                 CardTitle(title: "Measuring Stopped", symbol: "exclamationmark.triangle")
                 Text(message).font(.callout).foregroundStyle(.secondary)
-                Button("Try Again") { model.startCapture() }.controlSize(.small)
+                Button("Try Again") { model.startCapture() }.buttonStyle(.pill)
             case .starting, .running, .waiting:
                 HStack { ProgressView().controlSize(.small); Text("Starting…").foregroundStyle(.secondary) }
             }
@@ -132,8 +130,13 @@ private struct CaptureStatusCard: View {
 
 // MARK: Levels
 
-private struct LevelsCard: View {
+/// Average level over time. On the home page it covers every device and the Devices list follows the
+/// hovered bar; on a device page it shows just that device.
+struct LevelsCard: View {
     @Environment(AppModel.self) private var model
+    let summary: RangeSummary
+    /// Share the hovered bar with the Devices list (home page only).
+    var publishesHover = false
     @State private var selection: Date?
     /// Scrolling over the chart moves back and forth in time, like the Health app.
     @State private var scroller = PeriodScroller()
@@ -148,7 +151,7 @@ private struct LevelsCard: View {
 
     var body: some View {
         @Bindable var model = model
-        let s = model.summary
+        let s = summary
         let range = model.range
         // The hovered day (or hour), also when nothing was played then; never one in the future.
         let selectedStart: Date? = selection.flatMap { date in
@@ -268,6 +271,9 @@ private struct LevelsCard: View {
                 guard s.interval.contains(date), date <= Date() else { return nil }
                 return Calendar.current.dateInterval(of: range.bucket, for: date)?.start
             }
+            if publishesHover, model.hoveredBucket != start {
+                withAnimation(.snappy(duration: 0.2)) { model.hoveredBucket = start }
+            }
             if let start {
                 // Hovering: dim the others at once.
                 var t = Transaction(); t.disablesAnimations = true
@@ -284,6 +290,7 @@ private struct LevelsCard: View {
         // Leaving the card always lets go of the hovered day.
         .onHover { inside in if !inside { selection = nil } }
         .onChange(of: model.range) { selection = nil }
+        .onDisappear { if publishesHover { model.hoveredBucket = nil } }
     }
 
     /// Turns scroll-wheel notches and sideways trackpad swipes into one-period steps (−1 back, +1 forward).
@@ -392,11 +399,7 @@ final class PeriodScroller {
         return out
     }
 
-    private func bucketLabel(_ date: Date) -> String {
-        model.range == .day
-            ? date.formatted(.dateTime.hour())
-            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-    }
+    private func bucketLabel(_ date: Date) -> String { Format.bucketLabel(date, range: model.range) }
 
     @AxisContentBuilder
     private func xAxis(_ range: TimeRange) -> some AxisContent {
@@ -454,20 +457,31 @@ private struct DevicesCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let usage = model.summary.devices
+        let periodUsage = model.summary.devices
+        // While a bar in the chart is hovered, the numbers are that bar's; the order stays the period's.
+        let hovered = model.hoveredBucket
+        let usage = hovered.map { model.summary.bucketDevices[$0] ?? [:] } ?? periodUsage
         // Every device you've listened on, plus the one playing now; numbers are for the range shown.
         // Order: in use, then connected, then the rest; most listened first within each group.
         let rank = { (p: DeviceProfile) -> Int in
             p.uid == model.device?.uid ? 0 : model.connectedUIDs.contains(p.uid) ? 1 : 2
         }
         let rows = model.profiles.values
-            .filter { usage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid }
+            .filter { periodUsage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid }
             .sorted {
-                (rank($1), usage[$0.uid]?.seconds ?? 0, $1.name) > (rank($0), usage[$1.uid]?.seconds ?? 0, $0.name)
+                (rank($1), periodUsage[$0.uid]?.seconds ?? 0, $1.name) > (rank($0), periodUsage[$1.uid]?.seconds ?? 0, $0.name)
             }
 
         Card {
-            Text("Devices").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Text("Devices")
+                if let hovered {
+                    Text("·").foregroundStyle(.tertiary)
+                    Text(Format.bucketLabel(hovered, range: model.range)).foregroundStyle(Theme.accent)
+                        .contentTransition(.numericText())
+                }
+            }
+            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 if index > 0 { Divider().padding(.leading, 34) }
                 Button { model.page = .device(p.uid) } label: {
@@ -483,10 +497,12 @@ private struct DevicesCard: View {
                                 Text("\(Format.db(u.avgDB)) dB")
                                     .font(.system(.callout, design: .rounded).weight(.semibold))
                                     .foregroundStyle(u.avgDB >= 80 ? Theme.loud : .primary)
+                                    .contentTransition(.numericText(value: u.avgDB))
                                 Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
+                                    .contentTransition(.numericText(value: u.seconds))
                             }
                         } else {
-                            Text("No data").font(.caption).foregroundStyle(.tertiary)
+                            Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
                         }
                         Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
                     }
@@ -586,8 +602,7 @@ private struct FooterStatus: View {
             case .available(let version):
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Theme.accent)
                 Text("Version \(version) available")
-                Button("Install") { install() }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
+                Button("Install") { install() }.buttonStyle(.pill(.prominent))
             case .installing:
                 ProgressView().controlSize(.small)
                 Text("Installing update…").foregroundStyle(.secondary)

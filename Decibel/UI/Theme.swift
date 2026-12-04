@@ -240,3 +240,88 @@ struct ThinSlider: View {
         .frame(height: 12)
     }
 }
+
+// MARK: Pills
+
+/// The app's one button look: a soft capsule, as the Loudness menus. Prominent ones take the accent.
+struct PillButtonStyle: ButtonStyle {
+    enum Kind { case normal, prominent, destructive }
+    var kind: Kind = .normal
+    var minWidth: CGFloat? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        Pill(kind: kind, pressed: configuration.isPressed, minWidth: minWidth) { configuration.label }
+    }
+}
+
+extension ButtonStyle where Self == PillButtonStyle {
+    static var pill: PillButtonStyle { PillButtonStyle() }
+    static func pill(_ kind: PillButtonStyle.Kind, minWidth: CGFloat? = nil) -> PillButtonStyle {
+        PillButtonStyle(kind: kind, minWidth: minWidth)
+    }
+}
+
+/// The capsule itself, with a lift on hover; shared by pill buttons and pill menus.
+struct Pill<Content: View>: View {
+    var kind: PillButtonStyle.Kind = .normal
+    var pressed = false
+    var minWidth: CGFloat? = nil
+    @ViewBuilder var content: Content
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        content
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(kind == .prominent ? AnyShapeStyle(Color.white)
+                             : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(minWidth: minWidth)
+            .background {
+                if kind == .prominent {
+                    Capsule().fill(Theme.accent).brightness(hovering ? 0.06 : 0)
+                } else {
+                    Capsule().fill(Color.secondary.opacity(hovering ? 0.2 : 0.12))
+                }
+            }
+            .opacity(!enabled ? 0.45 : pressed ? 0.7 : 1)
+            .contentShape(Capsule())
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// A pill for menus: a title, an optional grey detail, no arrow.
+struct PillLabel: View {
+    let title: String
+    var detail: String? = nil
+    var symbol: String? = nil
+
+    var body: some View {
+        Pill {
+            HStack(spacing: 5) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
+                Text(title)
+                if let detail { Text(detail).foregroundStyle(.secondary) }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Turns a `Menu` with a `PillLabel` into a plain pill.
+    func pillMenu() -> some View {
+        menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+    }
+}
+
+extension Format {
+    /// "14" for an hour, "Fri 4 Dec" for a day or longer.
+    static func bucketLabel(_ date: Date, range: TimeRange) -> String {
+        range == .day
+            ? date.formatted(.dateTime.hour())
+            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+}

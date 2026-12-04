@@ -38,6 +38,13 @@ final class AppModel {
     /// Output devices that are connected right now.
     private(set) var connectedUIDs: Set<String> = []
     private(set) var summary = RangeSummary.empty
+    /// The device whose page is open, and its own listening for the same period.
+    var statsDevice: String? {
+        didSet { if statsDevice != oldValue { reloadStats() } }
+    }
+    private(set) var deviceSummary = RangeSummary.empty
+    /// The bar hovered in the home chart; the Devices list shows that bar's numbers meanwhile.
+    var hoveredBucket: Date?
     private(set) var weeklyDose = 0.0
     var range: TimeRange = .week {
         didSet { periodOffset = 0; reloadStats() }
@@ -730,6 +737,7 @@ final class AppModel {
     func reloadStats() {
         do {
             summary = try store.summary(for: range, offset: periodOffset)
+            deviceSummary = try statsDevice.map { try store.summary(for: range, offset: periodOffset, device: $0) } ?? .empty
             devicesEverUsed = try store.devicesEverUsed()
             weeklyDose = try store.weeklyDose()
         } catch {

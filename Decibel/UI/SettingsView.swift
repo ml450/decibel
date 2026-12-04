@@ -57,19 +57,14 @@ struct SettingsPage: View {
         HStack {
             Text(title).font(.system(size: 13))
             Spacer()
-            trailing().controlSize(.regular)
+            trailing()
         }
-        .frame(minHeight: 28)
+        .frame(minHeight: 30)
     }
 
     private func actionButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(role: destructive ? .destructive : nil, action: action) {
-            Text(title).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .tint(destructive ? .red : .primary)   // plain buttons stay neutral; only toggles take the accent
-        .foregroundStyle(destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-        .frame(width: Self.buttonWidth)
+        Button(title, role: destructive ? .destructive : nil, action: action)
+            .buttonStyle(.pill(destructive ? .destructive : .normal, minWidth: Self.buttonWidth))
     }
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
@@ -190,16 +185,11 @@ private struct UpdateStatus: View {
                 button("Check now") { await updater.check() }
             }
         }
-        .frame(width: SettingsPage.buttonWidth, height: 26)
+        .frame(minWidth: SettingsPage.buttonWidth, minHeight: 28)
     }
 
-    @ViewBuilder
     private func button(_ title: String, prominent: Bool = false, action: @escaping () async -> Void) -> some View {
-        let b = Button { Task { await action() } } label: { Text(title).frame(maxWidth: .infinity) }
-        if prominent {
-            b.buttonStyle(.borderedProminent).tint(Theme.accent)
-        } else {
-            b.buttonStyle(.bordered).tint(.primary).foregroundStyle(.primary)
-        }
+        Button(title) { Task { await action() } }
+            .buttonStyle(.pill(prominent ? .prominent : .normal, minWidth: SettingsPage.buttonWidth))
     }
 }

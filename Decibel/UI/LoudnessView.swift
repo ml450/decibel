@@ -329,34 +329,6 @@ private struct RoundButton: View {
     }
 }
 
-/// A soft capsule, like the tab switcher, instead of the stock pop-up button.
-private struct PillLabel: View {
-    let title: String
-    var detail: String? = nil
-    var symbol: String? = nil
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)) }
-            Text(title).lineLimit(1)
-            if let detail { Text(detail).foregroundStyle(.secondary).lineLimit(1) }
-        }
-        .font(.system(size: 12, weight: .semibold))
-        .padding(.horizontal, 11)
-        .padding(.vertical, 6)
-        .background(Capsule().fill(Color.secondary.opacity(hovering ? 0.2 : 0.12)))
-        .contentShape(Capsule())
-        .onHover { hovering = $0 }
-    }
-}
-
-private extension View {
-    func pillMenu() -> some View {
-        menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-    }
-}
-
 /// Built-in and saved targets, plus "New Target…". Editing and deleting live in the inline editor.
 private struct TargetMenu: View {
     @Environment(AppModel.self) private var model
@@ -455,13 +427,12 @@ private struct CustomTargetEditor: View {
                         model.deleteCustomTarget(original.id)
                         close()
                     }
-                    .foregroundStyle(.red)
+                    .buttonStyle(.pill(.destructive))
                 }
                 Spacer()
-                Button("Cancel") { close() }
+                Button("Cancel") { close() }.buttonStyle(.pill)
                 Button(exists ? "Save" : "Add", action: save)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .buttonStyle(.pill(.prominent))
                     .disabled(Self.parse(value) == nil)
             }
         }

@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
             if args.contains("--page"), args.contains("gamehub") { model.applyGameHubDemo() }
+            if args.contains("--page"), args.contains("device"), let uid = model.device?.uid {
+                model.page = .device(uid)
+                model.statsDevice = uid
+            }
             if let a = args.firstIndex(of: "--accent"), a + 1 < args.count, let c = AccentChoice(rawValue: args[a + 1]) {
                 Appearance.shared.persists = false
                 Appearance.shared.accent = c
@@ -96,6 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 for _ in 0..<n { model.shiftPeriod(-1) }
             }
             model.reloadStats()
+            if let h = args.firstIndex(of: "--hover"), h + 1 < args.count, let n = Int(args[h + 1]),
+               model.summary.buckets.indices.contains(n) {
+                model.hoveredBucket = model.summary.buckets[n].start
+            }
             // Stand-in for the popover material, which ImageRenderer can't draw.
             let renderer = ImageRenderer(content: PanelView().environment(model)
                 .background(dark ? Color(white: 0.16) : Color(white: 0.93))

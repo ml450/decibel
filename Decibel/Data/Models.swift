@@ -169,6 +169,8 @@ struct RangeSummary {
     var avgDB: Double?
     var buckets: [Bucket]
     var devices: [String: DeviceUsage]
+    /// Each bar's listening per device (the Devices list follows the hovered bar).
+    var bucketDevices: [Date: [String: DeviceUsage]] = [:]
 
     static let empty = RangeSummary(interval: DateInterval(), seconds: 0, avgDB: nil, buckets: [], devices: [:])
 }

@@ -103,23 +103,31 @@ final class DecibelStore {
         }
     }
 
+    /// `device`: only that device's listening (its own chart on the device page).
     func summary(for range: TimeRange, offset: Int = 0, now: Date = Date(),
-                 calendar: Calendar = .current) throws -> RangeSummary {
+                 calendar: Calendar = .current, device: String? = nil) throws -> RangeSummary {
         let interval = range.interval(now: now, offset: offset, calendar: calendar)
         var buckets: [Date: LevelAccumulator] = [:]
         var devices: [String: LevelAccumulator] = [:]
+        var bucketDevices: [Date: [String: LevelAccumulator]] = [:]
         var total = LevelAccumulator()
 
         // Pre-aggregate to 15-minute slots (every time zone offset is a multiple of 15 min).
+        var params: [SQLValue] = [.int(Int64(interval.start.timeIntervalSince1970)),
+                                        .int(Int64(interval.end.timeIntervalSince1970))]
+        if let device { params.append(.text(device)) }
         try db.query("""
             SELECT (ts / 900) * 900 AS slot, device_uid, SUM(seconds), SUM(energy)
-            FROM minutes WHERE ts >= ? AND ts < ? AND avg_db >= \(Self.audibleFloor) GROUP BY slot, device_uid
-            """, [.int(Int64(interval.start.timeIntervalSince1970)), .int(Int64(interval.end.timeIntervalSince1970))]) { r in
+            FROM minutes WHERE ts >= ? AND ts < ? AND avg_db >= \(Self.audibleFloor)\(device == nil ? "" : " AND device_uid = ?")
+            GROUP BY slot, device_uid
+            """, params) { r in
             let date = Date(timeIntervalSince1970: TimeInterval(r.int(0)))
             let start = calendar.dateInterval(of: range.bucket, for: date)?.start ?? date
+            let uid = r.string(1)
             let s = Double(r.int(2)), e = r.double(3)
             buckets[start, default: .init()].add(seconds: s, energy: e)
-            devices[r.string(1), default: .init()].add(seconds: s, energy: e)
+            devices[uid, default: .init()].add(seconds: s, energy: e)
+            bucketDevices[start, default: [:]][uid, default: .init()].add(seconds: s, energy: e)
             total.add(seconds: s, energy: e)
         }
 
@@ -129,7 +137,12 @@ final class DecibelStore {
             avgDB: total.leq,
             buckets: buckets.compactMap { date, acc in acc.leq.map { Bucket(start: date, seconds: acc.seconds, avgDB: $0) } }
                 .sorted { $0.start < $1.start },
-            devices: devices.compactMapValues { acc in acc.leq.map { DeviceUsage(seconds: acc.seconds, avgDB: $0) } })
+            devices: devices.compactMapValues(Self.usage),
+            bucketDevices: bucketDevices.mapValues { $0.compactMapValues(Self.usage) })
+    }
+
+    private static func usage(_ acc: LevelAccumulator) -> DeviceUsage? {
+        acc.leq.map { DeviceUsage(seconds: acc.seconds, avgDB: $0) }
     }
 
     /// Every device that has ever been listened on.
