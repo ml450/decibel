@@ -400,7 +400,6 @@ private struct TargetMenu: View {
             PillLabel(title: model.loudnessTarget.title, detail: model.loudnessTarget.value)
         }
         .pillMenu()
-        .help("Loudness target")
     }
 
     private func option(_ target: LoudnessTarget) -> some View {
@@ -428,7 +427,6 @@ private struct SourceMenu: View {
                       symbol: model.loudnessSource == nil ? "speaker.wave.2" : "app.badge")
         }
         .pillMenu()
-        .help("Measure all audio, or one app")
     }
 
     private func option(_ title: String, _ source: String?) -> some View {

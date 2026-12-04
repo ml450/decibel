@@ -15,7 +15,6 @@ struct PageHeader: View {
                 }
                 .buttonStyle(.pill(round: true))
                 .keyboardShortcut(.cancelAction)
-                .help("Back")
                 .accessibilityLabel("Back")
                 Spacer()
             }
@@ -84,7 +83,6 @@ struct DeviceEditPage: View {
                                     Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
                                 }
                                 .buttonStyle(IconButton())
-                                .help("Reset to \(Format.wheelValue(profile.kind.defaultOffset)) dB, the default for \(profile.kind.label.lowercased())")
                                 .accessibilityLabel("Reset offset")
                                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
                             }
@@ -99,7 +97,6 @@ struct DeviceEditPage: View {
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
-                    .help("How loud a full-scale signal is at maximum volume, in dB(A). The dot on the wheel is the default for \(profile.kind.label.lowercased()).")
                     // The volume the estimate uses, like the line under Average.
                     if model.device?.uid == profile.uid {
                         VolumeCaption().padding(.top, -6)
@@ -155,7 +152,6 @@ struct DeviceEditPage: View {
                         Button("Use “\(profile.name)”") { profile.customName = nil }
                     }
                 }
-                .help("Double-click to rename")
         }
     }
 
@@ -229,7 +225,6 @@ private struct KindIcon: View {
         .buttonStyle(PressScale())
         .onHover { hovering = $0 }
         .animation(.snappy(duration: 0.18), value: hovering)
-        .help("\(kind.label). Click to switch to \(other.label.lowercased()).")
         .accessibilityLabel("Type: \(kind.label)")
         .accessibilityHint("Switches to \(other.label.lowercased())")
     }
@@ -283,7 +278,6 @@ private struct VolumeCaption: View {
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.snappy(duration: 0.2), value: v.decibels)
-        .help(note(v))
     }
 
     private func value(_ v: VolumeInfo) -> String {
@@ -301,17 +295,6 @@ private struct VolumeCaption: View {
         case .fixed: "Assumed full"
         }
     }
-
-    private func note(_ v: VolumeInfo) -> String {
-        switch v.source {
-        case .macOS: "From macOS."
-        case .typicalCurve: "This device doesn't report how its volume maps to dB, so a typical curve is assumed."
-        case .hardware: model.gameHub.attenuation == nil
-            ? "Decibel doesn't know the GameHub's level yet. Change it once, here, with the keys or on the box."
-            : "Set on the GameHub."
-        case .fixed: "Decibel can't see this device's volume, so it assumes full volume. Readings may be too high."
-        }
-    }
 }
 
 /// The Arctis Nova Pro Omni's base station: its state and the volume keys.
@@ -326,12 +309,10 @@ private struct GameHubCard: View {
             HStack(spacing: 7) {
                 Circle().fill(color(hub.state)).frame(width: 7, height: 7)
                 Text("GameHub")
-                    .help("GameHub: \(status(hub.state).lowercased())")
                 Spacer()
                 Text("Volume keys").foregroundStyle(.secondary)
                 Toggle("Volume keys", isOn: $model.gameHubKeys)
                     .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
-                    .help("The keyboard's volume keys change the headset's volume, which macOS can't. Hold Option and Shift for small steps.")
             }
             if model.volumeKeysNeedAccess {
                 HStack {
@@ -343,7 +324,6 @@ private struct GameHubCard: View {
             if hub.otherControllerRunning {
                 Label("Quit and remove ArctisVolum", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help("ArctisVolum is running. While it is, Decibel leaves the volume keys and start-up level to it.")
             }
         }
     }

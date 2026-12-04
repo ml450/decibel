@@ -48,8 +48,7 @@ final class StatusItemController {
     /// `text` nil = quiet (only the ear is shown).
     /// `keepBox`: a short silence while sound is on (between songs). The number fades, but the box keeps
     /// its width; it only shrinks to the ear when muted or nothing plays.
-    func update(text: String?, color: NSColor, toolTip: String, keepBox: Bool = false) {
-        item.button?.toolTip = toolTip
+    func update(text: String?, color: NSColor, keepBox: Bool = false) {
         self.keepBox = keepBox
         guard let text else {
             if visible {

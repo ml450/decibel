@@ -29,16 +29,13 @@ struct SettingsPage: View {
                         Divider()
                         toggleRow("Beta versions", isOn: Binding(get: { model.updater.betaUpdates },
                                                                  set: { model.updater.betaUpdates = $0 }))
-                            .help("Get test versions of Decibel before everyone else. They may have rough edges.")
                     }
                     Divider()
                     // The heading already says Decibel, so these need no labels of their own. (⌘Q quits,
                     // from the app's menu.)
                     HStack(spacing: 8) {
                         actionButton("Share") { ShareDecibel.showMenu() }
-                            .help("Send Decibel to someone")
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
-                            .help("Remove Decibel from this Mac")
                     }
                     .padding(.top, 2)
                 }
@@ -117,7 +114,6 @@ private struct AccentPicker: View {
                         .frame(maxWidth: .infinity)
                         .contentShape(Circle())
                         .onTapGesture { withAnimation(.smooth(duration: 0.25)) { appearance.accent = choice } }
-                        .help(choice.name)
                 }
             }
             if appearance.accent == .custom {

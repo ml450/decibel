@@ -151,7 +151,6 @@ struct VolumeButton: View {
             .buttonStyle(.borderless)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
-            .help(v.muted ? "Unmute" : "Mute")
         }
     }
 }

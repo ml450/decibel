@@ -954,7 +954,6 @@ private struct FooterBar: View {
             FooterIcon(symbol: "gearshape", size: 16)
         }
         .buttonStyle(.borderless)
-        .help("Settings")
         .keyboardShortcut(",", modifiers: .command)
     }
 }
@@ -1032,7 +1031,6 @@ private struct UpdateButton: View {
                 FooterIcon(symbol: "arrow.down.circle.fill", color: Theme.accent)
             }
             .buttonStyle(.borderless)
-            .help("Install update")
             .transition(.scale.combined(with: .opacity))
         }
     }

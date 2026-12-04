@@ -280,14 +280,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func updateStatusItem() {
         if model.captureState == .needsPermission {
-            statusItem?.update(text: "!", color: .systemOrange, toolTip: "Decibel needs audio access")
+            statusItem?.update(text: "!", color: .systemOrange)
         } else if model.showLevelInMenuBar, let spl = model.liveSPL {
-            statusItem?.update(text: String(format: "%.0f", spl), color: Theme.levelNSColor(spl),
-                               toolTip: String(format: "%.0f dB(A) on %@", spl, model.currentProfile?.displayName ?? model.device?.name ?? ""))
+            statusItem?.update(text: String(format: "%.0f", spl), color: Theme.levelNSColor(spl))
         } else {
             // Sound on but a quiet second: keep the box. Muted or nothing playing: back to the ear.
             let keep = model.showLevelInMenuBar && model.captureState == .running && !model.volume.isSilent
-            statusItem?.update(text: nil, color: .secondaryLabelColor, toolTip: "Decibel", keepBox: keep)
+            statusItem?.update(text: nil, color: .secondaryLabelColor, keepBox: keep)
         }
     }
 
