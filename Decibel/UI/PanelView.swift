@@ -165,14 +165,13 @@ struct LevelsCard: View {
     /// stuck half-coloured.
     @State private var restoreStart: Date?
     private static let restoreDuration = 0.45
-    /// The bar being reset: it shakes while its menu and the "are you sure" are open, like an app icon
-    /// about to be deleted on the iPhone.
-    /// The bar whose menu is open: it stays picked out until the menu (and its alert) close.
-    @State private var menuBar: Date?
-    /// Where the pointer and the chart are, kept outside SwiftUI's state (it changes with every move).
-    @State private var pointer = ChartPointer()
-    /// While a bar shakes: the pointer is on its trash badge (a click there resets; anywhere else stops it).
-    @State private var rightClicks = RightClickWatcher()
+    /// Press and hold a bar to delete it: it shakes slowly, a trash can fades in above it and a ring
+    /// around it fills; let go before it's full and nothing happens. `held` is the bar, `holdBegan` when.
+    @State private var held: Date?
+    @State private var holdBegan = Date.distantPast
+    /// The press that just deleted a bar (or was cancelled by moving) is spent until the button comes up.
+    @State private var pressSpent = false
+    private static let holdDuration = 5.0
 
     var body: some View {
         @Bindable var model = model
@@ -217,8 +216,10 @@ struct LevelsCard: View {
             .foregroundStyle(.secondary)
             .padding(.top, -6)
 
-            TimelineView(.animation(paused: restoreStart == nil)) { timeline in
+            TimelineView(.animation(paused: restoreStart == nil && held == nil)) { timeline in
             let level = colourLevel(at: timeline.date)
+            let hold = held == nil ? 0 : min(1, timeline.date.timeIntervalSince(holdBegan) / Self.holdDuration)
+            let shake = shakeOffset(at: timeline.date)
             Chart {
                 ForEach(slots(s, range), id: \.self) { d in
                     BarMark(x: .value("Time", d, unit: range.bucket),
@@ -237,12 +238,14 @@ struct LevelsCard: View {
                         .foregroundStyle(colour)
                         .opacity(dim ? 0.35 : 1)
                         .cornerRadius(4)
+                        .offset(held == b.start ? shake : .zero)
                     // After hovering, full colour fills the dimmed bars from the bottom up.
                     BarMark(x: .value("Time", b.start, unit: range.bucket),
                             yStart: .value("Floor", 30), yEnd: .value("Colour", dim ? min(top, level) : 30),
                             width: width)
                         .foregroundStyle(colour)
                         .cornerRadius(4)
+                        .offset(held == b.start ? shake : .zero)
                 }
                 RuleMark(y: .value("Limit", 80))
                     .foregroundStyle(Theme.loud.opacity(0.55))
@@ -264,14 +267,16 @@ struct LevelsCard: View {
                             switch phase {
                             case .active(let point):
                                 guard let plot = proxy.plotFrame else { return }
-                                pointer.point = point
-                                pointer.proxy = proxy
-                                pointer.plot = geo[plot]
                                 selection = proxy.value(atX: point.x - geo[plot].origin.x, as: Date.self)
                             case .ended:
                                 selection = nil
                             }
                         }
+                        .gesture(holdGesture)
+                    if let held, let b = s.buckets.first(where: { $0.start == held }),
+                       let spot = trashSpot(b, range: range, proxy: proxy, geo: geo) {
+                        HoldTrash(progress: hold).position(spot).allowsHitTesting(false)
+                    }
                 }
             }
             }
@@ -291,15 +296,13 @@ struct LevelsCard: View {
             .onHover { inside in
                 if inside {
                     startScrolling()
-                    rightClicks.start { openBarMenu($0) }
                 } else {
                     scroller.stop()
-                    rightClicks.stop()
                 }
             }
             .onDisappear {
                 scroller.stop()
-                rightClicks.stop()
+                endHold()
             }
         }
         .onChange(of: selection) {
@@ -310,7 +313,7 @@ struct LevelsCard: View {
             if publishesHover, model.hoveredBucket != start {
                 withAnimation(.snappy(duration: 0.2)) { model.hoveredBucket = start }
             }
-            guard menuBar == nil else { return }   // the bar with the open menu stays picked out
+            guard held == nil else { return }   // the bar being held stays picked out
             if let start {
                 // Hovering: dim the others at once.
                 var t = Transaction(); t.disablesAnimations = true
@@ -440,39 +443,66 @@ final class PeriodScroller {
         return 30 + 80 * (1 - pow(1 - p, 3))
     }
 
-    /// Right-click a bar with listening, like a photo in Photos: the bar stays picked out (the others dimmed)
-    /// while a menu offers to delete it, and an alert asks first.
-    private func openBarMenu(_ event: NSEvent) -> Bool {
-        guard let date = selection, summary.interval.contains(date), date <= Date(),
-              let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
-              let bucket = summary.buckets.first(where: { $0.start == start }) else { return false }
-        var t = Transaction(); t.disablesAnimations = true
-        withTransaction(t) { menuBar = start; dimmedExcept = start; restoreStart = nil }
-        let anchor = menuAnchor(for: bucket, event: event)
-        DispatchQueue.main.async {
-            // Short, like Photos' "Delete": the picked-out bar already says which one.
-            PopupMenu.show([.init("Delete", symbol: "trash", destructive: true) {
-                confirmDelete(bucket)
-            }], for: event, at: anchor)
-            menuBar = nil
-            // Back to normal the usual way, unless the pointer is over a bar again.
-            if selection == nil { releaseDimming() }
-        }
-        return true
+    /// Press on a bar and keep holding: the hold starts at once and deletes when the ring is full. Moving
+    /// off (more than a few points) or letting go cancels it.
+    private var holdGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if held == nil {
+                    guard !pressSpent else { return }
+                    startHold()
+                    if held == nil { pressSpent = true }   // not on a bar with listening
+                } else if hypot(value.translation.width, value.translation.height) > 6 {
+                    endHold()
+                    pressSpent = true
+                }
+            }
+            .onEnded { _ in
+                endHold()
+                pressSpent = false
+            }
     }
 
-    /// The menu opens at the bar, beside its top, wherever in the column the click was, so it never
-    /// floats between two bars. In window coordinates.
-    private func menuAnchor(for b: Bucket, event: NSEvent) -> NSPoint? {
-        guard let proxy = pointer.proxy, let plot = pointer.plot, let point = pointer.point,
-              let interval = Calendar.current.dateInterval(of: model.range.bucket, for: b.start),
-              let x0 = proxy.position(forX: interval.start), let x1 = proxy.position(forX: interval.end),
-              let top = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
-        let ratio = model.range == .sixMonths || model.range == .year ? 0.35 : 0.275   // half the bar's width
-        let x = plot.minX + (x0 + x1) / 2 + (x1 - x0) * ratio + 4
-        let y = plot.minY + top
-        // SwiftUI's y grows downwards, the window's upwards.
-        return NSPoint(x: event.locationInWindow.x + (x - point.x), y: event.locationInWindow.y - (y - point.y))
+    private func startHold() {
+        guard let date = selection, summary.interval.contains(date), date <= Date(),
+              let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
+              let bucket = summary.buckets.first(where: { $0.start == start }) else { return }
+        var t = Transaction(); t.disablesAnimations = true
+        let began = Date()
+        withTransaction(t) { held = start; holdBegan = began; dimmedExcept = start; restoreStart = nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDuration) {
+            guard held == start, holdBegan == began else { return }   // let go, or another hold since
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            delete(bucket)
+            endHold()
+            pressSpent = true
+        }
+    }
+
+    private func endHold() {
+        guard held != nil else { return }
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { held = nil }
+        if selection == nil { releaseDimming() }
+    }
+
+    /// A slow wobble that eases in over the first half second.
+    private func shakeOffset(at date: Date) -> CGSize {
+        guard held != nil else { return .zero }
+        let elapsed = date.timeIntervalSince(holdBegan)
+        let amount = min(1, elapsed / 0.5)
+        let phase = elapsed * 2 * .pi * 2.4
+        return CGSize(width: 0.8 * amount * sin(phase), height: 0.3 * amount * sin(phase + .pi / 2))
+    }
+
+    /// Just above the bar, kept inside the chart.
+    private func trashSpot(_ b: Bucket, range: TimeRange, proxy: ChartProxy, geo: GeometryProxy) -> CGPoint? {
+        guard let plotFrame = proxy.plotFrame,
+              let interval = Calendar.current.dateInterval(of: range.bucket, for: b.start),
+              let x = proxy.position(forX: interval.start.addingTimeInterval(interval.duration / 2)),
+              let y = proxy.position(forY: max(38, min(b.avgDB, 110))) else { return nil }
+        let plot = geo[plotFrame]
+        return CGPoint(x: plot.minX + x, y: max(16, plot.minY + y - 20))
     }
 
     /// The colour rises back into the dimmed bars, then the dimming ends. Only this round's timer may end it.
@@ -487,35 +517,9 @@ final class PeriodScroller {
         }
     }
 
-    private func confirmDelete(_ bucket: Bucket) {
-        let range = model.range
-        guard let interval = Calendar.current.dateInterval(of: range.bucket, for: bucket.start) else { return }
-        let name = device.flatMap { model.profiles[$0]?.displayName }
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Delete listening from \(Self.describe(interval, bucket: range.bucket))?"
-        alert.informativeText = "Decibel forgets the \(Format.duration(bucket.seconds)) of listening recorded then"
-            + (name.map { " on \($0)" } ?? "") + ", at \(Format.db(bucket.avgDB)) dB on average. This can't be undone."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+    private func delete(_ bucket: Bucket) {
+        guard let interval = Calendar.current.dateInterval(of: model.range.bucket, for: bucket.start) else { return }
         withAnimation(.smooth(duration: 0.3)) { model.resetListening(in: interval, device: device) }
-    }
-
-    /// "Friday 4 December", "Friday 4 December, 15–16", "the week of 1 December", "December 2026".
-    private static func describe(_ interval: DateInterval, bucket: Calendar.Component) -> String {
-        let day = interval.start.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        switch bucket {
-        case .hour:
-            return "\(day), \(interval.start.formatted(.dateTime.hour()))–\(interval.end.formatted(.dateTime.hour()))"
-        case .weekOfYear, .weekOfMonth:
-            return "the week of \(interval.start.formatted(.dateTime.day().month(.wide)))"
-        case .month:
-            return interval.start.formatted(.dateTime.month(.wide).year())
-        default:
-            return day
-        }
     }
 
     @AxisContentBuilder
@@ -1087,10 +1091,29 @@ enum PopupMenu {
     }
 }
 
-/// The chart's last hover position and geometry, for placing its menu.
-@MainActor
-final class ChartPointer {
-    var point: CGPoint?
-    var proxy: ChartProxy?
-    var plot: CGRect?
+/// The trash can over a bar being held: it fades in, and a red ring around it fills as the hold goes on.
+private struct HoldTrash: View {
+    let progress: Double
+
+    var body: some View {
+        let appear = min(1, progress * Self.fadeShare)
+        ZStack {
+            Circle().fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+            Circle().stroke(Color.red.opacity(0.22), lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(Color.red, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: "trash.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.red)
+        }
+        .frame(width: 28, height: 28)
+        .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+        .opacity(appear)
+        .scaleEffect(0.85 + 0.15 * appear)
+    }
+
+    /// Fully there after the first 8 % of the hold (0.4 s of 5).
+    private static let fadeShare = 12.5
 }
