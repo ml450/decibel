@@ -324,7 +324,7 @@ private struct GameHubCard: View {
                 HStack {
                     Text("Needs Accessibility access")
                     Spacer()
-                    Button("Allow…") { VolumeKeys.openAccessibilitySettings() }.buttonStyle(.pill(.prominent))
+                    Button("Allow") { VolumeKeys.openAccessibilitySettings() }.buttonStyle(.pill(.prominent))
                 }
             }
             if hub.otherControllerRunning {

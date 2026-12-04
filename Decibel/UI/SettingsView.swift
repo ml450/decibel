@@ -35,9 +35,9 @@ struct SettingsPage: View {
                     // The heading already says Decibel, so these need no labels of their own. (⌘Q quits,
                     // from the app's menu.)
                     HStack(spacing: 8) {
-                        actionButton("Share…") { ShareDecibel.showMenu() }
+                        actionButton("Share") { ShareDecibel.showMenu() }
                             .help("Send Decibel to someone")
-                        actionButton("Uninstall…", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
+                        actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                             .help("Remove Decibel from this Mac")
                     }
                     .padding(.top, 2)

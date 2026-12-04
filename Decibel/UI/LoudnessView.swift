@@ -393,7 +393,7 @@ private struct TargetMenu: View {
                 ForEach(model.customTargets) { option(.custom($0)) }
             }
             Divider()
-            Button("New Target…") {
+            Button("New Target") {
                 withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
             }
         } label: {

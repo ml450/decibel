@@ -122,7 +122,7 @@ private struct CaptureStatusCard: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Button("Allow…") { model.requestPermission() }.buttonStyle(.pill(.prominent, wide: true))
+                    Button("Allow") { model.requestPermission() }.buttonStyle(.pill(.prominent, wide: true))
                     Button("Settings") { model.openPrivacySettings() }.buttonStyle(.pill(wide: true))
                     Button("Relaunch") { model.relaunch() }.buttonStyle(.pill(wide: true))
                 }
