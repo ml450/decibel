@@ -721,8 +721,6 @@ private struct DevicesCard: View {
                     Text(Format.bucketLabel(hovered, range: model.range)).foregroundStyle(Theme.accent)
                         .contentTransition(.numericText())
                 }
-                Spacer(minLength: 8)
-                if hiddenCount > 0 { hiddenToggle(hiddenCount) }
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
@@ -743,6 +741,11 @@ private struct DevicesCard: View {
                     .accessibilityAction(named: "Remove") { confirmRemove(p) }
                 }
             }
+            if hiddenCount > 0 {
+                hiddenToggle(hiddenCount)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
+            }
         }
         .onHover { inside in
             if inside { rightClicks.start { openMenu($0) } } else { rightClicks.stop() }
@@ -760,7 +763,9 @@ private struct DevicesCard: View {
             Text("\(count) hidden").foregroundStyle(.tertiary)
             Text("·").foregroundStyle(.tertiary)
             Button {
-                withAnimation(.smooth(duration: 0.25)) { showHidden.toggle() }
+                // No animation: the panel resizes in one step, so it doesn't bounce while rows slide in.
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { showHidden.toggle() }
             } label: {
                 Text(showHidden ? "Hide" : "Show")
                     .foregroundStyle(Theme.accent)
