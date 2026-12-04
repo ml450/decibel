@@ -401,7 +401,7 @@ private struct MatchSession: View {
         switch phase {
         case 0: [
             Step("Set both to the same volume",
-             "With your selected headset, turn the volume down to 0%, then press volume up 6 times on your keyboard. Repeat the process with your second headset."),
+                 text: Text("In \(Image(systemName: "speaker.wave.2.fill")) Sound in the menu bar, select your first headset. Turn the volume down to 0%, then press volume up 6 times on your keyboard. Repeat with your second headset.")),
             Step("Wear one earcup of each", ears: (left: ref, right: this)),
             Step("Press Start", "You'll hear a soft, pulsing noise in both ears."),
         ]
@@ -496,10 +496,11 @@ private struct MatchSession: View {
 /// One step: a title, and either a line of detail or which headset goes on which ear.
 private struct Step {
     let title: String
-    var detail: String? = nil
+    var detail: Text? = nil
     var ears: (left: String, right: String)? = nil
 
-    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+    init(_ title: String, _ detail: String) { self.title = title; self.detail = Text(detail) }
+    init(_ title: String, text: Text) { self.title = title; self.detail = text }
     init(_ title: String, ears: (left: String, right: String)) { self.title = title; self.ears = ears }
 }
 
@@ -518,7 +519,7 @@ private struct StepRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(step.title).font(.system(size: 14, weight: .semibold))
                 if let detail = step.detail {
-                    Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
+                    detail.font(.system(size: 13)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let ears = step.ears {
