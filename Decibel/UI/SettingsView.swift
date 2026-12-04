@@ -22,7 +22,6 @@ struct SettingsPage: View {
                 }
 
                 section("Decibel \(Updater.displayVersion(model.updater.currentVersion))") {
-                    // Same row everywhere: name on the left, one equally sized button on the right.
                     row("Updates") { UpdateStatus() }
                     // Only for testers: shown while ⌥ Option is held in Settings, or once it's on.
                     if model.updater.betaUpdates || optionHeld {
@@ -32,18 +31,17 @@ struct SettingsPage: View {
                             .help("Get test versions of Decibel before everyone else. They may have rough edges.")
                     }
                     Divider()
-                    row("Share Decibel") {
+                    // The heading already says Decibel, so these need no labels of their own: one row of three.
+                    HStack(spacing: 8) {
                         actionButton("Share…") { ShareDecibel.showMenu() }
-                    }
-                    Divider()
-                    row("Quit Decibel") {
+                            .help("Send Decibel to someone")
                         actionButton("Quit") { NSApp.terminate(nil) }
                             .keyboardShortcut("q")
-                    }
-                    Divider()
-                    row("Uninstall Decibel") {
+                            .help("Quit Decibel (⌘Q)")
                         actionButton("Uninstall…", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
+                            .help("Remove Decibel from this Mac")
                     }
+                    .padding(.top, 2)
                 }
             }
             .padding(12)
@@ -83,9 +81,10 @@ struct SettingsPage: View {
         .frame(minHeight: 30)
     }
 
+    /// Equal shares of the row.
     private func actionButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(title, role: destructive ? .destructive : nil, action: action)
-            .buttonStyle(.pill(destructive ? .destructive : .normal, minWidth: Self.buttonWidth))
+            .buttonStyle(.pill(destructive ? .destructive : .normal, wide: true))
     }
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {

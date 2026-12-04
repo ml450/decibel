@@ -9,23 +9,27 @@ struct PageHeader: View {
         ZStack {
             Text(title).font(.headline)
             HStack {
+                // A round button with just the arrow, like macOS's own.
                 Button { model.goBack() } label: {
-                    Label("Back", systemImage: "chevron.left").labelStyle(.titleAndIcon)
+                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold))
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Theme.accent)
+                .buttonStyle(.pill(round: true))
                 .keyboardShortcut(.cancelAction)
+                .help("Back")
+                .accessibilityLabel("Back")
                 Spacer()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 }
 
+/// Changes are saved as they're made (a moment after the wheel stops), so there's no Save button.
 struct DeviceEditPage: View {
     @Environment(AppModel.self) private var model
     @State private var profile: DeviceProfile
+    @State private var saveTask: Task<Void, Never>?
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
@@ -50,6 +54,16 @@ struct DeviceEditPage: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Offset")
                         Spacer()
+                        if !atDefault {
+                            Button("Reset") {
+                                profile.offset = profile.kind.defaultOffset
+                                profile.calibrated = false
+                            }
+                            .buttonStyle(.pill)
+                            .help("Back to the default for \(profile.kind.label.lowercased()), \(Format.wheelValue(profile.kind.defaultOffset)) dB")
+                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                            .padding(.trailing, 6)
+                        }
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(Format.wheelValue(profile.offset))
                                 .font(.system(size: 17, weight: .semibold, design: .rounded))
@@ -59,6 +73,8 @@ struct DeviceEditPage: View {
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
+                    .frame(minHeight: 30)   // room for Reset, so the row doesn't grow when it shows
+                    .animation(.snappy(duration: 0.2), value: atDefault)
                     .help("How loud a full-scale signal is at maximum volume, in dB(A). The dot on the wheel is the default for \(profile.kind.label.lowercased()).")
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.kind.defaultOffset)
                     if model.device?.uid == profile.uid {
@@ -75,31 +91,39 @@ struct DeviceEditPage: View {
                 }
             }
             .padding(12)
-            Divider()
-            HStack(spacing: 10) {
-                Button("Reset") {
-                    profile.offset = profile.kind.defaultOffset
-                    profile.calibrated = false
-                }
-                .buttonStyle(.pill(wide: true))
-                .help("Back to the default for \(profile.kind.label.lowercased())")
-                Button("Save") {
-                    // A hand-tuned value is remembered as such, so new defaults never overwrite it.
-                    profile.calibrated = profile.offset != profile.kind.defaultOffset
-                    model.save(profile)
-                    model.reloadStats()
-                    model.page = .home
-                }
-                .buttonStyle(.pill(.prominent, wide: true))
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(12)
         }
         .onChange(of: profile.kind) { _, kind in
             if !profile.calibrated { profile.offset = kind.defaultOffset }
         }
+        .onChange(of: profile.offset) { _, offset in
+            // A hand-tuned value is remembered as such, so new defaults never overwrite it.
+            profile.calibrated = offset != profile.kind.defaultOffset
+        }
+        .onChange(of: profile) { scheduleSave() }
         .onAppear { model.statsDevice = profile.uid }
-        .onDisappear { if model.statsDevice == profile.uid { model.statsDevice = nil } }
+        .onDisappear {
+            save()
+            if model.statsDevice == profile.uid { model.statsDevice = nil }
+        }
+    }
+
+    private var atDefault: Bool { profile.offset == profile.kind.defaultOffset }
+
+    /// Waits for the wheel to settle, so a spin is one write rather than dozens.
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            save()
+        }
+    }
+
+    private func save() {
+        saveTask?.cancel()
+        saveTask = nil
+        guard !model.isSnapshot, model.profiles[profile.uid] != profile else { return }
+        model.save(profile)
     }
 }
 
