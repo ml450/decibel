@@ -739,9 +739,8 @@ private struct DevicesCard: View {
     /// The row under the pointer, and the one whose menu is open (it gets a soft highlight).
     @State private var hoveredRow: String?
     @State private var menuRow: String?
-    /// The row whose right side (dB, time, ›) is under the pointer: the highlight shrinks to it, so the
-    /// row reads as two buttons, use it on the left and its page on the right.
-    @State private var infoRow: String?
+    /// How wide each row's right side (dB, time, ›) is: the hover divider sits left of the widest, so it
+    /// lines up through every row.
     @State private var infoWidths: [String: CGFloat] = [:]
     @State private var rightClicks = RightClickWatcher()
     /// The device being renamed in place, and the name typed so far.
@@ -799,12 +798,10 @@ private struct DevicesCard: View {
                     .buttonStyle(.plain)
                     .background {
                         if menuRow == p.uid || hoveredRow == p.uid {
-                            highlight(split: infoRow == p.uid && menuRow != p.uid && switchable(p),
-                                      infoWidth: infoWidths[p.uid] ?? 0)
+                            highlight(divider: switchable(p), infoWidth: infoWidths.values.max() ?? 0)
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
-                    .animation(.snappy(duration: 0.22), value: infoRow)
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
@@ -901,9 +898,6 @@ private struct DevicesCard: View {
             }
             .contentShape(Rectangle())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { infoWidths[p.uid] = $0 }
-            .onHover { inside in
-                if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
-            }
             .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
                                  including: renaming == p.uid ? .subviews : .all)
         }
@@ -920,17 +914,23 @@ private struct DevicesCard: View {
         if !model.useOutput(p.uid) { model.page = .device(p.uid) }
     }
 
-    /// The hover highlight: the whole row, or (`split`) just its right side, the way to the device's page,
-    /// sliding over from the full row.
-    private func highlight(split: Bool, infoWidth: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-            // 16 pt of room left of the numbers, and the row's own 9 pt past the chevron.
-            .frame(width: split ? infoWidth + 25 : nil)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, -9)
+    /// The hover highlight: a soft grey like the tabs' hover pill, as tall as the row and 9 pt either side,
+    /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a darker line
+    /// splits them, in the same place in every row.
+    private func highlight(divider: Bool, infoWidth: CGFloat) -> some View {
+        ZStack(alignment: .trailing) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                .padding(.horizontal, -9)
+            if divider {
+                Rectangle()
+                    .fill(scheme == .dark ? Color.black.opacity(0.28) : Color.primary.opacity(0.14))
+                    .frame(width: 1)
+                    .padding(.vertical, 7)
+                    .padding(.trailing, infoWidth + 10)
+            }
+        }
     }
-
 
     /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
     /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
