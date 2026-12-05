@@ -22,6 +22,7 @@ final class NowPlaying {
         var position: Double      // seconds, at `readAt`
         var isPlaying: Bool
         var artworkURL: URL?      // Spotify
+        var trackID: String?      // Spotify: "spotify:track:…"
         var readAt = Date()
 
         /// Position now, extrapolated between polls while playing.
@@ -86,7 +87,7 @@ final class NowPlaying {
             tell application id "com.spotify.client"
                 if player state is stopped then return ""
                 set t to current track
-                return (player state as text) & \(sep) & (name of t) & \(sep) & (artist of t) & \(sep) & (album of t) & \(sep) & ((duration of t) / 1000) & \(sep) & player position & \(sep) & (artwork url of t)
+                return (player state as text) & \(sep) & (name of t) & \(sep) & (artist of t) & \(sep) & (album of t) & \(sep) & ((duration of t) / 1000) & \(sep) & player position & \(sep) & (artwork url of t) & \(sep) & (id of t)
             end tell
             """
         case .music:
@@ -104,7 +105,7 @@ final class NowPlaying {
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
         return Track(player: player, title: f[1], artist: f[2], album: f[3],
                      duration: number(f[4]), position: number(f[5]), isPlaying: f[0] == "playing",
-                     artworkURL: URL(string: f[6]))
+                     artworkURL: URL(string: f[6]), trackID: f.count > 7 && !f[7].isEmpty ? f[7] : nil)
     }
 
     // MARK: Controls
@@ -139,6 +140,61 @@ final class NowPlaying {
             try? await Task.sleep(for: .milliseconds(900))
             poll()
         }
+    }
+
+    // MARK: Opening the player
+
+    /// Brings Spotify or Music to the front.
+    func openPlayer() {
+        guard let player = track?.player,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.rawValue) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    enum Destination { case song, album, artist }
+
+    /// The song, its album or its artist, in the player. Spotify's AppleScript only knows the song, so the
+    /// album and artist come from the song's public page on open.spotify.com (a search if that fails).
+    /// Music shows the song in your library.
+    func open(_ destination: Destination) {
+        guard let track else { return }
+        switch track.player {
+        case .music:
+            Task { _ = await run("tell application id \"com.apple.Music\" to reveal current track", for: .music) }
+            openPlayer()
+        case .spotify:
+            guard let id = track.trackID, id.hasPrefix("spotify:track:") else { return search(track, destination) }
+            if destination == .song { return openSpotify(id) }
+            let web = "https://open.spotify.com/track/" + id.dropFirst("spotify:track:".count)
+            Task {
+                var request = URLRequest(url: URL(string: web)!, timeoutInterval: 4)
+                request.setValue("Mozilla/5.0 (Macintosh)", forHTTPHeaderField: "User-Agent")
+                let html = (try? await URLSession.shared.data(for: request)).flatMap { String(data: $0.0, encoding: .utf8) }
+                let kind = destination == .album ? "album" : "artist"
+                let meta = destination == .album ? "music:album" : "music:musician"
+                if let html, let range = html.range(of: "\(meta)\" content=\"https://open.spotify.com/\(kind)/") {
+                    let found = html[range.upperBound...].prefix { $0.isLetter || $0.isNumber }
+                    if !found.isEmpty { return openSpotify("spotify:\(kind):\(found)") }
+                }
+                search(track, destination)
+            }
+        }
+    }
+
+    private func openSpotify(_ uri: String) {
+        guard let url = URL(string: uri) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func search(_ track: Track, _ destination: Destination) {
+        let terms: String
+        switch destination {
+        case .song: terms = "\(track.title) \(track.artist)"
+        case .album: terms = "\(track.album) \(track.artist)"
+        case .artist: terms = track.artist
+        }
+        guard let q = terms.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return openPlayer() }
+        openSpotify("spotify:search:" + q)
     }
 
     // MARK: Artwork

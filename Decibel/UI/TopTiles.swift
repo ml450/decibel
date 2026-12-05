@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Live level as a big number ("56 dB"), coloured green / yellow / red by level; grey "Silent" when quiet.
@@ -69,6 +70,7 @@ struct NowPlayingTile: View {
         Card {
             HStack(alignment: .center, spacing: 0) {
                 artwork(track == nil ? nil : np.artwork, idle: track == nil)
+                    .modifier(PlayerLink(enabled: track != nil) { np.open(.album) })
                 // Centred between the cover and the card's wall (the card's 12 pt padding included),
                 // and between the card's top and the title, which is the cover's centre line.
                 controls(np, playing: track?.isPlaying ?? false)
@@ -82,8 +84,10 @@ struct NowPlayingTile: View {
                 Text(track?.title ?? "Not playing")
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     .foregroundStyle(track == nil ? .secondary : .primary)
+                    .modifier(PlayerLink(enabled: track != nil, underline: true) { np.open(.song) })
                 Text(track?.artist ?? "Spotify or Music")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .modifier(PlayerLink(enabled: track != nil, underline: true) { np.open(.artist) })
             }
             Spacer(minLength: 0)
             if let track {
@@ -97,6 +101,9 @@ struct NowPlayingTile: View {
                     .frame(height: DeviceTile.bottomRow)
             }
         }
+        // Anywhere else on the card: to Spotify or Music.
+        .contentShape(Rectangle())
+        .onTapGesture { if track != nil { np.openPlayer() } }
     }
 
     private func artwork(_ image: NSImage?, idle: Bool) -> some View {
@@ -187,5 +194,29 @@ struct VolumeIcon: View {
         .frame(width: size * 1.7, height: (size * 1.3).rounded(.up), alignment: .leading)
         .animation(.smooth(duration: 0.25), value: off)
         .animation(.smooth(duration: 0.15), value: volume.scalar)
+    }
+}
+
+/// Something on the player card that opens the player somewhere (the song, its album, its artist):
+/// a hand cursor, and on hover the text underlined or the cover lifted a touch.
+private struct PlayerLink: ViewModifier {
+    let enabled: Bool
+    var underline = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .underline(underline && hovering && enabled)
+            .brightness(!underline && hovering && enabled ? 0.08 : 0)
+            .scaleEffect(!underline && hovering && enabled ? 1.04 : 1)
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                guard enabled else { return }
+                hovering = inside
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            .onTapGesture { if enabled { action() } }
     }
 }
