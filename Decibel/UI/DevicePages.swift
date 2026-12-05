@@ -455,7 +455,7 @@ private struct ImpedanceMenu: View {
         .accessibilityLabel("Impedance")
     }
 
-    /// Type a number, Return to use it; Escape or clicking away leaves it as it was.
+    /// Type a number; Return or clicking away uses it, Escape leaves it as it was.
     private var field: some View {
         Pill {
             HStack(spacing: 4) {
@@ -473,7 +473,8 @@ private struct ImpedanceMenu: View {
         }
         .fixedSize()
         .onAppear { focused = true }
-        .onChange(of: focused) { _, f in if !f { editing = false } }
+        // Clicking away keeps what was typed, like Return.
+        .onChange(of: focused) { _, f in if !f, editing { commit() } }
     }
 
     private func commit() {
