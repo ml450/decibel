@@ -433,6 +433,9 @@ private struct ImpedanceMenu: View {
     @State private var editing = false
     @State private var text = ""
     @FocusState private var focused: Bool
+    /// A click anywhere but the field uses what was typed (a click on the panel doesn't take focus away).
+    @State private var clickAway = EventWatcher()
+    @State private var fieldHovered = false
 
     var body: some View {
         Group {
@@ -466,18 +469,27 @@ private struct ImpedanceMenu: View {
                     .frame(width: 40)
                     .focused($focused)
                     .onSubmit(commit)
-                    .onExitCommand { editing = false }
+                    .onExitCommand { clickAway.stop(); editing = false }
                 Text("Ω").foregroundStyle(.secondary)
             }
             .fontWeight(.semibold)
         }
         .fixedSize()
-        .onAppear { focused = true }
-        // Clicking away keeps what was typed, like Return.
+        .onHover { fieldHovered = $0 }
+        .onAppear {
+            focused = true
+            clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
+                if !fieldHovered { DispatchQueue.main.async { if editing { commit() } } }
+                return event
+            }
+        }
+        .onDisappear { clickAway.stop() }
+        // Focus going elsewhere (Tab, another window) keeps what was typed too, like Return.
         .onChange(of: focused) { _, f in if !f, editing { commit() } }
     }
 
     private func commit() {
+        clickAway.stop()
         if let value = Double(text.replacingOccurrences(of: ",", with: ".")), (1...2000).contains(value) {
             withAnimation(.snappy(duration: 0.25)) { pick(value) }
         }
