@@ -909,9 +909,6 @@ private struct DevicesCard: View {
             items.append(.init("Use for Sound Output") { OutputDeviceMonitor.setDefaultOutput(output.id) })
         }
         items.append(.init("Rename") { startRename(p) })
-        if p.customName != nil {
-            items.append(.init("Use “\(p.name)”") { model.rename(p.uid, to: "") })
-        }
         items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
             withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
         })
