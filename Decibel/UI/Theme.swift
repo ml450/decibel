@@ -326,12 +326,13 @@ struct PillLabel: View {
     let title: String
     var detail: String? = nil
     var symbol: String? = nil
+    var weight: Font.Weight? = nil
 
     var body: some View {
         Pill {
             HStack(spacing: 5) {
                 if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-                Text(title)
+                Text(title).fontWeight(weight)
                 if let detail { Text(detail).foregroundStyle(.secondary) }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 9, weight: .bold))

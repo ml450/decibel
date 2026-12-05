@@ -79,7 +79,8 @@ struct DeviceEditPage: View {
                         // its taller hit area never changes the row's height (and the panel's).
                         Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .overlay(alignment: .trailing) {
+                            // The Ω pill hangs from the card's top padding, as far from the top as from the right.
+                            .overlay(alignment: profile.takesImpedance ? .topTrailing : .trailing) {
                                 HStack(spacing: 6) {
                                     if !atDefault {
                                         Button {
@@ -423,7 +424,8 @@ private struct ImpedanceMenu: View {
 
     var body: some View {
         Button { show() } label: {
-            PillLabel(title: ohms.map { "\(Int($0)) Ω" } ?? "Impedance")
+            // Semibold, like the tabs and the D/W/M picker; just "Ω" until one is picked.
+            PillLabel(title: ohms.map { "\(Int($0)) Ω" } ?? "Ω", weight: .semibold)
         }
         .buttonStyle(.plain)
         .fixedSize()
