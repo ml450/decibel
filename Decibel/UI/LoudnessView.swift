@@ -431,7 +431,7 @@ private struct TargetMenu: View {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("New Target") {
+        menu.addItem(ClosureMenuItem("Custom Target") {
             withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
         })
         PanelMenu.popUp(menu, below: frame)
