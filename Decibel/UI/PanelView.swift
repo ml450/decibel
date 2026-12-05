@@ -933,7 +933,7 @@ private struct DevicesCard: View {
     /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a white line
     /// splits them at the edge of the right part, in the same place in every row.
     /// The right part of every row, divider to edge: the widest dB/time/› plus room to aim for.
-    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 48 }
+    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 58 }
 
     private func highlight(divider: Bool) -> some View {
         ZStack(alignment: .trailing) {
