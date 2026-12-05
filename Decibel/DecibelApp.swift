@@ -122,8 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.hoveredBucket = model.summary.buckets[n].start
             }
             // Stand-in for the popover material, which ImageRenderer can't draw.
+            if args.contains("--page"), args.contains("jack") { model.applyJackDemo() }
             let renderer = args.contains("--page") && args.contains("hud")
                 ? ImageRenderer(content: AnyView(VolumeHUD.snapshot(dark: dark)))
+                : args.contains("--page") && args.contains("jack")
+                ? ImageRenderer(content: AnyView(JackPrompt.snapshot(model: model, dark: dark)))
                 : ImageRenderer(content: AnyView(PanelView().environment(model)
                     .background(dark ? Color(white: 0.16) : Color(white: 0.93))
                     .environment(\.colorScheme, dark ? .dark : .light)))
@@ -157,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem.item.button?.target = self
         statusItem.item.button?.action = #selector(togglePanel)
         model.onLiveChange = { [weak self] in self?.updateStatusItem() }
+        model.openPanel = { [weak self] in self?.showPanel() }
         Appearance.shared.onChange = { [weak self] in self?.updateStatusItem() }
         updateStatusItem()
 

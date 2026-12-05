@@ -60,6 +60,12 @@ enum SelfTest {
         check("Mac speakers default profile", mac.kind == .macSpeakers && mac.offset == 95, "\(mac.kind.label), \(mac.offset) dB")
         let xm5 = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "xm5", name: "WH-1000XM5", transport: .bluetooth))
         check("XM5 default profile", xm5.kind == .headphones && xm5.offset == 105, "\(xm5.kind.label), \(xm5.offset) dB")
+        // The headphone jack: told apart from the Mac's speakers, and its profiles keep the jack's uid.
+        let jack = OutputDevice(id: 0, uid: "BuiltInHeadphoneOutputDevice", name: "External Headphones", transport: .builtIn)
+        let speakers = OutputDevice(id: 0, uid: "BuiltInSpeakerDevice", name: "Mac Studio Speakers", transport: .builtIn)
+        check("headphone jack recognised", AppModel.isJack(jack) && !AppModel.isJack(speakers)
+              && AppModel.jackBase("BuiltInHeadphoneOutputDevice#3f2a1b0c") == jack.uid
+              && AppModel.jackBase(jack.uid) == jack.uid, "jack vs speakers, profile uids")
         // Every picture the device list can show must exist, or the row draws a blank circle.
         let symbols = ["macstudio.fill", "macmini.fill", "macpro.gen3.fill", "desktopcomputer", "display",
                        "laptopcomputer", "headphones", "hifispeaker.fill", "airpods", "airpodspro", "airpodsmax"]

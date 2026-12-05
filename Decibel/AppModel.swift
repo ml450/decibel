@@ -35,8 +35,26 @@ final class AppModel {
 
     // History
     private(set) var profiles: [String: DeviceProfile] = [:]
-    /// Output devices that are connected right now.
+    /// Output devices that are connected right now (for the headphone jack, whatever is plugged in).
     private(set) var connectedUIDs: Set<String> = []
+
+    // Headphone jack
+    /// macOS calls everything in the headphone jack "External Headphones": one device, whatever it is.
+    /// Decibel keeps a profile per thing plugged in (their own listening and offset), most recently used
+    /// first. The first is the device's own uid, so what was logged before stays with it.
+    private(set) var jackOutputs: [String] = UserDefaults.standard.stringArray(forKey: "jackOutputs") ?? [] {
+        didSet { if !isSnapshot { UserDefaults.standard.set(jackOutputs, forKey: "jackOutputs") } }
+    }
+    /// Which of them is plugged in now.
+    private(set) var jackCurrent: String? = UserDefaults.standard.string(forKey: "jackCurrent") {
+        didSet { if !isSnapshot { UserDefaults.standard.set(jackCurrent, forKey: "jackCurrent") } }
+    }
+    /// The system's own list, before the jack is swapped for what's in it; a jack appearing in it means
+    /// something was just plugged in.
+    @ObservationIgnored private var systemConnected: Set<String>?
+    /// Opens the menu bar panel (set by the app).
+    @ObservationIgnored var openPanel: (() -> Void)?
+    @ObservationIgnored lazy var jackPrompt = JackPrompt(model: self)
     private(set) var summary = RangeSummary.empty
     /// The device whose page is open, and its own listening for the same period.
     var statsDevice: String? {
@@ -716,10 +734,22 @@ final class AppModel {
     }
 
     func refreshConnected() {
-        connectedUIDs = OutputDeviceMonitor.connectedOutputUIDs()
+        let system = OutputDeviceMonitor.connectedOutputUIDs()
+        let plugged = systemConnected.map { system.subtracting($0) } ?? []   // nothing at launch
+        systemConnected = system
+        var connected = system
+        for uid in system where isJackBase(uid) {
+            connected.remove(uid)
+            connected.insert(currentJack(base: uid))
+        }
+        connectedUIDs = connected
+        if !isSnapshot, let base = plugged.first(where: isJackBase), jackOutputs.contains(where: { Self.jackBase($0) == base }) {
+            jackPrompt.show(base: base)
+        }
     }
 
-    private func deviceChanged(_ newDevice: OutputDevice?) {
+    private func deviceChanged(_ systemDevice: OutputDevice?) {
+        let newDevice = systemDevice.map(jackStandIn)
         flush()
         wake()
         device = newDevice
@@ -807,6 +837,8 @@ final class AppModel {
             return
         }
         profiles[uid] = nil
+        jackOutputs.removeAll { $0 == uid }
+        if jackCurrent == uid { jackCurrent = nil }
         firstListeningLoaded = false
         if page == .device(uid) { page = .home }
         reloadStats()
@@ -887,5 +919,94 @@ final class AppModel {
               Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
         UserDefaults.standard.set(true, forKey: key)
         setLaunchAtLogin(true)
+    }
+}
+
+// MARK: - Headphone jack
+
+extension AppModel {
+    /// Beyerdynamic and Edifier speakers sharing the jack, for `--snapshot --page jack`.
+    func applyJackDemo() {
+        let beyer = DeviceProfile(uid: "demo-jack", name: "External Headphones", transport: .builtIn,
+                                  kind: .headphones, offset: 114.5, calibrated: true, customName: "Beyer DT 990 Pro")
+        let edifier = DeviceProfile(uid: "demo-jack#e1", name: "External Headphones", transport: .builtIn,
+                                    kind: .externalSpeakers, offset: 85, calibrated: false, customName: "Edifier Speakers")
+        for p in [beyer, edifier] { profiles[p.uid] = p }
+        jackOutputs = [beyer.uid, edifier.uid]
+        jackCurrent = beyer.uid
+    }
+
+    /// The Mac's headphone jack: built in, and macOS names it for headphones.
+    static func isJack(_ device: OutputDevice) -> Bool {
+        device.transport == .builtIn && device.name.lowercased().contains("headphone")
+    }
+
+    /// "BuiltInHeadphoneOutputDevice#3f2a…" → "BuiltInHeadphoneOutputDevice".
+    static func jackBase(_ uid: String) -> String { String(uid.split(separator: "#", maxSplits: 1).first ?? "") }
+
+    func isJackBase(_ uid: String) -> Bool { jackOutputs.contains { Self.jackBase($0) == uid } }
+
+    /// A profile for something plugged into the jack (not the jack itself).
+    func isJackOutput(_ uid: String) -> Bool { jackOutputs.contains(uid) }
+
+    /// What's in the jack now: the one picked last, else the first.
+    func currentJack(base: String) -> String {
+        if let c = jackCurrent, jackOutputs.contains(c), Self.jackBase(c) == base { return c }
+        return jackOutputs.first { Self.jackBase($0) == base } ?? base
+    }
+
+    /// The jack stands in as what's plugged into it; everything else is itself.
+    fileprivate func jackStandIn(_ device: OutputDevice) -> OutputDevice {
+        guard Self.isJack(device) else { return device }
+        if !isJackBase(device.uid) { jackOutputs.append(device.uid) }   // first time: the jack's own profile
+        return OutputDevice(id: device.id, uid: currentJack(base: device.uid), name: device.name, transport: device.transport)
+    }
+
+    /// The jack's outputs, most recently used first.
+    func jackOutputs(base: String) -> [DeviceProfile] {
+        jackOutputs.filter { Self.jackBase($0) == base }.compactMap { profiles[$0] }
+    }
+
+    /// Says what's in the jack now; if it's playing, Decibel logs to that one from here on.
+    func chooseJack(_ uid: String) {
+        guard jackOutputs.contains(uid) else { return }
+        jackOutputs.removeAll { $0 == uid }
+        jackOutputs.insert(uid, at: 0)
+        jackCurrent = uid
+        refreshConnected()
+        if let d = device, Self.jackBase(d.uid) == Self.jackBase(uid), d.uid != uid {
+            deviceChanged(OutputDeviceMonitor.defaultOutputDevice())
+        }
+    }
+
+    /// Something new in the jack: a profile of its own, then its page to name it (and say if it's speakers).
+    func newJackOutput(base: String) {
+        let system = profiles[base]?.name ?? "External Headphones"
+        let uid = base + "#" + UUID().uuidString.prefix(8).lowercased()
+        var p = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: uid, name: system, transport: .builtIn))
+        p.customName = "\(system) \(jackOutputs.filter { Self.jackBase($0) == base }.count + 1)"
+        save(p)
+        jackOutputs.append(uid)
+        chooseJack(uid)
+        page = .device(uid)
+        openPanel?()
+    }
+
+    /// Can a click play through this one right now? (Connected and not already playing, or a jack
+    /// profile while the jack has something in it.)
+    func canSwitch(to uid: String) -> Bool {
+        guard uid != device?.uid else { return false }
+        if isJackOutput(uid) { return systemConnected?.contains(Self.jackBase(uid)) ?? false }
+        return connectedUIDs.contains(uid)
+    }
+
+    /// Plays everything through this one, like picking it in Sound. False if macOS doesn't offer it.
+    @discardableResult
+    func useOutput(_ uid: String) -> Bool {
+        let base = isJackOutput(uid) ? Self.jackBase(uid) : uid
+        guard let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == base }) else { return false }
+        if isJackOutput(uid) { chooseJack(uid) }
+        OutputDeviceMonitor.setDefaultOutput(output.id)
+        return true
     }
 }

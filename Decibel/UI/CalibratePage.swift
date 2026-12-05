@@ -356,7 +356,11 @@ private struct MatchSession: View {
             if let profile {
                 let devices = model.isSnapshot
                     ? [reference, profile].map { OutputDevice(id: 0, uid: $0.uid, name: $0.name, transport: $0.transport) }
-                    : OutputDeviceMonitor.outputDevices()
+                    // The jack goes by what's plugged into it.
+                    : OutputDeviceMonitor.outputDevices().map { d in
+                        AppModel.isJack(d) ? OutputDevice(id: d.id, uid: model.currentJack(base: d.uid), name: d.name,
+                                                          transport: d.transport) : d
+                    }
                 if let refDevice = devices.first(where: { $0.uid == reference.uid }),
                    let device = devices.first(where: { $0.uid == profile.uid }) {
                     matching(profile: profile, refDevice: refDevice, device: device)

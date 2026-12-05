@@ -752,7 +752,7 @@ private struct DevicesCard: View {
         // Every device you've listened on, plus the one playing now; numbers are for the range shown.
         // Order: in use, then connected, then the rest; most listened first within each group.
         let rank = { (p: DeviceProfile) -> Int in
-            p.uid == model.device?.uid ? 0 : model.connectedUIDs.contains(p.uid) ? 1 : 2
+            p.uid == model.device?.uid ? 0 : model.connectedUIDs.contains(p.uid) || model.canSwitch(to: p.uid) ? 1 : 2
         }
         let listed = model.profiles.values
             .filter { periodUsage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid }
@@ -895,16 +895,11 @@ private struct DevicesCard: View {
     }
 
     /// Connected and not the one playing: a click plays through it.
-    private func switchable(_ p: DeviceProfile) -> Bool {
-        p.uid != model.device?.uid && model.connectedUIDs.contains(p.uid)
-    }
+    private func switchable(_ p: DeviceProfile) -> Bool { model.canSwitch(to: p.uid) }
 
     private func useOutput(_ p: DeviceProfile) {
-        guard let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == p.uid }) else {
-            model.page = .device(p.uid)   // connected, but not something Sound would offer
-            return
-        }
-        OutputDeviceMonitor.setDefaultOutput(output.id)
+        // Connected, but not something Sound would offer: its page instead.
+        if !model.useOutput(p.uid) { model.page = .device(p.uid) }
     }
 
     /// Marks the device the open menu is about.
@@ -923,8 +918,8 @@ private struct DevicesCard: View {
         let inUse = p.uid == model.device?.uid
         var items: [PopupMenu.Item] = []
         // Connected and not the one playing: switch to it, as in the Sound menu.
-        if !inUse, let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == p.uid }) {
-            items.append(.init("Use for Sound Output") { OutputDeviceMonitor.setDefaultOutput(output.id) })
+        if model.canSwitch(to: p.uid) {
+            items.append(.init("Use for Sound Output") { model.useOutput(p.uid) })
         }
         items.append(.init("Rename") { startRename(p) })
         items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
