@@ -140,9 +140,30 @@ struct NowPlayingTile: View {
                 }
                 Button(action: np.next) { Image(systemName: "forward.fill") }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(PlayerControlStyle())
             .font(.system(size: 17))
             .foregroundStyle(.primary)
+        }
+    }
+}
+
+/// Previous, play/pause and next: a touch bigger under the pointer, like the cover, and smaller while pressed.
+private struct PlayerControlStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label(configuration: configuration)
+    }
+
+    private struct Label: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .contentShape(Rectangle())
+                .scaleEffect(configuration.isPressed ? 0.92 : hovering ? 1.12 : 1)
+                .animation(.easeOut(duration: 0.12), value: hovering)
+                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+                .onHover { hovering = $0 }
         }
     }
 }
