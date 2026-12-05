@@ -800,7 +800,7 @@ private struct DevicesCard: View {
                     .buttonStyle(.plain)
                     .background {
                         if menuRow == p.uid || hoveredRow == p.uid {
-                            highlight(divider: switchable(p), infoWidth: infoWidths.values.max() ?? 0)
+                            highlight(divider: switchable(p))
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
@@ -898,16 +898,21 @@ private struct DevicesCard: View {
             }
             // Coloured when a click goes to the page: over the right side, or anywhere on a row that is
             // only that (the one playing, ones not connected).
-            let toPage = hoveredRow == p.uid && renaming != p.uid && (infoRow == p.uid || !switchable(p))
+            // Keyed to the right part's own hover, so the row's hover flickering at the boundary can't blink it.
+            let toPage = renaming != p.uid && (infoRow == p.uid || (!switchable(p) && hoveredRow == p.uid))
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                 .foregroundStyle(toPage ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
-                .animation(.easeOut(duration: 0.12), value: toPage)
             }
+            // Measured before it's widened, so the width it reports never feeds back into itself.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                if infoWidths[p.uid] != w { infoWidths[p.uid] = w }
+            }
+            // As wide in every row: from the divider to the edge, the way to the device's page.
+            .frame(minWidth: infoPartWidth, alignment: .trailing)
             .contentShape(Rectangle())
             .onHover { inside in
                 if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { infoWidths[p.uid] = $0 }
             .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
                                  including: renaming == p.uid ? .subviews : .all)
         }
@@ -925,19 +930,22 @@ private struct DevicesCard: View {
     }
 
     /// The hover highlight: a soft grey like the tabs' hover pill, as tall as the row and 9 pt either side,
-    /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a darker line
-    /// splits them, in the same place in every row.
-    private func highlight(divider: Bool, infoWidth: CGFloat) -> some View {
+    /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a white line
+    /// splits them at the edge of the right part, in the same place in every row.
+    /// The right part of every row, divider to edge: the widest dB/time/› plus room to aim for.
+    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 28 }
+
+    private func highlight(divider: Bool) -> some View {
         ZStack(alignment: .trailing) {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
                 .padding(.horizontal, -9)
             if divider {
-                Rectangle()
-                    .fill(scheme == .dark ? Color.black.opacity(0.28) : Color.primary.opacity(0.14))
-                    .frame(width: 1)
+                Capsule()
+                    .fill(Color.white.opacity(scheme == .dark ? 0.55 : 0.95))
+                    .frame(width: 2)
                     .padding(.vertical, 7)
-                    .padding(.trailing, infoWidth + 10)
+                    .padding(.trailing, infoPartWidth - 1)
             }
         }
     }
