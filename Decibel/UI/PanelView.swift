@@ -779,6 +779,8 @@ private struct DevicesCard: View {
                 }
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
+            // Rows touch, 32 pt each, like the Sound menu's; the hover highlight is the gap between them.
+            VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 let fades = p.hidden && p.uid != model.device?.uid
                 Group {
@@ -802,6 +804,7 @@ private struct DevicesCard: View {
                 }
                 }
                 .opacity(fades ? hiddenFade : 1)
+            }
             }
             if hiddenCount > 0 {
                 hiddenToggle(hiddenCount)
@@ -849,20 +852,20 @@ private struct DevicesCard: View {
     }
 
     private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 9) {
             OutputIcon(profile: p)
             VStack(alignment: .leading, spacing: 0) {
                 if renaming == p.uid {
                     TextField(p.name, text: $draft)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .modifier(RenameField())
                         .focused($nameFocused)
                         .onSubmit { commitRename() }
                         .onExitCommand { clickAway.stop(); renaming = nil }
                         .onHover { nameHovered = $0 }
                 } else {
-                    Text(p.displayName).font(.system(size: 14)).lineLimit(1)   // regular, like the Sound menu
+                    Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
                 }
                 // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
                 // still needs saying.
@@ -890,6 +893,7 @@ private struct DevicesCard: View {
             .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
                                  including: renaming == p.uid ? .subviews : .all)
         }
+        .frame(minHeight: 32)
         .contentShape(Rectangle())
         .opacity(dimmed ? 0.45 : 1)
     }
@@ -910,10 +914,10 @@ private struct DevicesCard: View {
     /// Marks the device the open menu is about.
     private var menuRing: some View {
         // A soft grey highlight, the same as the tabs' hover pill, like a menu bar menu's selected row.
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
+        // Measured off the Sound menu: as tall as the row, 9 pt either side of the icon and text.
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-            .padding(.horizontal, -6)
-            .padding(.vertical, -4)
+            .padding(.horizontal, -9)
     }
 
     /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
@@ -1235,8 +1239,8 @@ private struct OutputIcon: View {
     var body: some View {
         let inUse = profile.uid == model.device?.uid
         Image(systemName: profile.symbol)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+            .font(.system(size: 12))
+            .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
             .frame(width: 26, height: 26)
             .background {
                 Circle().fill(inUse ? AnyShapeStyle(Theme.accent)
