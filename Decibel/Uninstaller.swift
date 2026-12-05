@@ -15,7 +15,7 @@ enum Uninstaller {
         alert.addButton(withTitle: "Uninstall").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Keep my listening history"
+        alert.suppressionButton?.title = "Keep my listening history and calibrations"
         alert.suppressionButton?.state = .on
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 

@@ -117,6 +117,20 @@ enum SelfTest {
             try store.save(mac)
             check("profiles persisted", try store.devices().count == 2, "")
 
+            // Settings kept with the history: cleared from UserDefaults (as Uninstall does), they come back.
+            let suite = "DecibelSelfTest-\(UUID().uuidString)"
+            if let defaults = UserDefaults(suiteName: suite) {
+                defaults.set(["dev": 250.0], forKey: "deviceImpedances")
+                defaults.set(["dev", "dev#2"], forKey: "jackOutputs")
+                store.saveSettings(from: defaults)
+                defaults.removePersistentDomain(forName: suite)
+                store.restoreSettings(into: defaults)
+                let ok = (defaults.dictionary(forKey: "deviceImpedances") as? [String: Double]) == ["dev": 250]
+                    && defaults.stringArray(forKey: "jackOutputs") == ["dev", "dev#2"]
+                check("device settings survive Uninstall with history", ok, "")
+                defaults.removePersistentDomain(forName: suite)
+            }
+
             let now = Date()
             let m0 = Int64(now.timeIntervalSince1970) / 60 * 60 - 600
             var batch1: [DecibelStore.MinuteKey: LevelAccumulator] = [:]

@@ -56,7 +56,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         do {
             DecibelStore.migrateLegacyDirectory()
-            model = AppModel(store: try DecibelStore())
+            let store = try DecibelStore()
+            // Settings kept with the history come back before anything reads them; checks and renders
+            // leave the database's copy alone.
+            store.restoreSettings()
+            let checking = ["--snapshot", "--selftest"].contains(where: CommandLine.arguments.contains)
+            if !checking { store.keepSettings() }
+            model = AppModel(store: store)
         } catch {
             let alert = NSAlert()
             alert.messageText = "Decibel couldn't open its database"

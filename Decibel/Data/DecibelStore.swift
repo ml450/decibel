@@ -54,12 +54,67 @@ final class DecibelStore {
                 PRIMARY KEY (ts, device_uid)
             );
             CREATE INDEX IF NOT EXISTS minutes_device_ts ON minutes(device_uid, ts);
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL      -- a binary property list, base64
+            );
             """)
         // Added in 2.8; older versions ignore the extra columns.
         var columns: Set<String> = []
         try db.query("PRAGMA table_info(devices)") { r in columns.insert(r.string(1)) }
         if !columns.contains("custom_name") { try db.execute("ALTER TABLE devices ADD COLUMN custom_name TEXT") }
         if !columns.contains("hidden") { try db.execute("ALTER TABLE devices ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0") }
+    }
+
+    // MARK: Settings kept with the history
+
+    /// Per-device settings that belong with the listening: they live in UserDefaults (which Uninstall
+    /// clears) and are copied here, so keeping the history keeps them too.
+    static let keptSettings = ["deviceDefaultOffsets", "deviceImpedances", "deviceSymbols",
+                               "jackOutputs", "jackCurrent", "calibrationReference"]
+    private var settingsObserver: NSObjectProtocol?
+    private var lastSaved: [String: String] = [:]
+
+    /// Puts back what's missing from UserDefaults (after Uninstall, or on a new Mac with the old
+    /// database). Before anything reads them.
+    func restoreSettings(into defaults: UserDefaults = .standard) {
+        for key in Self.keptSettings where defaults.object(forKey: key) == nil {
+            var text: String?
+            try? db.query("SELECT value FROM settings WHERE key = ?", [.text(key)]) { r in text = r.string(0) }
+            guard let text, let data = Data(base64Encoded: text),
+                  let value = try? PropertyListSerialization.propertyList(from: data, format: nil) else { continue }
+            defaults.set(value, forKey: key)
+        }
+    }
+
+    /// Copies the kept settings in, now and whenever UserDefaults changes.
+    func keepSettings(from defaults: UserDefaults = .standard) {
+        saveSettings(from: defaults)
+        guard settingsObserver == nil else { return }
+        settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                                                  object: defaults, queue: .main) { [weak self] _ in
+            self?.saveSettings(from: defaults)
+        }
+    }
+
+    func saveSettings(from defaults: UserDefaults = .standard) {
+        for key in Self.keptSettings {
+            let text = defaults.object(forKey: key)
+                .flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }?
+                .base64EncodedString()
+            guard lastSaved[key] != text else { continue }
+            do {
+                if let text {
+                    try db.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                               [.text(key), .text(text)])
+                } else {
+                    try db.run("DELETE FROM settings WHERE key = ?", [.text(key)])
+                }
+                lastSaved[key] = text
+            } catch {
+                log.error("Saving setting \(key, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     // MARK: Devices
