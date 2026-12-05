@@ -83,7 +83,6 @@ enum ShareDecibel {
     static func showMenu(below button: CGRect) {
         let menu = NSMenu()
         menu.addItem(ClosureMenuItem("Copy Link") { copyLink() })
-        menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Messages") { share(via: .composeMessage) })
         menu.addItem(ClosureMenuItem("Mail") { share(via: .composeEmail) })
         menu.addItem(ClosureMenuItem("AirDrop") { share(via: .sendViaAirDrop) })
@@ -118,8 +117,9 @@ enum PanelMenu {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
             return
         }
+        // At least as wide as the button; the menu's own width once that's set, for lining it up.
         if let width { menu.minimumWidth = width }
-        let w = width ?? menu.size.width
+        let w = menu.size.width
         let x = centred ? button.midX - w / 2 : trailing ? button.maxX - w : button.minX
         // A clear gap under the pill (the menu's own top edge sits a little above the point given).
         let gap: CGFloat = 10

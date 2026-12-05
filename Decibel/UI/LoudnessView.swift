@@ -422,7 +422,6 @@ private struct TargetMenu: View {
         let titles = PanelMenu.columns(all.map { ($0.title, $0.value) })
         let menu = NSMenu()
         for (i, target) in all.enumerated() {
-            if i == builtIn.count { menu.addItem(.separator()) }
             let item = ClosureMenuItem(target.label) {
                 withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = target }
             }
@@ -430,38 +429,44 @@ private struct TargetMenu: View {
             item.state = model.loudnessTarget == target ? .on : .off
             menu.addItem(item)
         }
-        menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Custom Target") {
             withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
         })
-        PanelMenu.popUp(menu, below: frame)
+        PanelMenu.popUp(menu, below: frame, width: frame.width)
     }
 }
 
-/// Which audio the loudness meter listens to: everything, or one app.
+/// Which audio the loudness meter listens to: everything, or one app. An AppKit menu, like the others:
+/// as wide as the pill and the same gap under it.
 private struct SourceMenu: View {
     @Environment(AppModel.self) private var model
+    @State private var frame: CGRect = .zero
 
     var body: some View {
-        let apps = model.audioApps
-        Menu {
-            option("All audio", nil)
-            if !apps.isEmpty { Divider() }
-            ForEach(apps, id: \.self) { option($0, $0) }
-            if let chosen = model.loudnessSource, !apps.contains(chosen) {
-                Divider()
-                option("\(chosen) (not running)", chosen)
-            }
-        } label: {
+        Button { show() } label: {
             PillLabel(title: model.loudnessSource ?? "All audio",
                       symbol: model.loudnessSource == nil ? "speaker.wave.2" : "app.badge")
         }
-        .pillMenu()
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel("Source: \(model.loudnessSource ?? "All audio")")
     }
 
-    private func option(_ title: String, _ source: String?) -> some View {
-        Toggle(title, isOn: Binding(get: { model.loudnessSource == source },
-                                    set: { if $0 { model.loudnessSource = source } }))
+    private func show() {
+        let apps = model.audioApps
+        var options: [(String, String?)] = [("All audio", nil)] + apps.map { ($0, $0) }
+        if let chosen = model.loudnessSource, !apps.contains(chosen) { options.append(("\(chosen) (not running)", chosen)) }
+        let menu = NSMenu()
+        for (title, source) in options {
+            let item = ClosureMenuItem(title) { model.loudnessSource = source }
+            item.state = model.loudnessSource == source ? .on : .off
+            menu.addItem(item)
+        }
+        PanelMenu.popUp(menu, below: frame, width: frame.width)
     }
 }
 

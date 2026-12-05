@@ -495,13 +495,12 @@ private struct ImpedanceMenu: View {
             item.state = ohms == z ? .on : .off
             menu.addItem(item)
         }
-        menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Custom…") {
             text = ""
             editing = true
         })
         // Right edges lined up with the pill's, which sits at the card's right.
-        PanelMenu.popUp(menu, below: frame, trailing: true)
+        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
     }
 
     private static func number(_ z: Double) -> String { z == z.rounded() ? "\(Int(z))" : Format.wheelValue(z) }
