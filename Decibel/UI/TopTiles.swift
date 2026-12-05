@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Live level as a big number ("56 dB"), coloured green / yellow / red by level; grey "Silent" when quiet.
@@ -36,7 +35,12 @@ struct DeviceTile: View {
     var body: some View {
         Card {
             LiveLevel()
-            OutputPicker()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
+                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(model.currentProfile?.kind.label ?? " ")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer(minLength: 0)
             if model.volume.hasControl {
                 HStack(spacing: 4) {
@@ -183,55 +187,5 @@ struct VolumeIcon: View {
         .frame(width: size * 1.7, height: (size * 1.3).rounded(.up), alignment: .leading)
         .animation(.smooth(duration: 0.25), value: off)
         .animation(.smooth(duration: 0.15), value: volume.scalar)
-    }
-}
-
-/// The device's name and kind, and a click away from the other outputs, like the Sound menu: pick one
-/// and everything plays through it. The little arrows say it's a menu, the same as the pill menus.
-private struct OutputPicker: View {
-    @Environment(AppModel.self) private var model
-    @State private var frame: CGRect = .zero
-    @State private var hovering = false
-
-    var body: some View {
-        Button { show() } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
-                        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(hovering ? .primary : .secondary)
-                }
-                Text(model.currentProfile?.kind.label ?? " ")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { inside in withAnimation(.easeInOut(duration: 0.15)) { hovering = inside } }
-        .background(GeometryReader { g in
-            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-        })
-        .accessibilityLabel("Output: \(model.currentProfile?.displayName ?? model.device?.name ?? "none")")
-    }
-
-    private func show() {
-        let menu = NSMenu()
-        let header = NSMenuItem(title: "Output", action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
-        for device in OutputDeviceMonitor.selectableOutputs() {
-            let profile = model.profiles[device.uid]
-            let item = ClosureMenuItem(profile?.displayName ?? device.name) {
-                OutputDeviceMonitor.setDefaultOutput(device.id)
-            }
-            item.image = NSImage(systemSymbolName: profile?.symbol ?? "speaker.wave.2",
-                                 accessibilityDescription: nil)
-            item.state = device.uid == model.device?.uid ? .on : .off
-            menu.addItem(item)
-        }
-        PanelMenu.popUp(menu, below: frame)
     }
 }

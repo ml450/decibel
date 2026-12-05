@@ -782,7 +782,6 @@ private struct DevicesCard: View {
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 let fades = p.hidden && p.uid != model.device?.uid
                 Group {
-                if index > 0 { Color.clear.frame(height: 1) }   // the gap a line once filled, like Sound
                 if renaming == p.uid {
                     row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
                 } else {
@@ -805,7 +804,6 @@ private struct DevicesCard: View {
                 .opacity(fades ? hiddenFade : 1)
             }
             if hiddenCount > 0 {
-                Color.clear.frame(height: 1)
                 hiddenToggle(hiddenCount)
                     .frame(maxWidth: .infinity)
             }
@@ -877,7 +875,7 @@ private struct DevicesCard: View {
             if let u {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(Format.db(u.avgDB)) dB")
-                        .font(.system(size: 14).monospacedDigit())   // regular, like the names beside it
+                        .font(.system(.callout, design: .rounded).weight(.semibold))
                         .foregroundStyle(u.avgDB >= 80 ? Theme.loud : .primary)
                         .contentTransition(.numericText(value: u.avgDB))
                     Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
