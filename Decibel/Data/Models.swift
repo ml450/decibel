@@ -87,7 +87,10 @@ struct DeviceProfile: Identifiable, Equatable {
 
     /// The measured offset for this model when Decibel knows it, else its kind's.
     var modelDefault: Double {
-        kind == .headphones ? Self.knownOffset(name: name) ?? kind.defaultOffset : kind.defaultOffset
+        // The model is found in the device's own name, or in the one you gave it ("External
+        // Headphones" renamed "Beyer DT 990 Pro 250 Ohm").
+        kind == .headphones ? Self.knownOffset(name: name) ?? customName.flatMap(Self.knownOffset) ?? kind.defaultOffset
+                            : kind.defaultOffset
     }
 
     /// Headsets matched by ear against a Beyerdynamic DT 990 PRO 250 Ω (114.5 dB from its spec sheet on
@@ -96,6 +99,12 @@ struct DeviceProfile: Identifiable, Equatable {
         let n = name.lowercased()
         if n.contains("bose qc ultra") || n.contains("quietcomfort ultra") { return 106 }
         if n.contains("arctis nova pro") { return 100 }
+        // The over-ears, not the WF-1000XM5 earbuds.
+        if n.contains("wh-1000xm5") || (n.contains("xm5") && !n.contains("wf")) { return 105 }
+        // From the spec sheet on a Mac's jack; the 250 Ω unless the name says 80.
+        if n.contains("dt 990") || n.contains("dt990") || n.contains("990 dt") {
+            return n.contains("80") ? ReferenceHeadphones.dt990Pro80.offset : ReferenceHeadphones.dt990Pro250.offset
+        }
         return nil
     }
 
@@ -104,6 +113,16 @@ struct DeviceProfile: Identifiable, Equatable {
         if n.contains("airpods max") { return "airpodsmax" }
         if n.contains("airpods pro") { return "airpodspro" }
         if n.contains("airpods") { return "airpods" }
+        // The Sound menu's pictures: which Mac it is, and a screen for display audio.
+        if kind == .macSpeakers {
+            if n.contains("mac studio") { return "macstudio.fill" }
+            if n.contains("mac mini") { return "macmini.fill" }
+            if n.contains("mac pro") { return "macpro.gen3.fill" }
+            if n.contains("imac") { return "desktopcomputer" }
+        }
+        if kind == .externalSpeakers, transport == .hdmi || transport == .displayPort || n.contains("display") {
+            return "display"
+        }
         return kind.symbol
     }
 

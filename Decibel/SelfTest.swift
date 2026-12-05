@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// `Decibel.app/Contents/MacOS/Decibel --selftest` exercises the measurement → estimate → storage → dose
@@ -58,7 +59,12 @@ enum SelfTest {
         let mac = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "mac", name: "MacBook Pro Speakers", transport: .builtIn))
         check("Mac speakers default profile", mac.kind == .macSpeakers && mac.offset == 95, "\(mac.kind.label), \(mac.offset) dB")
         let xm5 = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "xm5", name: "WH-1000XM5", transport: .bluetooth))
-        check("XM5 default profile", xm5.kind == .headphones && xm5.offset == 100, "\(xm5.kind.label), \(xm5.offset) dB")
+        check("XM5 default profile", xm5.kind == .headphones && xm5.offset == 105, "\(xm5.kind.label), \(xm5.offset) dB")
+        // Every picture the device list can show must exist, or the row draws a blank circle.
+        let symbols = ["macstudio.fill", "macmini.fill", "macpro.gen3.fill", "desktopcomputer", "display",
+                       "laptopcomputer", "headphones", "hifispeaker.fill", "airpods", "airpodspro", "airpodsmax"]
+        let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        check("device symbols exist", missing.isEmpty, missing.isEmpty ? "\(symbols.count) symbols" : missing.joined(separator: ", "))
         let omni = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "omni", name: "Arctis Nova Pro Omni", transport: .usb))
         check("Arctis default profile", omni.kind == .headphones, omni.kind.label)
 
@@ -237,7 +243,12 @@ enum SelfTest {
         check("full-scale sine reads −3 dBFS", abs(fullScale + 3.01) < 0.05, String(format: "%.2f dBFS", fullScale))
         check("measured model offsets", DeviceProfile.knownOffset(name: "Bose QC Ultra 2 HP - INR") == 106
               && DeviceProfile.knownOffset(name: "Arctis Nova Pro Omni") == 100
-              && DeviceProfile.knownOffset(name: "WH-1000XM5") == nil, "Bose 106, Arctis 100")
+              && DeviceProfile.knownOffset(name: "WH-1000XM5") == 105
+              && DeviceProfile.knownOffset(name: "Sony XM5") == 105
+              && DeviceProfile.knownOffset(name: "WF-1000XM5") == nil
+              && DeviceProfile.knownOffset(name: "Beyer DT 990 Pro 250 Ohm") == 114.5
+              && DeviceProfile.knownOffset(name: "DT 990 PRO 80 Ω") == 112,
+              "Bose 106, Arctis 100, XM5 105, DT 990 114.5/112")
         check("match noise level", MatchPlayer.noiseLevel > -40 && MatchPlayer.noiseLevel < -10,
               String(format: "%.1f dBFS(A)", MatchPlayer.noiseLevel))
 
