@@ -48,13 +48,14 @@ struct DeviceEditPage: View {
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    // The icon is the switch: click it to flip between speakers and headphones. The Mac's
-                    // own speakers are what they are.
+                    // The icon is the switch: click it to step through the pictures, headphones to speakers
+                    // to displays and Macs; headphones or speakers follows. The Mac's own speakers are what
+                    // they are.
                     if builtInSpeakers && profile.kind == .macSpeakers {
                         DeviceIcon(symbol: profile.symbol, size: 34)
                     } else {
-                        KindIcon(kind: $profile.kind, speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers,
-                                 symbol: profile.symbol)
+                        KindIcon(kind: $profile.kind, uid: profile.uid,
+                                 speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers, symbol: profile.symbol)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         name
@@ -237,15 +238,22 @@ struct DeviceEditPage: View {
 /// and a small swap badge shows under the pointer.
 private struct KindIcon: View {
     @Binding var kind: DeviceKind
+    let uid: String
     /// What the speaker side means for this device (the Mac's own, or external).
     let speakers: DeviceKind
     let symbol: String
     @State private var hovering = false
 
     var body: some View {
-        let other: DeviceKind = kind == .headphones ? speakers : .headphones
-        Button { kind = other } label: {
+        let choices = DeviceProfile.iconChoices
+        let next = choices[((choices.firstIndex(of: symbol) ?? -1) + 1) % choices.count]
+        Button {
+            OffsetDefaults.shared.setSymbol(next, for: uid)
+            let nextKind: DeviceKind = DeviceProfile.wornIcons.contains(next) ? .headphones : speakers
+            if nextKind != kind { kind = nextKind }
+        } label: {
             DeviceIcon(symbol: symbol, size: 34)
+                .contentTransition(.symbolEffect(.replace))
                 .brightness(hovering ? 0.05 : 0)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "arrow.left.arrow.right")
@@ -262,8 +270,8 @@ private struct KindIcon: View {
         .buttonStyle(PressScale())
         .onHover { hovering = $0 }
         .animation(.snappy(duration: 0.18), value: hovering)
-        .accessibilityLabel("Type: \(kind.label)")
-        .accessibilityHint("Switches to \(other.label.lowercased())")
+        .accessibilityLabel("Icon: \(kind.label)")
+        .accessibilityHint("Shows the next picture")
     }
 }
 

@@ -28,6 +28,14 @@ final class OffsetDefaults {
     /// Wired headphones' impedance in Ω, by device UID, as picked on the device page.
     private(set) var impedances: [String: Double] = UserDefaults.standard.dictionary(forKey: "deviceImpedances") as? [String: Double] ?? [:]
 
+    /// The picture picked for a device on its page, by device UID, in place of the one Decibel guesses.
+    private(set) var symbols: [String: String] = UserDefaults.standard.dictionary(forKey: "deviceSymbols") as? [String: String] ?? [:]
+
+    func setSymbol(_ symbol: String?, for uid: String) {
+        symbols[uid] = symbol
+        if persists { UserDefaults.standard.set(symbols, forKey: "deviceSymbols") }
+    }
+
     func setImpedance(_ ohms: Double?, for uid: String) {
         impedances[uid] = ohms
         if persists { UserDefaults.standard.set(impedances, forKey: "deviceImpedances") }
@@ -141,7 +149,13 @@ struct DeviceProfile: Identifiable, Equatable {
         return nil
     }
 
+    /// The pictures a device page's icon steps through: what's worn first, then what plays into the room.
+    static let iconChoices = ["headphones", "earbuds", "hifispeaker.fill", "hifispeaker.2.fill", "homepod.fill",
+                              "display", "tv", "laptopcomputer", "macmini.fill", "macstudio.fill", "desktopcomputer"]
+    static let wornIcons: Set<String> = ["headphones", "earbuds"]
+
     var symbol: String {
+        if let picked = OffsetDefaults.shared.symbols[uid] { return picked }
         let n = name.lowercased()
         if n.contains("airpods max") { return "airpodsmax" }
         if n.contains("airpods pro") { return "airpodspro" }

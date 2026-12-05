@@ -69,8 +69,8 @@ enum SelfTest {
         // Every picture the device list can show must exist, or the row draws a blank circle.
         let symbols = ["macstudio.fill", "macmini.fill", "macpro.gen3.fill", "desktopcomputer", "display",
                        "laptopcomputer", "headphones", "hifispeaker.fill", "airpods", "airpodspro", "airpodsmax"]
-        let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
-        check("device symbols exist", missing.isEmpty, missing.isEmpty ? "\(symbols.count) symbols" : missing.joined(separator: ", "))
+        let missing = (symbols + DeviceProfile.iconChoices).filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        check("device symbols exist", missing.isEmpty, missing.isEmpty ? "\(Set(symbols + DeviceProfile.iconChoices).count) symbols" : missing.joined(separator: ", "))
         let omni = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "omni", name: "Arctis Nova Pro Omni", transport: .usb))
         check("Arctis default profile", omni.kind == .headphones, omni.kind.label)
 
