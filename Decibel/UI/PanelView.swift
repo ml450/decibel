@@ -933,7 +933,7 @@ private struct DevicesCard: View {
     /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a white line
     /// splits them at the edge of the right part, in the same place in every row.
     /// The right part of every row, divider to edge: the widest dB/time/› plus room to aim for.
-    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 28 }
+    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 48 }
 
     private func highlight(divider: Bool) -> some View {
         ZStack(alignment: .trailing) {
@@ -944,8 +944,8 @@ private struct DevicesCard: View {
                 // Top to bottom of the highlight, so it splits it in two.
                 Rectangle()
                     .fill(Color.white.opacity(scheme == .dark ? 0.55 : 0.95))
-                    .frame(width: 2)
-                    .padding(.trailing, infoPartWidth - 1)
+                    .frame(width: 1)
+                    .padding(.trailing, infoPartWidth - 0.5)
             }
         }
     }
