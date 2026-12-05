@@ -219,9 +219,11 @@ struct LevelsCard: View {
         let s = summary
         let range = model.range
         // The hovered day (or hour), also when nothing was played then; never one in the future.
+        // The bar's start, not the pointer, must be past: today's bar is mostly still to come.
         let selectedStart: Date? = selection.flatMap { date in
-            guard s.interval.contains(date), date <= Date() else { return nil }
-            return Calendar.current.dateInterval(of: range.bucket, for: date)?.start
+            guard s.interval.contains(date), let start = Calendar.current.dateInterval(of: range.bucket, for: date)?.start,
+                  start <= Date() else { return nil }
+            return start
         }
         let selected = selectedStart.flatMap { start in s.buckets.first { $0.start == start } }
         let avg = selectedStart == nil ? s.avgDB : selected?.avgDB
@@ -359,8 +361,10 @@ struct LevelsCard: View {
         }
         .onChange(of: selection) {
             let start = selection.flatMap { date -> Date? in
-                guard s.interval.contains(date), date <= Date() else { return nil }
-                return Calendar.current.dateInterval(of: range.bucket, for: date)?.start
+                guard s.interval.contains(date),
+                      let start = Calendar.current.dateInterval(of: range.bucket, for: date)?.start,
+                      start <= Date() else { return nil }
+                return start
             }
             if publishesHover, model.hoveredBucket != start {
                 withAnimation(.snappy(duration: 0.2)) { model.hoveredBucket = start }
@@ -516,8 +520,8 @@ final class PeriodScroller {
     }
 
     private func startHold() {
-        guard let date = selection, summary.interval.contains(date), date <= Date(),
-              let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start,
+        guard let date = selection, summary.interval.contains(date),
+              let start = Calendar.current.dateInterval(of: model.range.bucket, for: date)?.start, start <= Date(),
               let bucket = summary.buckets.first(where: { $0.start == start }) else { return }
         var t = Transaction(); t.disablesAnimations = true
         let began = Date()
