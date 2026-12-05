@@ -84,10 +84,10 @@ struct NowPlayingTile: View {
                 Text(track?.title ?? "Not playing")
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     .foregroundStyle(track == nil ? .secondary : .primary)
-                    .modifier(PlayerLink(enabled: track != nil, underline: true) { np.open(.song) })
+                    .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.song) })
                 Text(track?.artist ?? "Spotify or Music")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    .modifier(PlayerLink(enabled: track != nil, underline: true) { np.open(.artist) })
+                    .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.artist) })
             }
             Spacer(minLength: 0)
             if let track {
@@ -198,18 +198,18 @@ struct VolumeIcon: View {
 }
 
 /// Something on the player card that opens the player somewhere (the song, its album, its artist):
-/// a hand cursor, and on hover the text underlined or the cover lifted a touch.
+/// a hand cursor, and on hover the text dimmed or the cover lifted a touch.
 private struct PlayerLink: ViewModifier {
     let enabled: Bool
-    var underline = false
+    var isText = false
     let action: () -> Void
     @State private var hovering = false
 
     func body(content: Content) -> some View {
         content
-            .underline(underline && hovering && enabled)
-            .brightness(!underline && hovering && enabled ? 0.08 : 0)
-            .scaleEffect(!underline && hovering && enabled ? 1.04 : 1)
+            .opacity(isText && hovering && enabled ? 0.65 : 1)
+            .brightness(!isText && hovering && enabled ? 0.08 : 0)
+            .scaleEffect(!isText && hovering && enabled ? 1.04 : 1)
             .animation(.easeOut(duration: 0.12), value: hovering)
             .contentShape(Rectangle())
             .onHover { inside in
