@@ -184,14 +184,25 @@ struct BigValue: View {
 struct DeviceIcon: View {
     let symbol: String
     var size: CGFloat = 32
+    /// Grey instead of blue: an output that isn't the one playing (like the Sound menu's icons).
+    var muted = false
+    var highlighted = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
         Image(systemName: symbol)
             .font(.system(size: size * 0.48, weight: .medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(muted ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background(Theme.accent.gradient, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .background {
+                ZStack {
+                    shape.fill(Color.primary.opacity(scheme == .dark ? (highlighted ? 0.24 : 0.14)
+                                                                     : (highlighted ? 0.16 : 0.08)))
+                    shape.fill(Theme.accent.gradient).opacity(muted ? 0 : 1)
+                }
+            }
     }
 }
 
