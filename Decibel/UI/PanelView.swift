@@ -941,10 +941,10 @@ private struct DevicesCard: View {
                 .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
                 .padding(.horizontal, -9)
             if divider {
-                Capsule()
+                // Top to bottom of the highlight, so it splits it in two.
+                Rectangle()
                     .fill(Color.white.opacity(scheme == .dark ? 0.55 : 0.95))
                     .frame(width: 2)
-                    .padding(.vertical, 7)
                     .padding(.trailing, infoPartWidth - 1)
             }
         }
