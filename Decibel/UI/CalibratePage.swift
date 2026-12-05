@@ -125,18 +125,27 @@ struct CalibratePage: View {
 
     /// A headset as a large tile: icon, name, offset. The wired reference also picks its model here.
     private func tile(_ p: DeviceProfile, isReference: Bool, centred: Bool) -> some View {
-        VStack(spacing: 6) {
-            DeviceIcon(symbol: p.symbol, size: 64)
-            Text(p.displayName).font(.system(size: 16, weight: .semibold))
-                .multilineTextAlignment(.center).lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("\(Format.wheelValue(p.offset)) dB").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
-            // Every tile keeps this line, so both cards are the same height and never change it.
-            if isReference && centred && p.transport == .builtIn { ohmSwitch(p) } else { Color.clear.frame(height: 24) }
+        // Every tile is as tall as one with a two-line name and the Ω row, laid out from the top: the icon
+        // and name never move between headsets, whatever the name's length; spare room goes below.
+        ZStack(alignment: .top) {
+            tileContent(symbol: p.symbol, name: "M\nM", offset: "0 dB", ohm: true).hidden()
+            tileContent(symbol: p.symbol, name: p.displayName, offset: "\(Format.wheelValue(p.offset)) dB",
+                        ohm: false, switchFor: isReference && centred && p.transport == .builtIn ? p : nil)
         }
         .frame(width: carouselTileWidth)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+    }
+
+    private func tileContent(symbol: String, name: String, offset: String, ohm: Bool, switchFor p: DeviceProfile? = nil) -> some View {
+        VStack(spacing: 6) {
+            DeviceIcon(symbol: symbol, size: 64)
+            Text(name).font(.system(size: 16, weight: .semibold))
+                .multilineTextAlignment(.center).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(offset).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            if let p { ohmSwitch(p) } else if ohm { Color.clear.frame(height: 24) }
+        }
     }
 
     /// Which DT 990 PRO this is, 80 or 250 Ω: sets its offset from the spec sheet.
