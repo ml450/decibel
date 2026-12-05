@@ -13,8 +13,6 @@ struct PanelView: View {
     var fillsWindow = false
 
     @Environment(AppModel.self) private var model
-    /// Height of the Hearing tab; the Loudness tab takes the same, so switching never resizes the panel.
-    @State private var hearingHeight: CGFloat?
     @State private var pagesHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
 
@@ -55,15 +53,13 @@ struct PanelView: View {
                         .padding(.horizontal, 12)
                         .padding(.top, 12)
                         .padding(.bottom, 2)
-                    // Both tabs stay laid out, so the panel keeps the taller one's height and never
-                    // jumps when switching; they crossfade with a short slide instead.
-                    ZStack(alignment: .top) {
-                        tab(HomePage().onHeightChange { hearingHeight = $0 }, index: 0)
-                        // Same height as Hearing, but it never sizes the stack itself: Hearing does, so
-                        // when Hearing animates to a new height (Show hidden) the footer moves with it
-                        // instead of jumping ahead to where it will end up.
-                        tab(LoudnessTab().frame(height: hearingHeight).frame(height: 0, alignment: .top), index: 1)
-                        tab(CalibratePage().frame(height: hearingHeight, alignment: .top).frame(height: 0, alignment: .top), index: 2)
+                    // All three stay laid out, so switching never resizes the panel; they crossfade
+                    // with a short slide instead. The height is Hearing's, or what Loudness or
+                    // Calibrate need at the least if that's more (few devices make Hearing short).
+                    TabStack {
+                        tab(HomePage(), index: 0)
+                        tab(LoudnessTab(), index: 1)
+                        tab(CalibratePage(), index: 2)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
                 }
@@ -1248,5 +1244,25 @@ private struct OutputIcon: View {
             }
             .animation(.easeOut(duration: 0.2), value: inUse)
             .accessibilityHidden(true)
+    }
+}
+
+/// The tabs, on top of each other. Tall enough for each one's own content (Hearing's list, Calibrate's
+/// two cards), and each fills that height: Hearing from the top, the others stretching into it.
+private struct TabStack: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? PanelView.width
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (i, sub) in subviews.enumerated() {
+            // Hearing keeps its own height (it's the list; nothing to stretch); the others fill.
+            let height = i == 0 ? sub.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                                : bounds.height
+            sub.place(at: bounds.origin, anchor: .topLeading,
+                      proposal: ProposedViewSize(width: bounds.width, height: height))
+        }
     }
 }
