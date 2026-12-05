@@ -937,12 +937,12 @@ extension AppModel {
     }
 
     /// The Mac's headphone jack: built in, and macOS names it for headphones.
-    static func isJack(_ device: OutputDevice) -> Bool {
+    nonisolated static func isJack(_ device: OutputDevice) -> Bool {
         device.transport == .builtIn && device.name.lowercased().contains("headphone")
     }
 
     /// "BuiltInHeadphoneOutputDevice#3f2a…" → "BuiltInHeadphoneOutputDevice".
-    static func jackBase(_ uid: String) -> String { String(uid.split(separator: "#", maxSplits: 1).first ?? "") }
+    nonisolated static func jackBase(_ uid: String) -> String { String(uid.split(separator: "#", maxSplits: 1).first ?? "") }
 
     func isJackBase(_ uid: String) -> Bool { jackOutputs.contains { Self.jackBase($0) == uid } }
 
