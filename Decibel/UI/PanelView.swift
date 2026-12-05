@@ -1230,7 +1230,7 @@ private struct OutputIcon: View {
     var body: some View {
         let inUse = profile.uid == model.device?.uid
         Image(systemName: profile.symbol)
-            .font(.system(size: 12))
+            .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
             .frame(width: 26, height: 26)
             .background {
