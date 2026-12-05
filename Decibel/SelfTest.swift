@@ -39,6 +39,12 @@ enum SelfTest {
                 i += n
             }
         }
+        // The output picker lists what Sound lists; the device playing now must be among them.
+        let outputs = OutputDeviceMonitor.selectableOutputs()
+        if let current = OutputDeviceMonitor.defaultOutputDevice() {
+            check("output picker lists the current output", outputs.contains { $0.uid == current.uid },
+                  outputs.map(\.name).joined(separator: ", "))
+        }
         check("meter emits once per second", levels.count == 5, "\(levels.count) values")
         let first = levels.prefix(3).compactMap { $0 }
         check("meter level (1 kHz, −23.0 dBFS)", first.count == 3 && first.allSatisfy { abs($0 + 23.0) < 0.3 },

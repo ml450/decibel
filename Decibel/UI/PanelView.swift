@@ -903,7 +903,12 @@ private struct DevicesCard: View {
     private func openMenu(_ event: NSEvent) -> Bool {
         guard let uid = hoveredRow, renaming == nil, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
-        var items: [PopupMenu.Item] = [.init("Rename") { startRename(p) }]
+        var items: [PopupMenu.Item] = []
+        // Connected and not the one playing: switch to it, as in the Sound menu.
+        if !inUse, let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == p.uid }) {
+            items.append(.init("Use for Sound Output") { OutputDeviceMonitor.setDefaultOutput(output.id) })
+        }
+        items.append(.init("Rename") { startRename(p) })
         if p.customName != nil {
             items.append(.init("Use “\(p.name)”") { model.rename(p.uid, to: "") })
         }

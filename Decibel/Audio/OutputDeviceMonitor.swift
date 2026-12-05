@@ -110,6 +110,25 @@ final class OutputDeviceMonitor {
         }
     }
 
+    /// The outputs macOS's Sound menu offers: visible, and allowed to be the default output.
+    static func selectableOutputs() -> [OutputDevice] {
+        outputDeviceIDs().filter { id in
+            let hidden: UInt32 = CA.get(id, CA.address(kAudioDevicePropertyIsHidden)) ?? 0
+            let canBeDefault: UInt32 = CA.get(id, CA.address(kAudioDevicePropertyDeviceCanBeDefaultDevice,
+                                                              scope: kAudioDevicePropertyScopeOutput)) ?? 1
+            return hidden == 0 && canBeDefault != 0
+        }
+        .map(device)
+    }
+
+    /// Plays everything through this device from now on, as picking it in Sound does.
+    static func setDefaultOutput(_ id: AudioDeviceID) {
+        var device = id
+        var address = CA.address(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
+                                   UInt32(MemoryLayout<AudioDeviceID>.size), &device)
+    }
+
     func refresh() {
         let device = Self.defaultOutputDevice()
         guard device != current else { return }
