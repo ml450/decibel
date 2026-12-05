@@ -38,7 +38,16 @@ struct CalibratePage: View {
             .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
-    private func isConnected(_ uid: String) -> Bool { model.connectedUIDs.contains(uid) || model.device?.uid == uid }
+    private func isConnected(_ uid: String) -> Bool { model.connectedUIDs.contains(uid) || model.device?.uid == uid
+        || model.jackPluggedIn(uid) }
+
+    /// The jack's profiles are one device: they can't both play, so they never face each other.
+    private func physical(_ uid: String) -> String { model.isJackOutput(uid) ? AppModel.jackBase(uid) : uid }
+
+    /// Only DT 990 PRO have the 80/250 Ω choice.
+    private func isDT990(_ p: DeviceProfile) -> Bool {
+        p.displayName.lowercased().contains("990") || (model.calibrationReference?.uid == p.uid && model.calibrationReference?.model != nil)
+    }
 
     private func setUp() {
         guard !started else { return }
@@ -65,7 +74,7 @@ struct CalibratePage: View {
     @ViewBuilder
     private var choosing: some View {
         let all = headsets
-        if all.count < 2 {
+        if Set(all.map { physical($0.uid) }).count < 2 {
             // Fills the tab like the two cards would, the message in the middle.
             VStack(spacing: 10) {
                 DeviceIcon(symbol: "headphones", size: 64)
@@ -83,7 +92,7 @@ struct CalibratePage: View {
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
             let ref = all.first { $0.uid == referenceUID } ?? all[0]
-            let others = all.filter { $0.uid != ref.uid }
+            let others = all.filter { physical($0.uid) != physical(ref.uid) }
             let target = others.first { $0.uid == targetUID } ?? others[0]
             fillCard("Reference") {
                 HeadsetCarousel(items: all, selected: ref.uid) { uid in
@@ -104,6 +113,8 @@ struct CalibratePage: View {
                     model.calibrationReference = CalibrationReference(uid: ref.uid, model: nil)
                 }
                 referenceUID = ref.uid
+                // What's in the jack is the one picked here.
+                for uid in [ref.uid, target.uid] where model.isJackOutput(uid) { model.chooseJack(uid) }
                 withAnimation(.smooth(duration: 0.3)) { queue = [target.uid] }
             }
             .buttonStyle(.pill(.prominent, wide: true))
@@ -130,7 +141,7 @@ struct CalibratePage: View {
         ZStack(alignment: .top) {
             tileContent(symbol: p.symbol, name: "M\nM", offset: "0 dB", ohm: true).hidden()
             tileContent(symbol: p.symbol, name: p.displayName, offset: "\(Format.wheelValue(p.offset)) dB",
-                        ohm: false, switchFor: isReference && centred && p.transport == .builtIn ? p : nil)
+                        ohm: false, switchFor: isReference && centred && isDT990(p) ? p : nil)
         }
         .frame(width: carouselTileWidth)
         .padding(.vertical, 6)

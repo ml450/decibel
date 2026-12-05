@@ -206,7 +206,7 @@ struct DeviceIcon: View {
     }
 }
 
-/// Thin 4 pt slider used for volume and track progress. A small glossy knob appears on hover and while
+/// Thin 5 pt slider used for volume and track progress. A small glossy knob appears on hover and while
 /// dragging (as in Spotify and macOS); it grows in place, and only its appearance is animated.
 struct ThinSlider: View {
     let value: Double                         // 0…1
@@ -222,9 +222,9 @@ struct ThinSlider: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.25))
-                Capsule().fill(Theme.accent).frame(width: fraction > 0 ? max(4, geo.size.width * fraction) : 0)
+                Capsule().fill(Theme.accent).frame(width: fraction > 0 ? max(5, geo.size.width * fraction) : 0)
             }
-            .frame(height: 4)
+            .frame(height: 5)
             .overlay(alignment: .leading) {
                 Circle()
                     .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))

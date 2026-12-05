@@ -994,6 +994,11 @@ extension AppModel {
 
     /// Can a click play through this one right now? (Connected and not already playing, or a jack
     /// profile while the jack has something in it.)
+    /// A jack profile whose jack has something in it: could be the one plugged in, once picked.
+    func jackPluggedIn(_ uid: String) -> Bool {
+        isJackOutput(uid) && (systemConnected?.contains(Self.jackBase(uid)) ?? connectedUIDs.contains(uid))
+    }
+
     func canSwitch(to uid: String) -> Bool {
         guard uid != device?.uid else { return false }
         if isJackOutput(uid) { return systemConnected?.contains(Self.jackBase(uid)) ?? false }
