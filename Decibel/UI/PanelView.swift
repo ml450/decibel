@@ -87,10 +87,15 @@ struct PanelView: View {
 /// (it dropped by half the change, then slid back up) nor push the window around. A GeometryReader takes
 /// exactly the window's size, unanimated, and lays the panel out from its top.
 struct PanelRoot: View {
+    static let space = "PanelRoot"
+
     var body: some View {
         GeometryReader { geo in
             PanelView(fillsWindow: true).frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
+        // The hosting view's own coordinates (SwiftUI's .global is the popover window's, which is inset
+        // from it by the popover's edge and arrow): for placing AppKit menus under a button.
+        .coordinateSpace(name: PanelRoot.space)
     }
 }
 

@@ -79,7 +79,7 @@ enum ShareDecibel {
     }
 
     /// Copy Link / Messages / Mail / AirDrop, dropping down from under the Share button like any Mac menu.
-    /// `button` is the button's frame in the window, measured from the top (SwiftUI's global space).
+    /// `button` is the button's frame in the hosting view, measured from the top (PanelRoot.space).
     static func showMenu(below button: CGRect) {
         let menu = NSMenu()
         menu.addItem(ClosureMenuItem("Copy Link") { copyLink() })
@@ -91,9 +91,8 @@ enum ShareDecibel {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
             return
         }
-        // SwiftUI's global space is the hosting view's, measured from its top; the point is the menu's
-        // top-left. menu.size isn't the width the menu ends up drawn at, so centring on it lands off to
-        // the right: give the menu a width of our own instead, wide enough for its items, and centre that.
+        // The frame is in the hosting view's own space (PanelRoot.space), measured from its top; the
+        // point is the menu's top-left. A width of our own, so the centring doesn't depend on AppKit's.
         let width = max(menu.size.width, 120)
         menu.minimumWidth = width
         let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4

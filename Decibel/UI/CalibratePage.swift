@@ -432,31 +432,42 @@ private struct MatchSession: View {
                     }
                     update(profile: profile, refDevice: refDevice, device: device)
                 } label: {
-                    Label("Back", systemImage: "chevron.left")
+                    buttonLabel("Back", "chevron.left")
                 }
-                // Three across: Back and Stop as wide as they need, the main one takes the rest.
-                .buttonStyle(.pill(.normal, minWidth: phase > 0 ? 84 : nil, wide: phase == 0))
+                // Three across: Back and Stop a set width, the main one takes the rest. All "wide", so
+                // they share one height.
+                .buttonStyle(.pill(.normal, wide: true))
+                .frame(width: phase > 0 ? 92 : nil)
                 if phase > 0 {
                     Button {
                         finish(save: false); done()
                     } label: {
-                        Label("Stop", systemImage: "stop.fill")
+                        buttonLabel("Stop", "stop.fill")
                     }
-                    .buttonStyle(.pill(.normal, minWidth: 84))
+                    .buttonStyle(.pill(.normal, wide: true))
+                    .frame(width: 92)
                 }
                 Button {
                     advance(profile: profile, refDevice: refDevice, device: device)
                 } label: {
                     switch phase {
-                    case 0: Label("Start", systemImage: "play.fill")
-                    case 1: Label("Swap Ears", systemImage: "arrow.left.arrow.right")
-                    default: Label("Save", systemImage: "checkmark")
+                    case 0: buttonLabel("Start", "play.fill")
+                    case 1: buttonLabel("Swap Ears", "arrow.left.arrow.right")
+                    default: buttonLabel("Save", "checkmark")
                     }
                 }
                 .buttonStyle(.pill(.prominent, wide: true))
             }
         }
         .onChange(of: value) { update(profile: profile, refDevice: refDevice, device: device) }
+    }
+
+    /// Icon and title centred together (a Label sets aside room for the icon and sits off-centre).
+    private func buttonLabel(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+            Text(title)
+        }
     }
 
     /// What to do now, one step at a time.

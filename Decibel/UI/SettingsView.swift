@@ -28,8 +28,8 @@ struct SettingsPage: View {
                         UpdateButton()
                         actionButton("Share") { ShareDecibel.showMenu(below: shareFrame) }
                             .background(GeometryReader { g in
-                                Color.clear.onAppear { shareFrame = g.frame(in: .global) }
-                                    .onChange(of: g.frame(in: .global)) { _, f in shareFrame = f }
+                                Color.clear.onAppear { shareFrame = g.frame(in: .named(PanelRoot.space)) }
+                                    .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in shareFrame = f }
                             })
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                     }
