@@ -219,7 +219,7 @@ struct VolumeIcon: View {
 }
 
 /// Something on the player card that opens the player somewhere (the song, its album, its artist):
-/// a hand cursor, and on hover the text dimmed or the cover a touch bigger.
+/// a hand cursor, and on hover a touch bigger, like the controls.
 private struct PlayerLink: ViewModifier {
     let enabled: Bool
     var isText = false
@@ -228,8 +228,8 @@ private struct PlayerLink: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(isText && hovering && enabled ? 0.65 : 1)
-            .scaleEffect(!isText && hovering && enabled ? 1.04 : 1)
+            // Text grows from its leading edge, so it stays lined up with the rest of the card.
+            .scaleEffect(hovering && enabled ? (isText ? 1.06 : 1.04) : 1, anchor: isText ? .leading : .center)
             .animation(.easeOut(duration: 0.12), value: hovering)
             .contentShape(Rectangle())
             .onHover { inside in
