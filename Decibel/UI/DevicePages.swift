@@ -416,35 +416,85 @@ private struct GameHubCard: View {
     }
 }
 
-/// "250 Ω" as a pill; the menu lists the impedances studio headphones come in.
+/// "250 Ω" as a pill; the menu lists the impedances studio headphones most often come in, and Custom,
+/// which turns the pill into a field for any other.
 private struct ImpedanceMenu: View {
     let ohms: Double?
     let pick: (Double) -> Void
     @State private var frame: CGRect = .zero
+    @State private var editing = false
+    @State private var text = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
-        Button { show() } label: {
-            // Semibold, like the tabs and the D/W/M picker; just "Ω" until one is picked.
-            PillLabel(title: ohms.map { "\(Int($0)) Ω" } ?? "Ω", weight: .semibold)
+        Group {
+            if editing { field } else { button }
         }
-        .buttonStyle(.plain)
-        .fixedSize()
         .background(GeometryReader { g in
             Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
                 .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
         })
+        .animation(.snappy(duration: 0.2), value: editing)
+    }
+
+    private var button: some View {
+        Button { show() } label: {
+            // Semibold, like the tabs and the D/W/M picker; just "Ω" until one is picked.
+            PillLabel(title: ohms.map(Self.label) ?? "Ω", weight: .semibold)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
         .accessibilityLabel("Impedance")
+    }
+
+    /// Type a number, Return to use it; Escape or clicking away leaves it as it was.
+    private var field: some View {
+        Pill {
+            HStack(spacing: 4) {
+                TextField("", text: $text, prompt: Text(ohms.map { Self.number($0) } ?? "250"))
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .frame(width: 40)
+                    .focused($focused)
+                    .onSubmit(commit)
+                    .onExitCommand { editing = false }
+                Text("Ω").foregroundStyle(.secondary)
+            }
+            .fontWeight(.semibold)
+        }
+        .fixedSize()
+        .onAppear { focused = true }
+        .onChange(of: focused) { _, f in if !f { editing = false } }
+    }
+
+    private func commit() {
+        if let value = Double(text.replacingOccurrences(of: ",", with: ".")), (1...2000).contains(value) {
+            withAnimation(.snappy(duration: 0.25)) { pick(value) }
+        }
+        editing = false
     }
 
     private func show() {
         let menu = NSMenu()
-        for z in DeviceProfile.studioImpedances {
-            let item = ClosureMenuItem("\(Int(z)) Ω") {
+        var values = DeviceProfile.studioImpedances
+        if let ohms, !values.contains(ohms) { values.append(ohms) }   // a typed one stays to pick again
+        for z in values.sorted() {
+            let item = ClosureMenuItem(Self.label(z)) {
                 withAnimation(.snappy(duration: 0.25)) { pick(z) }
             }
             item.state = ohms == z ? .on : .off
             menu.addItem(item)
         }
-        PanelMenu.popUp(menu, below: frame)
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("Custom…") {
+            text = ""
+            editing = true
+        })
+        // Right edges lined up with the pill's, which sits at the card's right.
+        PanelMenu.popUp(menu, below: frame, trailing: true)
     }
+
+    private static func number(_ z: Double) -> String { z == z.rounded() ? "\(Int(z))" : Format.wheelValue(z) }
+    private static func label(_ z: Double) -> String { "\(number(z)) Ω" }
 }

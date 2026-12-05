@@ -110,9 +110,9 @@ struct DeviceProfile: Identifiable, Equatable {
         OffsetDefaults.shared.impedances[uid] ?? (isDT990 ? ([name, customName ?? ""].contains { $0.contains("80") } ? 80 : 250) : nil)
     }
 
-    /// Impedances studio headphones come in (Beyerdynamic 32/80/250/600, Audio-Technica 38, AKG 62,
-    /// Sennheiser 64/150/300, …), for the device page's menu.
-    static let studioImpedances: [Double] = [32, 38, 48, 64, 80, 150, 250, 300, 600]
+    /// The impedances studio headphones most often come in, for the device page's menu (any other
+    /// can be typed in).
+    static let studioImpedances: [Double] = [48, 80, 250]
 
     /// dB SPL for 0 dBFS at full volume from the Mac's jack: up to 1.25 V rms below 150 Ω, 3 V from
     /// 150 Ω. A full-scale sine reads −3 dBFS in Decibel, hence +3. Sensitivity in dB/mW: Beyerdynamic's

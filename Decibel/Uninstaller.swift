@@ -112,13 +112,15 @@ enum ShareDecibel {
 /// An AppKit menu dropping down from a pill in the panel. `button` is the pill's frame in the hosting
 /// view, measured from the top (PanelRoot.space).
 enum PanelMenu {
-    static func popUp(_ menu: NSMenu, below button: CGRect, width: CGFloat? = nil, centred: Bool = false) {
+    static func popUp(_ menu: NSMenu, below button: CGRect, width: CGFloat? = nil, centred: Bool = false,
+                      trailing: Bool = false) {
         guard let host = NSApp.keyWindow?.contentView.flatMap(ShareDecibel.hostingView(in:)), button != .zero else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
             return
         }
         if let width { menu.minimumWidth = width }
-        let x = centred ? button.midX - (width ?? menu.size.width) / 2 : button.minX
+        let w = width ?? menu.size.width
+        let x = centred ? button.midX - w / 2 : trailing ? button.maxX - w : button.minX
         // A clear gap under the pill (the menu's own top edge sits a little above the point given).
         let gap: CGFloat = 10
         let y = host.isFlipped ? button.maxY + gap : host.bounds.height - button.maxY - gap
