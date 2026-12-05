@@ -739,6 +739,10 @@ private struct DevicesCard: View {
     /// The row under the pointer, and the one whose menu is open (it gets a soft highlight).
     @State private var hoveredRow: String?
     @State private var menuRow: String?
+    /// The row whose right side (dB, time, ›) is under the pointer: the highlight shrinks to it, so the
+    /// row reads as two buttons, use it on the left and its page on the right.
+    @State private var infoRow: String?
+    @State private var infoWidths: [String: CGFloat] = [:]
     @State private var rightClicks = RightClickWatcher()
     /// The device being renamed in place, and the name typed so far.
     @State private var renaming: String?
@@ -793,8 +797,14 @@ private struct DevicesCard: View {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
                     .buttonStyle(.plain)
-                    .background { if menuRow == p.uid || hoveredRow == p.uid { menuRing } }
+                    .background {
+                        if menuRow == p.uid || hoveredRow == p.uid {
+                            highlight(split: infoRow == p.uid && menuRow != p.uid && switchable(p),
+                                      infoWidth: infoWidths[p.uid] ?? 0)
+                        }
+                    }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
+                    .animation(.snappy(duration: 0.22), value: infoRow)
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
@@ -890,6 +900,10 @@ private struct DevicesCard: View {
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { infoWidths[p.uid] = $0 }
+            .onHover { inside in
+                if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
+            }
             .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
                                  including: renaming == p.uid ? .subviews : .all)
         }
@@ -906,14 +920,17 @@ private struct DevicesCard: View {
         if !model.useOutput(p.uid) { model.page = .device(p.uid) }
     }
 
-    /// Marks the device the open menu is about.
-    private var menuRing: some View {
-        // A soft grey highlight, the same as the tabs' hover pill, like a menu bar menu's selected row.
-        // Measured off the Sound menu: as tall as the row, 9 pt either side of the icon and text.
+    /// The hover highlight: the whole row, or (`split`) just its right side, the way to the device's page,
+    /// sliding over from the full row.
+    private func highlight(split: Bool, infoWidth: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+            // 8 pt of room left of the numbers, and the row's own 9 pt past the chevron.
+            .frame(width: split ? infoWidth + 17 : nil)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.horizontal, -9)
     }
+
 
     /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
     /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
