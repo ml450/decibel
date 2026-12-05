@@ -742,6 +742,8 @@ private struct DevicesCard: View {
     /// How wide each row's right side (dB, time, ›) is: the hover divider sits left of the widest, so it
     /// lines up through every row.
     @State private var infoWidths: [String: CGFloat] = [:]
+    /// The row whose right side is under the pointer: its › takes the accent colour, the way to its page.
+    @State private var infoRow: String?
     @State private var rightClicks = RightClickWatcher()
     /// The device being renamed in place, and the name typed so far.
     @State private var renaming: String?
@@ -894,9 +896,17 @@ private struct DevicesCard: View {
             } else {
                 Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
             }
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            // Coloured when a click goes to the page: over the right side, or anywhere on a row that is
+            // only that (the one playing, ones not connected).
+            let toPage = hoveredRow == p.uid && renaming != p.uid && (infoRow == p.uid || !switchable(p))
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                .foregroundStyle(toPage ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
+                .animation(.easeOut(duration: 0.12), value: toPage)
             }
             .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { infoWidths[p.uid] = $0 }
             .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
                                  including: renaming == p.uid ? .subviews : .all)
