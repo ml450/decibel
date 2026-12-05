@@ -877,7 +877,7 @@ private struct DevicesCard: View {
             if let u {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(Format.db(u.avgDB)) dB")
-                        .font(.system(.callout, design: .rounded).weight(.semibold))
+                        .font(.system(size: 14).monospacedDigit())   // regular, like the names beside it
                         .foregroundStyle(u.avgDB >= 80 ? Theme.loud : .primary)
                         .contentTransition(.numericText(value: u.avgDB))
                     Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
