@@ -24,6 +24,14 @@ final class OffsetDefaults {
     }
 
     private static let key = "deviceDefaultOffsets"
+
+    /// Wired headphones' impedance in Ω, by device UID, as picked on the device page.
+    private(set) var impedances: [String: Double] = UserDefaults.standard.dictionary(forKey: "deviceImpedances") as? [String: Double] ?? [:]
+
+    func setImpedance(_ ohms: Double?, for uid: String) {
+        impedances[uid] = ohms
+        if persists { UserDefaults.standard.set(impedances, forKey: "deviceImpedances") }
+    }
 }
 
 enum DeviceKind: String, CaseIterable, Identifiable {
@@ -87,10 +95,32 @@ struct DeviceProfile: Identifiable, Equatable {
 
     /// The measured offset for this model when Decibel knows it, else its kind's.
     var modelDefault: Double {
+        if takesImpedance, let ohms = OffsetDefaults.shared.impedances[uid] { return Self.jackOffset(ohms: ohms) }
         // The model is found in the device's own name, or in the one you gave it ("External
         // Headphones" renamed "Beyer DT 990 Pro 250 Ohm").
-        kind == .headphones ? Self.knownOffset(name: name) ?? customName.flatMap(Self.knownOffset) ?? kind.defaultOffset
+        return kind == .headphones ? Self.knownOffset(name: name) ?? customName.flatMap(Self.knownOffset) ?? kind.defaultOffset
                             : kind.defaultOffset
+    }
+
+    /// Headphones in the Mac's jack: their offset follows from their impedance.
+    var takesImpedance: Bool { kind == .headphones && transport == .builtIn }
+
+    /// The impedance picked for it; for a DT 990 PRO, the one its name says (250 Ω unless it says 80).
+    var impedance: Double? {
+        OffsetDefaults.shared.impedances[uid] ?? (isDT990 ? ([name, customName ?? ""].contains { $0.contains("80") } ? 80 : 250) : nil)
+    }
+
+    /// Impedances studio headphones come in (Beyerdynamic 32/80/250/600, Audio-Technica 38, AKG 62,
+    /// Sennheiser 64/150/300, …), for the device page's menu.
+    static let studioImpedances: [Double] = [32, 38, 48, 64, 80, 150, 250, 300, 600]
+
+    /// dB SPL for 0 dBFS at full volume from the Mac's jack: up to 1.25 V rms below 150 Ω, 3 V from
+    /// 150 Ω. A full-scale sine reads −3 dBFS in Decibel, hence +3. Sensitivity in dB/mW: Beyerdynamic's
+    /// 96, about what studio headphones have. Rounded to the wheel's half-dB steps.
+    static func jackOffset(ohms: Double, sensitivity: Double = 96) -> Double {
+        let volts = ohms >= 150 ? 3.0 : 1.25
+        let spl = sensitivity + 10 * log10(volts * volts / ohms * 1000) + 10 * log10(2)
+        return (spl * 2).rounded() / 2
     }
 
     /// A Beyerdynamic DT 990 PRO, by its name or the one you gave it: comes as 80 or 250 Ω.

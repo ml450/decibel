@@ -36,11 +36,7 @@ enum ReferenceHeadphones: String, CaseIterable, Identifiable, Codable {
 
     /// Decibel's offset: dB SPL for 0 dBFS at full volume. A full-scale sine drives the jack to its rated
     /// voltage; Decibel's dBFS is mean square against a square wave, so that sine reads −3 dBFS, hence +3.
-    var offset: Double {
-        let milliwatts = jackVolts * jackVolts / impedance * 1000
-        let spl = sensitivity + 10 * log10(milliwatts) + 10 * log10(2)
-        return (spl * 2).rounded() / 2   // the wheel's half-dB steps
-    }
+    var offset: Double { DeviceProfile.jackOffset(ohms: impedance, sensitivity: sensitivity) }
 
     /// "96 dB/mW, 250 Ω, 3 V from the Mac": where the number comes from.
     var basis: String {

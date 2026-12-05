@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// Back-button header used by the panel's sub-pages.
 struct PageHeader: View {
@@ -79,30 +80,32 @@ struct DeviceEditPage: View {
                         Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(alignment: .trailing) {
-                                // A DT 990 PRO: which one, 80 or 250 Ω, sets the offset from the spec sheet.
-                                if profile.isDT990 {
-                                    OhmSwitch(selected: ReferenceHeadphones.allCases.first { $0.offset == profile.offset }) { h in
-                                        profile.offset = h.offset
-                                        profile.calibrated = true
-                                        if model.calibrationReference?.uid == profile.uid {
-                                            model.calibrationReference = CalibrationReference(uid: profile.uid, model: h)
+                                HStack(spacing: 6) {
+                                    if !atDefault {
+                                        Button {
+                                            profile.offset = profile.defaultOffset
+                                            profile.calibrated = false
+                                        } label: {
+                                            Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
+                                                .frame(width: 28, height: 26)
+                                        }
+                                        .buttonStyle(IconButton())
+                                        .accessibilityLabel("Reset offset")
+                                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                                    }
+                                    // Wired headphones: their impedance sets the offset, from what the jack gives.
+                                    if profile.takesImpedance {
+                                        ImpedanceMenu(ohms: profile.impedance) { ohms in
+                                            OffsetDefaults.shared.setImpedance(ohms, for: profile.uid)
+                                            OffsetDefaults.shared.set(nil, for: profile.uid)
+                                            profile.offset = profile.defaultOffset
+                                            profile.calibrated = false
                                         }
                                     }
-                                } else if !atDefault {
-                                    Button {
-                                        profile.offset = profile.defaultOffset
-                                        profile.calibrated = false
-                                    } label: {
-                                        Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
-                                            .frame(width: 28, height: 26)
-                                    }
-                                    .buttonStyle(IconButton())
-                                    // The glyph, not its hit area, sits as far from the card's right edge as
-                                    // from its top.
-                                    .offset(x: 7)
-                                    .accessibilityLabel("Reset offset")
-                                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
                                 }
+                                // The reset glyph alone, not its hit area, sits as far from the card's right
+                                // edge as from its top.
+                                .offset(x: profile.takesImpedance ? 0 : 7)
                             }
                             .animation(.snappy(duration: 0.2), value: atDefault)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -409,5 +412,37 @@ private struct GameHubCard: View {
         case .notResponding: .orange
         case .absent: .secondary
         }
+    }
+}
+
+/// "250 Ω" as a pill; the menu lists the impedances studio headphones come in.
+private struct ImpedanceMenu: View {
+    let ohms: Double?
+    let pick: (Double) -> Void
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        Button { show() } label: {
+            PillLabel(title: ohms.map { "\(Int($0)) Ω" } ?? "Impedance")
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel("Impedance")
+    }
+
+    private func show() {
+        let menu = NSMenu()
+        for z in DeviceProfile.studioImpedances {
+            let item = ClosureMenuItem("\(Int(z)) Ω") {
+                withAnimation(.snappy(duration: 0.25)) { pick(z) }
+            }
+            item.state = ohms == z ? .on : .off
+            menu.addItem(item)
+        }
+        PanelMenu.popUp(menu, below: frame)
     }
 }

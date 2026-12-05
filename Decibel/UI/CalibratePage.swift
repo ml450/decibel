@@ -155,50 +155,6 @@ struct CalibratePage: View {
 
 }
 
-/// "80 Ω | 250 Ω" with an accent thumb that slides between them, like the D/W/M picker.
-struct OhmSwitch: View {
-    let selected: ReferenceHeadphones?
-    let pick: (ReferenceHeadphones) -> Void
-    @Environment(\.colorScheme) private var scheme
-    @Namespace private var thumb
-    @State private var hovered: ReferenceHeadphones?
-
-    private static let order: [ReferenceHeadphones] = [.dt990Pro80, .dt990Pro250]
-
-    /// Hovering the other side grows a soft pill out of the thumb to cover both, like the tabs.
-    var body: some View {
-        let hoverOn = hovered != nil && hovered != selected
-        HStack(spacing: 0) {
-            ForEach(Self.order) { h in
-                let on = selected == h
-                Text("\(Int(h.impedance)) Ω")
-                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
-                    // The hierarchical greys, like the tabs and the dB line above: a plain Color.secondary
-                    // skips the glass's vibrancy and reads lighter.
-                    .foregroundStyle(on ? AnyShapeStyle(.white)
-                                        : hovered == h ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                    .frame(width: 56, height: 20)
-                    .background {
-                        if on { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "thumb", in: thumb) }
-                    }
-                    .contentShape(Capsule())
-                    .onHover { inside in
-                        if inside { hovered = h } else if hovered == h { hovered = nil }
-                    }
-                    .onTapGesture { withAnimation(.snappy(duration: 0.25)) { pick(h) } }
-            }
-        }
-        .background {
-            Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                .opacity(hoverOn ? 1 : 0)
-        }
-        .padding(2)
-        .background(Capsule().fill(Color.secondary.opacity(0.12)))
-        .animation(.snappy(duration: 0.2), value: hovered)
-        .frame(height: 24)
-    }
-}
-
 private let carouselTileWidth: CGFloat = 190
 
 /// One headset at a time, its neighbours peeking in smaller and fainter at the sides; page with the
