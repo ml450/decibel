@@ -33,12 +33,34 @@ struct DeviceTile: View {
     /// Height of the slider row at the bottom of both tiles.
     static let bottomRow: CGFloat = 22
 
+    /// Double-click the name to rename it, as in the device list: Return or a click elsewhere keeps it,
+    /// Escape doesn't.
+    @State private var renaming: String?
+    @State private var draft = ""
+    @State private var fieldHovered = false
+    @State private var clickAway = EventWatcher()
+    @FocusState private var focused: Bool
+
     var body: some View {
         Card {
             LiveLevel()
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
-                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                if let uid = renaming {
+                    TextField("", text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .semibold))
+                        .modifier(RenameField())
+                        .focused($focused)
+                        .onSubmit { commit(uid) }
+                        .onExitCommand { clickAway.stop(); renaming = nil }
+                        .onHover { fieldHovered = $0 }
+                        .onDisappear { clickAway.stop() }
+                } else {
+                    Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
+                        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { startRename() }
+                }
                 Text(model.currentProfile?.kind.label ?? " ")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -55,6 +77,25 @@ struct DeviceTile: View {
                 .frame(height: Self.bottomRow)   // same row as the player's progress, so the bars line up
             }
         }
+        // Another device taking over mid-rename leaves the old name as it was.
+        .onChange(of: model.currentProfile?.uid) { if renaming != nil { clickAway.stop(); renaming = nil } }
+    }
+
+    private func startRename() {
+        guard let p = model.currentProfile else { return }
+        draft = p.displayName
+        renaming = p.uid
+        DispatchQueue.main.async { focused = true }
+        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
+            if !fieldHovered { DispatchQueue.main.async { if let uid = renaming { commit(uid) } } }
+            return event
+        }
+    }
+
+    private func commit(_ uid: String) {
+        clickAway.stop()
+        renaming = nil
+        model.rename(uid, to: draft)
     }
 }
 
