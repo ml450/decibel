@@ -119,7 +119,9 @@ enum PanelMenu {
         }
         if let width { menu.minimumWidth = width }
         let x = centred ? button.midX - (width ?? menu.size.width) / 2 : button.minX
-        let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4
+        // A clear gap under the pill (the menu's own top edge sits a little above the point given).
+        let gap: CGFloat = 10
+        let y = host.isFlipped ? button.maxY + gap : host.bounds.height - button.maxY - gap
         menu.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: host)
     }
 

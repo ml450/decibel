@@ -1072,7 +1072,11 @@ private struct FooterStatus: View {
             case .available(let version):
                 // Just the text and Install: an icon as well said the same thing three times.
                 Text("Version \(Updater.displayVersion(version)) available")
-                Button("Install") { install() }.buttonStyle(.pill(.prominent))
+                    .foregroundStyle(model.page == .settings ? .secondary : .primary)
+                // On Settings the Update button itself has become Install; one is enough.
+                if model.page != .settings {
+                    Button("Install") { install() }.buttonStyle(.pill(.prominent))
+                }
             case .installing:
                 ProgressView().controlSize(.small)
                 Text("Installing update…").foregroundStyle(.secondary)

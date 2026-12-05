@@ -178,7 +178,8 @@ private struct UpdateButton: View {
         let updater = model.updater
         switch updater.state {
         case .available:
-            Button("Update") { Task { await updater.install(beforeQuit: { model.flush() }) } }
+            // Found one: the same button turns blue and installs it.
+            Button("Install") { Task { await updater.install(beforeQuit: { model.flush() }) } }
                 .buttonStyle(.pill(.prominent, wide: true))
         case .checking, .installing:
             Button {} label: { ProgressView().controlSize(.small) }
