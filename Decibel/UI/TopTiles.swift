@@ -30,6 +30,8 @@ struct LiveLevel: View {
 /// Compact device tile: icon and live level, name, kind, volume slider.
 struct DeviceTile: View {
     @Environment(AppModel.self) private var model
+    /// Height of the slider row at the bottom of both tiles.
+    static let bottomRow: CGFloat = 22
 
     var body: some View {
         Card {
@@ -45,6 +47,7 @@ struct DeviceTile: View {
                         .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                         .padding(.leading, 4)
                 }
+                .frame(height: Self.bottomRow)   // same row as the player's progress, so the bars line up
             }
         }
     }
@@ -84,8 +87,10 @@ struct NowPlayingTile: View {
                     let progress = track.duration > 0 ? track.position(at: context.date) / track.duration : 0
                     ThinSlider(value: progress, onEnd: { np.seek(to: $0 * track.duration) })
                 }
+                .frame(height: DeviceTile.bottomRow)
             } else {
                 ThinSlider(value: 0).disabled(true).opacity(0.5)
+                    .frame(height: DeviceTile.bottomRow)
             }
         }
     }

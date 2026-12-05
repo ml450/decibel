@@ -786,11 +786,14 @@ private struct DevicesCard: View {
                 if renaming == p.uid {
                     row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
                 } else {
-                    Button { model.page = .device(p.uid) } label: {
+                    // Like the Sound menu: click a device to play through it. The one playing, and ones
+                    // not connected, open their page instead; so does the right side (dB, time, ›).
+                    Button { switchable(p) ? useOutput(p) : (model.page = .device(p.uid)) } label: {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
                     .buttonStyle(.plain)
-                    .background { if menuRow == p.uid { menuRing } }
+                    .background { if menuRow == p.uid || hoveredRow == p.uid { menuRing } }
+                    .animation(.easeOut(duration: 0.12), value: hoveredRow)
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
@@ -849,28 +852,28 @@ private struct DevicesCard: View {
 
     private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
         HStack(spacing: 10) {
-            OutputSwitch(profile: p)
+            OutputIcon(profile: p)
             VStack(alignment: .leading, spacing: 0) {
                 if renaming == p.uid {
                     TextField(p.name, text: $draft)
                         .textFieldStyle(.plain)
-                        .font(.callout.weight(.medium))
+                        .font(.system(size: 14))
                         .modifier(RenameField())
                         .focused($nameFocused)
                         .onSubmit { commitRename() }
                         .onExitCommand { clickAway.stop(); renaming = nil }
                         .onHover { nameHovered = $0 }
                 } else {
-                    Text(p.displayName).font(.callout.weight(.medium)).lineLimit(1)
+                    Text(p.displayName).font(.system(size: 14)).lineLimit(1)   // regular, like the Sound menu
                 }
-                HStack(spacing: 3) {
-                    connectionLabel(p)
-                    if p.hidden {
-                        Text("· Hidden").font(.caption2).foregroundStyle(.secondary)
-                    }
+                // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
+                // still needs saying.
+                if p.hidden {
+                    Text("Hidden").font(.caption2).foregroundStyle(.secondary)
                 }
             }
             Spacer()
+            HStack(spacing: 10) {
             if let u {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(Format.db(u.avgDB)) dB")
@@ -884,9 +887,26 @@ private struct DevicesCard: View {
                 Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
             }
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+            .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
+                                 including: renaming == p.uid ? .subviews : .all)
         }
         .contentShape(Rectangle())
         .opacity(dimmed ? 0.45 : 1)
+    }
+
+    /// Connected and not the one playing: a click plays through it.
+    private func switchable(_ p: DeviceProfile) -> Bool {
+        p.uid != model.device?.uid && model.connectedUIDs.contains(p.uid)
+    }
+
+    private func useOutput(_ p: DeviceProfile) {
+        guard let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == p.uid }) else {
+            model.page = .device(p.uid)   // connected, but not something Sound would offer
+            return
+        }
+        OutputDeviceMonitor.setDefaultOutput(output.id)
     }
 
     /// Marks the device the open menu is about.
@@ -949,29 +969,6 @@ private struct DevicesCard: View {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         withAnimation(.smooth(duration: 0.25)) { model.remove(p.uid) }
-    }
-}
-
-extension DevicesCard {
-    @ViewBuilder
-    private func connectionLabel(_ p: DeviceProfile) -> some View {
-        if p.uid == model.device?.uid {
-            HStack(spacing: 3) {
-                Image(systemName: "speaker.wave.2.fill")
-                Text("In use")
-            }
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(Theme.accent)
-        } else if model.connectedUIDs.contains(p.uid) {
-            HStack(spacing: 4) {
-                Circle().fill(.green).frame(width: 5, height: 5)
-                Text("Connected")
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        } else {
-            Text("Not connected").font(.caption2).foregroundStyle(.secondary)
-        }
     }
 }
 
@@ -1230,28 +1227,24 @@ struct RenameField: ViewModifier {
     }
 }
 
-/// A device row's icon, which is also its switch, as in the Sound menu: blue for the output playing now,
-/// grey for the others. Clicking a grey one that's connected plays everything through it.
-private struct OutputSwitch: View {
+/// A device row's icon, as in the Sound menu: a flat circle, blue for the output playing now, grey for
+/// the others.
+private struct OutputIcon: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     let profile: DeviceProfile
-    @State private var hovering = false
 
     var body: some View {
         let inUse = profile.uid == model.device?.uid
-        let connected = model.connectedUIDs.contains(profile.uid)
-        DeviceIcon(symbol: profile.symbol, size: 24, muted: !inUse, highlighted: hovering && connected && !inUse)
-            .contentShape(Rectangle())
-            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
-            // Ahead of the row's own click (which opens the device page), but only where there's
-            // something to switch to; elsewhere the icon is just part of the row.
-            .highPriorityGesture(TapGesture().onEnded {
-                guard let output = OutputDeviceMonitor.selectableOutputs().first(where: { $0.uid == profile.uid })
-                else { return }
-                OutputDeviceMonitor.setDefaultOutput(output.id)
-            }, including: connected && !inUse ? .all : .subviews)
+        Image(systemName: profile.symbol)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+            .frame(width: 26, height: 26)
+            .background {
+                Circle().fill(inUse ? AnyShapeStyle(Theme.accent)
+                                    : AnyShapeStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
+            }
             .animation(.easeOut(duration: 0.2), value: inUse)
-            .accessibilityAddTraits(connected && !inUse ? .isButton : [])
-            .accessibilityLabel(inUse ? "\(profile.displayName), playing" : "Play through \(profile.displayName)")
+            .accessibilityHidden(true)
     }
 }
