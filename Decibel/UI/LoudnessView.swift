@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// "Hearing | Loudness | Calibrate" at the top of the panel.
@@ -399,27 +400,41 @@ private struct RoundButton: View {
 private struct TargetMenu: View {
     @Environment(AppModel.self) private var model
     @Binding var editing: CustomLoudnessTarget?
+    @State private var frame: CGRect = .zero
 
+    /// An AppKit menu rather than SwiftUI's: only AppKit lines the LUFS values up on the right.
     var body: some View {
-        Menu {
-            ForEach(LoudnessTarget.builtIn, id: \.self) { option($0) }
-            if !model.customTargets.isEmpty {
-                Divider()
-                ForEach(model.customTargets) { option(.custom($0)) }
-            }
-            Divider()
-            Button("New Target") {
-                withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
-            }
-        } label: {
+        Button { show() } label: {
             PillLabel(title: model.loudnessTarget.title, detail: model.loudnessTarget.value)
         }
-        .pillMenu()
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel("Target: \(model.loudnessTarget.label)")
     }
 
-    private func option(_ target: LoudnessTarget) -> some View {
-        Toggle(target.label, isOn: Binding(get: { model.loudnessTarget == target },
-                                           set: { if $0 { withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = target } } }))
+    private func show() {
+        let builtIn = LoudnessTarget.builtIn, custom = model.customTargets.map { LoudnessTarget.custom($0) }
+        let all = builtIn + custom
+        let titles = PanelMenu.columns(all.map { ($0.title, $0.value) })
+        let menu = NSMenu()
+        for (i, target) in all.enumerated() {
+            if i == builtIn.count { menu.addItem(.separator()) }
+            let item = ClosureMenuItem(target.label) {
+                withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = target }
+            }
+            item.attributedTitle = titles[i]
+            item.state = model.loudnessTarget == target ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("New Target") {
+            withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
+        })
+        PanelMenu.popUp(menu, below: frame)
     }
 }
 

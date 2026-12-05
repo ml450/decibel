@@ -87,19 +87,10 @@ enum ShareDecibel {
         menu.addItem(ClosureMenuItem("Messages") { share(via: .composeMessage) })
         menu.addItem(ClosureMenuItem("Mail") { share(via: .composeEmail) })
         menu.addItem(ClosureMenuItem("AirDrop") { share(via: .sendViaAirDrop) })
-        guard let host = NSApp.keyWindow?.contentView.flatMap(hostingView(in:)), button != .zero else {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-            return
-        }
-        // The frame is in the hosting view's own space (PanelRoot.space), measured from its top; the
-        // point is the menu's top-left. A width of our own, so the centring doesn't depend on AppKit's.
-        let width = max(menu.size.width, 120)
-        menu.minimumWidth = width
-        let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4
-        menu.popUp(positioning: nil, at: NSPoint(x: button.midX - width / 2, y: y), in: host)
+        PanelMenu.popUp(menu, below: button, width: max(menu.size.width, 120), centred: true)
     }
 
-    private static func hostingView(in view: NSView) -> NSView? {
+    static func hostingView(in view: NSView) -> NSView? {
         if String(describing: type(of: view)).hasPrefix("NSHostingView") { return view }
         for sub in view.subviews { if let found = hostingView(in: sub) { return found } }
         return nil
@@ -114,6 +105,34 @@ enum ShareDecibel {
             service.perform(withItems: items)
         } else {
             copyLink()
+        }
+    }
+}
+
+/// An AppKit menu dropping down from a pill in the panel. `button` is the pill's frame in the hosting
+/// view, measured from the top (PanelRoot.space).
+enum PanelMenu {
+    static func popUp(_ menu: NSMenu, below button: CGRect, width: CGFloat? = nil, centred: Bool = false) {
+        guard let host = NSApp.keyWindow?.contentView.flatMap(ShareDecibel.hostingView(in:)), button != .zero else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            return
+        }
+        if let width { menu.minimumWidth = width }
+        let x = centred ? button.midX - (width ?? menu.size.width) / 2 : button.minX
+        let y = host.isFlipped ? button.maxY + 4 : host.bounds.height - button.maxY - 4
+        menu.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: host)
+    }
+
+    /// "Title" and "value" with the values lined up on the right, like a menu's shortcuts.
+    static func columns(_ rows: [(title: String, value: String)]) -> [NSAttributedString] {
+        let font = NSFont.menuFont(ofSize: 0)
+        func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
+        let titles = rows.map { width($0.title) }.max() ?? 0
+        let values = rows.map { width($0.value) }.max() ?? 0
+        let style = NSMutableParagraphStyle()
+        style.tabStops = [NSTextTab(textAlignment: .right, location: ceil(titles + 24 + values))]
+        return rows.map {
+            NSAttributedString(string: "\($0.title)\t\($0.value)", attributes: [.font: font, .paragraphStyle: style])
         }
     }
 }
