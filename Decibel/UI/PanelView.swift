@@ -925,8 +925,8 @@ private struct DevicesCard: View {
     private func highlight(split: Bool, infoWidth: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-            // 8 pt of room left of the numbers, and the row's own 9 pt past the chevron.
-            .frame(width: split ? infoWidth + 17 : nil)
+            // 16 pt of room left of the numbers, and the row's own 9 pt past the chevron.
+            .frame(width: split ? infoWidth + 25 : nil)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.horizontal, -9)
     }
