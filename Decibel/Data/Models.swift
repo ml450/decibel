@@ -93,6 +93,9 @@ struct DeviceProfile: Identifiable, Equatable {
                             : kind.defaultOffset
     }
 
+    /// A Beyerdynamic DT 990 PRO, by its name or the one you gave it: comes as 80 or 250 Ω.
+    var isDT990: Bool { kind == .headphones && [name, customName ?? ""].contains { $0.lowercased().contains("990") } }
+
     /// Headsets matched by ear against a Beyerdynamic DT 990 PRO 250 Ω (114.5 dB from its spec sheet on
     /// a Mac's headphone jack), with the Calibrate tab.
     static func knownOffset(name: String) -> Double? {

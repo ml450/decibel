@@ -79,7 +79,16 @@ struct DeviceEditPage: View {
                         Text("Offset").font(Theme.cardHeading).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(alignment: .trailing) {
-                                if !atDefault {
+                                // A DT 990 PRO: which one, 80 or 250 Ω, sets the offset from the spec sheet.
+                                if profile.isDT990 {
+                                    OhmSwitch(selected: ReferenceHeadphones.allCases.first { $0.offset == profile.offset }) { h in
+                                        profile.offset = h.offset
+                                        profile.calibrated = true
+                                        if model.calibrationReference?.uid == profile.uid {
+                                            model.calibrationReference = CalibrationReference(uid: profile.uid, model: h)
+                                        }
+                                    }
+                                } else if !atDefault {
                                     Button {
                                         profile.offset = profile.defaultOffset
                                         profile.calibrated = false

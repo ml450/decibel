@@ -98,6 +98,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if args.contains("--page"), args.contains("wired") {
                 model.applyWiredDemo()
             }
+            // `--page device dt990`: a DT 990 PRO's page, with its Ω switch.
+            if args.contains("--page"), args.contains("dt990") {
+                model.applyJackDemo()
+                model.page = .device("demo-jack")
+            }
             if args.contains("--page"), args.contains("calibrate"), let uid = model.device?.uid {
                 model.page = .calibrate
                 model.calibratePreselect = args.contains("wired") ? "demo-omni" : uid

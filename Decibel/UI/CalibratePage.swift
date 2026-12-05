@@ -44,10 +44,6 @@ struct CalibratePage: View {
     /// The jack's profiles are one device: they can't both play, so they never face each other.
     private func physical(_ uid: String) -> String { model.isJackOutput(uid) ? AppModel.jackBase(uid) : uid }
 
-    /// Only DT 990 PRO have the 80/250 Ω choice.
-    private func isDT990(_ p: DeviceProfile) -> Bool {
-        p.displayName.lowercased().contains("990") || (model.calibrationReference?.uid == p.uid && model.calibrationReference?.model != nil)
-    }
 
     private func setUp() {
         guard !started else { return }
@@ -139,38 +135,28 @@ struct CalibratePage: View {
         // Every tile is as tall as one with a two-line name and the Ω row, laid out from the top: the icon
         // and name never move between headsets, whatever the name's length; spare room goes below.
         ZStack(alignment: .top) {
-            tileContent(symbol: p.symbol, name: "M\nM", offset: "0 dB", ohm: true).hidden()
-            tileContent(symbol: p.symbol, name: p.displayName, offset: "\(Format.wheelValue(p.offset)) dB",
-                        ohm: false, switchFor: isReference && centred && isDT990(p) ? p : nil)
+            tileContent(symbol: p.symbol, name: "M\nM", offset: "0 dB").hidden()
+            tileContent(symbol: p.symbol, name: p.displayName, offset: "\(Format.wheelValue(p.offset)) dB")
         }
         .frame(width: carouselTileWidth)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 
-    private func tileContent(symbol: String, name: String, offset: String, ohm: Bool, switchFor p: DeviceProfile? = nil) -> some View {
+    private func tileContent(symbol: String, name: String, offset: String) -> some View {
         VStack(spacing: 6) {
             DeviceIcon(symbol: symbol, size: 64)
             Text(name).font(.system(size: 16, weight: .semibold))
                 .multilineTextAlignment(.center).lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(offset).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
-            if let p { ohmSwitch(p) } else if ohm { Color.clear.frame(height: 24) }
         }
     }
 
-    /// Which DT 990 PRO this is, 80 or 250 Ω: sets its offset from the spec sheet.
-    private func ohmSwitch(_ p: DeviceProfile) -> some View {
-        let current = model.calibrationReference?.uid == p.uid ? model.calibrationReference?.model : nil
-        return OhmSwitch(selected: current) { h in
-            model.setCalibratedOffset(h.offset, for: p.uid)
-            model.calibrationReference = CalibrationReference(uid: p.uid, model: h)
-        }
-    }
 }
 
 /// "80 Ω | 250 Ω" with an accent thumb that slides between them, like the D/W/M picker.
-private struct OhmSwitch: View {
+struct OhmSwitch: View {
     let selected: ReferenceHeadphones?
     let pick: (ReferenceHeadphones) -> Void
     @Environment(\.colorScheme) private var scheme
