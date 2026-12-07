@@ -116,18 +116,6 @@ struct LoudnessTab: View {
         let goal = model.targetLUFS
 
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                TargetMenu(editing: $editing)
-                if case .custom(let current) = target, editing == nil {
-                    Button { withAnimation(.smooth(duration: 0.2)) { editing = current } } label: {
-                        Image(systemName: "pencil")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                if model.canPickLoudnessSource { SourceMenu() }
-            }
             if let draft = editing {
                 Card { CustomTargetEditor(draft: draft, editing: $editing) }
                     .id(draft.id)
@@ -135,6 +123,19 @@ struct LoudnessTab: View {
             }
 
             Card {
+                // Target and source live in the card they set.
+                HStack(spacing: 6) {
+                    TargetMenu(editing: $editing)
+                    if case .custom(let current) = target, editing == nil {
+                        Button { withAnimation(.smooth(duration: 0.2)) { editing = current } } label: {
+                            Image(systemName: "pencil")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    if model.canPickLoudnessSource { SourceMenu() }
+                }
                 Spacer(minLength: 8)
                 Group {
                     if r == nil {
@@ -148,7 +149,7 @@ struct LoudnessTab: View {
                                 // Unaffected by the tab's own slide: that's an offset, not layout.
                                 if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
                             }
-                            Text("Start measuring").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                            Text("Start measuring").font(.system(size: 13, weight: .semibold))
                         }
                         .transition(.opacity)
                     } else {
@@ -400,6 +401,35 @@ private struct RoundButton: View {
     }
 }
 
+/// A menu inside the card: a heading with pop-up arrows rather than a pill, greyed in on hover.
+private struct MenuLabel: View {
+    let title: String
+    var detail: String? = nil
+    var symbol: String? = nil
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
+            Text(title).fontWeight(.semibold)
+            if let detail { Text(detail).foregroundStyle(.secondary) }
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 1)
+        }
+        .font(.system(size: 13))
+        .lineLimit(1)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(Color.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, -7)   // the text, not the hover box, lines up with the card's edge
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
 /// Built-in and saved targets, plus "New Target…". Editing and deleting live in the inline editor.
 private struct TargetMenu: View {
     @Environment(AppModel.self) private var model
@@ -409,7 +439,7 @@ private struct TargetMenu: View {
     /// An AppKit menu rather than SwiftUI's: only AppKit lines the LUFS values up on the right.
     var body: some View {
         Button { show() } label: {
-            PillLabel(title: model.loudnessTarget.title, detail: model.loudnessTarget.value)
+            MenuLabel(title: model.loudnessTarget.title, detail: model.loudnessTarget.value)
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -448,7 +478,7 @@ private struct SourceMenu: View {
 
     var body: some View {
         Button { show() } label: {
-            PillLabel(title: model.loudnessSource ?? "All audio",
+            MenuLabel(title: model.loudnessSource ?? "All audio",
                       symbol: model.loudnessSource == nil ? "speaker.wave.2" : "app.badge")
         }
         .buttonStyle(.plain)
