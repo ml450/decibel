@@ -102,7 +102,9 @@ final class DecibelStore {
 
     func saveSettings(from defaults: UserDefaults = .standard) {
         // Decibel's own EQ keeps a curve per device, under keys of their own.
-        let perDevice = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(SoftwareEQ.keyPrefix) }
+        // Those already kept count too, so one removed from UserDefaults is removed here as well.
+        var perDevice = Set(defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(SoftwareEQ.keyPrefix) })
+        try? db.query("SELECT key FROM settings WHERE key LIKE ?", [.text(SoftwareEQ.keyPrefix + "%")]) { r in perDevice.insert(r.string(0)) }
         for key in Self.keptSettings + perDevice.sorted() {
             let text = defaults.object(forKey: key)
                 .flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }?
