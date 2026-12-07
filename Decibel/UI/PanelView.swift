@@ -881,7 +881,7 @@ private struct DevicesCard: View {
                         .onHover { nameHovered = $0 }
                 } else {
                     Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
-                        .foregroundStyle(Color.primary.opacity(0.82))   // softened a touch, towards the grey labels
+                        .foregroundStyle(Color.primary.opacity(0.92))   // softened a touch; still reads as connected
                 }
                 // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
                 // still needs saying.
