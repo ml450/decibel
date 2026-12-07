@@ -631,8 +631,7 @@ private struct DeviceInfoView: View {
 
 
 /// A popover-like bubble that stays inside the panel, its arrow pointing up at the ⓘ (21 pt in from the
-/// card's right edge): frosted material in one outline with the arrow, and a fine light rim like glass.
-/// (Liquid Glass itself creases where an arrow meets the box, and joining two glass shapes squares it off.)
+/// card's right edge), in one outline with the arrow.
 private struct InfoBubble<Content: View>: View {
     @ViewBuilder let content: Content
     static var width: CGFloat { 270 }
@@ -644,10 +643,24 @@ private struct InfoBubble<Content: View>: View {
             .padding(10)
             .frame(width: Self.width)
             .padding(.top, Self.arrow)
-            .background(shape.fill(.regularMaterial))
-            .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.08)],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+            .modifier(BubbleGlass(shape: shape))
             .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+    }
+}
+
+/// Liquid Glass in the bubble's outline (macOS 26); before that, and in snapshots, which can't draw glass,
+/// frosted material with a light rim.
+private struct BubbleGlass: ViewModifier {
+    let shape: BubbleShape
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(shape.fill(.regularMaterial))
+                .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.08)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+        }
     }
 }
 
