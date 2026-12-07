@@ -397,13 +397,14 @@ private struct MenuLabel: View {
     var detail: String? = nil
     var symbol: String? = nil
     var chevron = true
+    var dimmed = false   // a default choice reads grey, like the chevron
     @State private var hovering = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 5) {
             if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-            Text(title)
+            Text(title).foregroundStyle(dimmed ? .secondary : .primary)
             if let detail { Text(detail).foregroundStyle(.secondary) }
             if chevron {
                 Image(systemName: "chevron.up.chevron.down")
@@ -528,7 +529,7 @@ private struct SourceMenu: View {
 
     var body: some View {
         Button { show() } label: {
-            MenuLabel(title: model.loudnessSource ?? "All audio")   // as big as the target, no icon
+            MenuLabel(title: model.loudnessSource ?? "All audio", dimmed: model.loudnessSource == nil)   // grey until an app is picked
         }
         .buttonStyle(.plain)
         .fixedSize()
