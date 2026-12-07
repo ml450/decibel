@@ -102,6 +102,9 @@ extension PanelView {
         let selected = index == current
         let side: CGFloat = index < current ? -1 : 1
         return content
+            // One piece: without this the parts that animate on their own (the live number, the range
+            // pill) took the slide separately and trailed the rest of the page.
+            .geometryGroup()
             .opacity(selected ? 1 : 0)
             .offset(x: selected ? 0 : side * 24)
             .allowsHitTesting(selected)
