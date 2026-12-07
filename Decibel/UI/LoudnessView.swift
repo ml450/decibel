@@ -205,9 +205,9 @@ struct LoudnessTab: View {
                     stat("True Peak", r?.truePeak, unit: "dBTP", warn: (r?.truePeak ?? -100) > -1)
                 }
             }
-            // Level with the target's number (its box: 12 pt in, 30 tall).
+            // The same corner spot as Calibrate's ?.
             .overlay(alignment: .topTrailing) {
-                HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help, top: 15)
+                HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
             }
             .frame(maxHeight: .infinity)
 
