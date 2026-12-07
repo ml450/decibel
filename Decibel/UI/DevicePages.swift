@@ -567,7 +567,7 @@ private struct EQCurve: View {
                             .position(x: pts[i].x, y: max(6, pts[i].y - 15))
                     }
                     Text(labels[i])
-                        .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                         .fixedSize()
                         .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
                 }

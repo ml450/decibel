@@ -597,19 +597,19 @@ final class PeriodScroller {
         switch range {
         case .day:
             AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
-                AxisValueLabel(format: .dateTime.hour()).font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                AxisValueLabel(format: .dateTime.hour()).font(.system(size: 9, weight: .medium)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         case .week:
             AxisMarks(values: .stride(by: .day)) { _ in
-                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true).font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true).font(.system(size: 9, weight: .medium)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         case .month:
             AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                AxisValueLabel(format: .dateTime.day()).font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                AxisValueLabel(format: .dateTime.day()).font(.system(size: 9, weight: .medium)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         case .sixMonths, .year:
             AxisMarks(values: .stride(by: .month)) { _ in
-                AxisValueLabel(format: .dateTime.month(.narrow), centered: true).font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                AxisValueLabel(format: .dateTime.month(.narrow), centered: true).font(.system(size: 9, weight: .medium)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         }
     }
