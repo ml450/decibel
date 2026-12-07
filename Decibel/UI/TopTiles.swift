@@ -81,7 +81,7 @@ struct DeviceTile: View {
     /// Height of the slider row at the bottom of both tiles.
     static let bottomRow: CGFloat = 22
 
-    /// Double-click the name to rename it, as in the device list: Return or a click elsewhere keeps it,
+    /// Click the name to rename it: Return or a click elsewhere keeps it,
     /// Escape doesn't.
     @State private var renaming: String?
     @State private var draft = ""
@@ -106,8 +106,8 @@ struct DeviceTile: View {
                 } else {
                     Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
                         .font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { startRename() }
+                        // Grows under the pointer like the song title next to it; a click renames it.
+                        .modifier(PlayerLink(enabled: model.currentProfile != nil, isText: true) { startRename() })
                 }
                 Text(model.currentProfile?.kind.label ?? " ")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -283,8 +283,8 @@ struct VolumeIcon: View {
     }
 }
 
-/// Something on the player card that opens the player somewhere (the song, its album, its artist):
-/// a hand cursor, and on hover a touch bigger, like the controls.
+/// Something on the top cards a click does something with (opens the song, its album, its artist;
+/// renames the device): a hand cursor, and on hover a touch bigger, like the controls.
 private struct PlayerLink: ViewModifier {
     let enabled: Bool
     var isText = false
@@ -303,5 +303,7 @@ private struct PlayerLink: ViewModifier {
                 if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
             }
             .onTapGesture { if enabled { action() } }
+            // Gone while under the pointer (the name turning into its rename field): give the cursor back.
+            .onDisappear { if hovering { hovering = false; NSCursor.pop() } }
     }
 }
