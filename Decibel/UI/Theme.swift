@@ -62,6 +62,11 @@ final class Appearance {
 
 @MainActor
 enum Theme {
+    /// One thickness for every coloured line (slider bars, the EQ curve, the wheel's marker) and one for
+    /// every grey one (grid lines, the wheel's ticks), all with round ends: a red thread through the design.
+    static let line: CGFloat = 4
+    static let hairline: CGFloat = 2
+
     /// Card headings ("Average", "Devices", Settings sections), the same size as the footer.
     static let cardHeading = Font.system(size: 12, weight: .semibold)
 
@@ -222,9 +227,9 @@ struct ThinSlider: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.25))
-                Capsule().fill(Theme.accent).frame(width: fraction > 0 ? max(5, geo.size.width * fraction) : 0)
+                Capsule().fill(Theme.accent).frame(width: fraction > 0 ? max(Theme.line, geo.size.width * fraction) : 0)
             }
-            .frame(height: 5)
+            .frame(height: Theme.line)
             .overlay(alignment: .leading) {
                 Circle()
                     .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))
