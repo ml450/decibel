@@ -86,7 +86,7 @@ enum Theme {
     /// Three line weights, all with round ends, the same wherever they appear: the coloured lines (slider
     /// bars, the EQ curve, the wheel's marker); the main grey ones, at a labelled value (the EQ's grid
     /// lines, the wheel's numbered ticks); and the ones between those (the wheel's other ticks).
-    static let line: CGFloat = 4
+    static let line: CGFloat = 5
     static let mainLine: CGFloat = 2.5
     static let subLine: CGFloat = 1.5
 

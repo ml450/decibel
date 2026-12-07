@@ -16,6 +16,9 @@ final class Equalizer {
     /// Called when a curve changed before the Mac last slept or started reaches the device: a "your EQ
     /// from yesterday is still on" note, once per change. Gets when it was changed.
     @ObservationIgnored var onRestored: ((Date) -> Void)?
+    /// Called whenever the curve changes (a drag, a preset, the device's own read back), right away:
+    /// the level meter hears it the way the device plays it.
+    @ObservationIgnored var onCurve: (() -> Void)?
 
     /// When the Mac last woke or started up (not when Decibel started: an update relaunches it).
     private static var awake: Date = {
@@ -119,6 +122,7 @@ final class Equalizer {
         preset = nil
         let d = UserDefaults.standard
         d.set(gains, forKey: key + "EQ"); d.set(gains, forKey: key + "EQManual"); d.removeObject(forKey: key + "EQPreset")
+        onCurve?()
     }
 
     /// Remembers the curve as drawn (so a drag is smooth) and sends it a moment after the last change,
@@ -128,6 +132,7 @@ final class Equalizer {
         guard gains.count == labels.count else { return }
         eq = gains
         UserDefaults.standard.set(gains, forKey: key + "EQ")
+        onCurve?()
         work?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self, let eq = self.eq else { return }

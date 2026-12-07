@@ -10,6 +10,7 @@ final class LevelMeter {
 
     private let template: [Biquad]
     private var filters: [[Biquad]] = []
+    private var eqVersion = -1
     private let windowFrames: Int
     private var sum = 0.0
     private var samples = 0
@@ -25,8 +26,18 @@ final class LevelMeter {
     /// `sample(channel, frame)` returns the raw sample value.
     func process(frameCount: Int, channelCount: Int, sample: (Int, Int) -> Float) {
         guard frameCount > 0, channelCount > 0 else { return }
-        if filters.count != channelCount {
-            filters = Array(repeating: template, count: channelCount)
+        // The device's EQ first, then A-weighting: what comes out, weighted as the ear hears it.
+        let eq = MeterEQ.current()
+        if filters.count != channelCount || eq.version != eqVersion {
+            eqVersion = eq.version
+            var sections: [Biquad] = []
+            if let curve = eq.curve {
+                for c in EQFilter.curve(curve.gains, frequencies: curve.frequencies, rate: sampleRate) {
+                    sections.append(Biquad(b0: Double(c.b0), b1: Double(c.b1), b2: Double(c.b2),
+                                           a1: Double(c.a1), a2: Double(c.a2)))
+                }
+            }
+            filters = Array(repeating: sections + template, count: channelCount)
         }
         var offset = 0
         while offset < frameCount {

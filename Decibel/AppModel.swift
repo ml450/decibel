@@ -352,6 +352,10 @@ final class AppModel {
             let name = self.profiles.values.first { GameHub.isGameHubAudio(name: $0.name, transport: $0.transport) }?.displayName
             self.notifyEQ(device: name ?? "Arctis", changed: at)
         }
+        // The level meter hears each EQ as the device plays it.
+        softwareEQ.onChange = { [weak self] in self?.updateMeterEQ() }
+        sony.equalizer.onCurve = { [weak self] in self?.updateMeterEQ() }
+        gameHub.equalizer.onCurve = { [weak self] in self?.updateMeterEQ() }
         softwareEQ.onRestored = { [weak self] uid, at in
             guard let self else { return }
             self.notifyEQ(device: self.profiles[uid]?.displayName ?? "Mac speakers", changed: at)
@@ -792,6 +796,7 @@ final class AppModel {
                 SoftwareEQ.isFor(name: $0.name, transport: $0.transport, speakers: isSpeakers($0))
             } ?? false)
         }
+        updateMeterEQ()
         // The tap's aggregate device runs on the output device's clock, so rebuild it.
         if usesTap, capture.isRunning {
             Task {
@@ -989,6 +994,21 @@ extension AppModel {
 
     /// The Mac's built-in speakers (not the headphone jack beside them): the ones the speaker EQ is for.
     func isSpeakers(_ device: OutputDevice) -> Bool { device.transport == .builtIn && !isJackOutput(device.uid) }
+    /// The EQ the device in use plays with, for the level meter: Decibel's own while it runs, else the
+    /// one in the Sony headphones or the GameHub (they keep theirs; ours mirrors it).
+    func updateMeterEQ() {
+        guard let d = device, !isSnapshot else { MeterEQ.set(nil); return }
+        if softwareEQ.uid == d.uid, let g = softwareEQ.equalizer(for: d.uid).eq {
+            MeterEQ.set(.init(frequencies: SoftwareEQ.frequencies, gains: g))
+        } else if d.transport == .bluetooth, sony.supports(d.uid), let g = sony.equalizer.eq {
+            MeterEQ.set(.init(frequencies: SonyHeadset.frequencies, gains: g))
+        } else if GameHub.isGameHubAudio(name: d.name, transport: d.transport), let g = gameHub.equalizer.eq {
+            MeterEQ.set(.init(frequencies: GameHub.eqPoints.map(Double.init), gains: g))
+        } else {
+            MeterEQ.set(nil)
+        }
+    }
+
     /// Has Decibel's own EQ (no EQ of its own Decibel can set).
     func hasSoftwareEQ(_ profile: DeviceProfile) -> Bool {
         SoftwareEQ.isFor(name: profile.name, transport: profile.transport,

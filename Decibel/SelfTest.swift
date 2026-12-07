@@ -329,6 +329,29 @@ enum SelfTest {
         check("Bluetooth details", details?.firmware == "2.5.1" && details?.type == "Headset",
               "\(details?.type ?? "-") \(details?.firmware ?? "-")")
 
+        // The meter hears the EQ: a bass boost lifts a low tone as much as the EQ does, a 1 kHz one not at all.
+        func meterLevel(_ freq: Double, curve: MeterEQ.Curve?) -> Double {
+            MeterEQ.set(curve)
+            let rate = 48_000.0
+            let tone = (0..<Int(rate * 2)).map { Float(0.25 * sin(2 * Double.pi * freq * Double($0) / rate)) }
+            let meter = LevelMeter(sampleRate: rate, floorDBFS: -200)
+            var levels: [Double] = []
+            meter.onSecond = { if let l = $0 { levels.append(l) } }
+            meter.process(frameCount: tone.count, channelCount: 1) { _, i in tone[i] }
+            MeterEQ.set(nil)
+            return levels.last ?? -200
+        }
+        let boost = MeterEQ.Curve(frequencies: SoftwareEQ.frequencies, gains: [10, 0, 0, 0, 0, 0])
+        // As much as the EQ itself lifts each tone (a shelf gives half its gain at its corner).
+        func eqGain(_ f: Double) -> Double {
+            EQFilter.curve(boost.gains, frequencies: boost.frequencies, rate: 48_000)
+                .map { EQFilter.response($0, at: f, rate: 48_000) }.reduce(0, +)
+        }
+        let bassLift = meterLevel(40, curve: boost) - meterLevel(40, curve: nil)
+        let midLift = meterLevel(1000, curve: boost) - meterLevel(1000, curve: nil)
+        check("meter hears the EQ", abs(bassLift - eqGain(40)) < 0.3 && bassLift > 6 && abs(midLift - eqGain(1000)) < 0.3,
+              String(format: "40 Hz +%.1f dB (EQ +%.1f), 1 kHz %+.1f dB", bassLift, eqGain(40), midLift))
+
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0
     }

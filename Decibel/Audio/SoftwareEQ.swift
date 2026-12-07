@@ -16,6 +16,8 @@ final class SoftwareEQ {
 
     /// Called when a device's curve, changed before the Mac last slept, reaches it again.
     var onRestored: ((String, Date) -> Void)?
+    /// Called when a curve changes or the EQ starts or stops.
+    var onChange: (() -> Void)?
 
     private var equalizers: [String: Equalizer] = [:]
     /// The device it plays on while it runs.
@@ -37,6 +39,7 @@ final class SoftwareEQ {
                            range: -12...12, step: 0.5, presets: [])
         eq.send = { [weak self] _ in self?.apply() }
         eq.onRestored = { [weak self] at in self?.onRestored?(uid, at) }
+        eq.onCurve = { [weak self] in self?.onChange?() }
         equalizers[uid] = eq
         return eq
     }
@@ -55,6 +58,7 @@ final class SoftwareEQ {
         guard let target, let gains = equalizers[target.uid]?.eq, gains.contains(where: { abs($0) >= 0.05 }) else {
             stopEngine(); return
         }
+        defer { onChange?() }
         if let engine, engine.deviceUID == target.uid { engine.set(gains: gains); return }
         stopEngine()
         guard #available(macOS 14.2, *) else { return }
@@ -72,6 +76,7 @@ final class SoftwareEQ {
 
     private func stopEngine() {
         guard let engine else { return }
+        defer { onChange?() }
         engine.stop()
         self.engine = nil
         uid = nil
@@ -259,15 +264,8 @@ extension SoftwareEQ {
             return Design(bands: bands(gains, sampleRate: sampleRate), preGain: Float(pow(10, -boost * 0.5 / 20)))
         }
 
-        /// A low shelf at the bottom point, a high shelf at the top one, peaks in between.
         static func bands(_ gains: [Double], sampleRate: Double) -> [EQFilter.Coefficients] {
-            let f = SoftwareEQ.frequencies
-            return gains.indices.map { i in
-                let g = gains[i]
-                if i == 0 { return EQFilter.lowShelf(f[i], gain: g, rate: sampleRate) }
-                if i == gains.count - 1 { return EQFilter.highShelf(f[i], gain: g, rate: sampleRate) }
-                return EQFilter.peak(f[i], gain: g, q: 1.0, rate: sampleRate)
-            }
+            EQFilter.curve(gains, frequencies: SoftwareEQ.frequencies, rate: sampleRate)
         }
 
         private func check(_ status: OSStatus, _ step: String) throws {
@@ -321,6 +319,17 @@ struct EQFilter {
         return 20 * log10(h)
     }
 
+    /// Six points as filters: a low shelf at the bottom one, a high shelf at the top one, peaks between.
+    static func curve(_ gains: [Double], frequencies f: [Double], rate: Double) -> [Coefficients] {
+        gains.indices.compactMap { i in
+            guard i < f.count else { return nil }
+            let g = gains[i]
+            if i == 0 { return lowShelf(f[i], gain: g, rate: rate) }
+            if i == gains.count - 1 { return highShelf(f[i], gain: g, rate: rate) }
+            return peak(f[i], gain: g, q: 1.0, rate: rate)
+        }
+    }
+
     static func peak(_ f: Double, gain: Double, q: Double, rate: Double) -> Coefficients {
         let a = pow(10, gain / 40), w = 2 * Double.pi * f / rate, alpha = sin(w) / (2 * q)
         let a0 = 1 + alpha / a
@@ -348,4 +357,28 @@ struct EQFilter {
     private static func norm(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) -> Coefficients {
         Coefficients(b0: Float(b0 / a0), b1: Float(b1 / a0), b2: Float(b2 / a0), a1: Float(a1 / a0), a2: Float(a2 / a0))
     }
+}
+
+
+/// The EQ the device in use plays with (Decibel's own, the Sony's, the GameHub's), for the level meter:
+/// it hears the sound the way it comes out, so a bass boost shows in the dB as it does to the ear
+/// (A-weighted, so less than the boost itself). nil when there's none or it's flat.
+enum MeterEQ {
+    struct Curve: Sendable, Equatable {
+        var frequencies: [Double]
+        var gains: [Double]
+    }
+
+    private static let state = OSAllocatedUnfairLock<(curve: Curve?, version: Int)>(initialState: (nil, 0))
+
+    static func set(_ curve: Curve?) {
+        let curve = curve.flatMap { c in c.gains.contains { abs($0) >= 0.05 } ? c : nil }
+        state.withLock { s in
+            guard s.curve != curve else { return }
+            s.curve = curve
+            s.version += 1
+        }
+    }
+
+    static func current() -> (curve: Curve?, version: Int) { state.withLock { ($0.curve, $0.version) } }
 }

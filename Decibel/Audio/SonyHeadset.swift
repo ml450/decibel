@@ -31,6 +31,8 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     /// The output (CoreAudio UID) whose headphones are on the channel.
     private(set) var uid: String?
 
+    /// Where its six points sit, in Hz (Sony's own bands).
+    nonisolated static let frequencies: [Double] = [60, 400, 1000, 2500, 6300, 16000]
     let equalizer = Equalizer(key: "sony", labels: ["60", "400", "1k", "2.5k", "6.3k", "16k"], step: 1,
                               presets: SonyHeadset.presets)
 
