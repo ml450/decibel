@@ -84,6 +84,7 @@ private struct SafeColorRow: View {
     @State private var appearance = Appearance.shared
     @State private var open = false
     @State private var hovered = false
+    @State private var rowWidth: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -113,8 +114,11 @@ private struct SafeColorRow: View {
                     .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel("Color under 80 dB")
+                    // Centred under the rainbow dot above: the accent dots share the row in equal parts.
+                    .padding(.trailing, max(0, rowWidth / CGFloat(AccentChoice.allCases.count) / 2 - 13))
             }
             .frame(minHeight: 26)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             .animation(.easeOut(duration: 0.15), value: hovered)
             if open {
                 ColorWheel(hue: Binding(get: { appearance.safeHue ?? Appearance.greenHue },
