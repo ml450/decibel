@@ -657,7 +657,10 @@ private struct BubbleShape: Shape {
     let arrow: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let r: CGFloat = 16, top = rect.minY + arrow, half: CGFloat = 14
+        let r: CGFloat = 16, top = rect.minY + arrow, half: CGFloat = 12
+        // The arrow sits near the right corner; that corner gets smaller so the edge never doubles back
+        // (which is what drew the crack).
+        let rr = max(4, min(r, rect.maxX - (arrowX + half)))
         return Path { p in
             p.move(to: CGPoint(x: rect.minX + r, y: top))
             // One smooth bump, no corners: glass bends light at every kink, so a sharp tip looks broken.
@@ -668,8 +671,8 @@ private struct BubbleShape: Shape {
             p.addCurve(to: CGPoint(x: arrowX + half, y: top),
                        control1: CGPoint(x: arrowX + half * 0.3, y: rect.minY),
                        control2: CGPoint(x: arrowX + half * 0.45, y: top))
-            p.addLine(to: CGPoint(x: rect.maxX - r, y: top))
-            p.addArc(center: CGPoint(x: rect.maxX - r, y: top + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.maxX - rr, y: top))
+            p.addArc(center: CGPoint(x: rect.maxX - rr, y: top + rr), radius: rr, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
             p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
             p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
             p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
