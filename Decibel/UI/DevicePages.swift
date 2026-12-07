@@ -383,143 +383,35 @@ private struct VolumeCaption: View {
 /// menu (Manual is your own curve), and Save to keep the curve under a name.
 private struct EqualizerCard: View {
     let eq: Equalizer
-    @State private var naming = false
 
     var body: some View {
-        let hub = eq
-        let gains = hub.eq ?? hub.flat
-        let manual = hub.preset == nil
+        let gains = eq.eq ?? eq.flat
         let flat = gains.allSatisfy { $0 == 0 }
         Card {
             Text("Equalizer").font(Theme.cardHeading).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // Hangs from the card's top padding, as far from the top as from the right, like Offset's.
-                .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 6) {
-                        if naming {
-                            PresetNameField { name in
-                                naming = false
-                                if let name { hub.save(named: name) }
-                            }
-                        } else {
-                            if manual && !flat {
-                                Button { hub.setManual(hub.flat) } label: {
-                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
-                                        .frame(width: 28, height: 26)
-                                }
-                                .buttonStyle(IconButton())
-                                .accessibilityLabel("Reset")
-                                Button("Save") { naming = true }
-                                    .buttonStyle(IconButton())
-                                    .font(.system(size: 13, weight: .semibold))
-                            }
-                            EQPresetMenu(eq: hub)
+                // Only once the curve is changed: back to flat, level with the heading like Offset's.
+                .overlay(alignment: .trailing) {
+                    if !flat {
+                        Button { withAnimation(.smooth(duration: 0.3)) { eq.setManual(eq.flat) } } label: {
+                            Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
+                                .frame(width: 28, height: 26)
                         }
+                        .buttonStyle(IconButton())
+                        .accessibilityLabel("Reset")
+                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     }
-                    .animation(.snappy(duration: 0.2), value: naming)
-                    .animation(.snappy(duration: 0.2), value: manual && !flat)
                 }
-            EQCurve(gains: gains, labels: hub.labels, range: hub.range, step: hub.step) { i, value in
+                .animation(.snappy(duration: 0.2), value: flat)
+            EQCurve(gains: gains, labels: eq.labels, range: eq.range, step: eq.step) { i, value in
                 var next = gains
                 next[i] = value
-                hub.setManual(next)
+                eq.setManual(next)
             }
             .frame(height: 150)
             .padding(.top, 18)
         }
         // Always on: a curve set while the device is away is kept and sent when it's back.
-    }
-}
-
-/// "Manual ⌃⌄": your own curve, the ones you saved, then the built-in presets. A saved one that's on can
-/// be deleted from here.
-private struct EQPresetMenu: View {
-    let eq: Equalizer
-    @State private var frame: CGRect = .zero
-    @State private var hovering = false
-
-    var body: some View {
-        let hub = eq
-        // Sized and coloured like the D W M 6M Y tabs it sits under: 11 pt semibold, grey, on the same track.
-        Button { show() } label: {
-            HStack(spacing: 4) {
-                Text(hub.preset ?? "Manual")
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 7, weight: .bold))
-            }
-            .font(.system(size: 11, weight: .semibold))
-            .lineLimit(1)
-            .foregroundStyle(hovering ? .primary : .secondary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(Color.secondary.opacity(0.12)))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .fixedSize()
-        .background(GeometryReader { g in
-            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-        })
-        .accessibilityLabel("Preset: \(hub.preset ?? "Manual")")
-    }
-
-    private func show() {
-        let hub = eq
-        let menu = NSMenu()
-        func add(_ title: String, _ name: String?) {
-            let item = ClosureMenuItem(title) { withAnimation(.smooth(duration: 0.3)) { hub.choose(name) } }
-            item.state = hub.preset == name ? .on : .off
-            menu.addItem(item)
-        }
-        add("Manual", nil)
-        for p in hub.saved { add(p.name, p.name) }
-        for p in hub.presets { add(p.name, p.name) }
-        if let on = hub.preset, hub.isSaved(on) {
-            let delete = ClosureMenuItem("Delete “\(on)”") { withAnimation(.smooth(duration: 0.3)) { hub.delete(named: on) } }
-            delete.attributedTitle = NSAttributedString(string: delete.title, attributes: [
-                .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0)])
-            menu.addItem(delete)
-        }
-        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
-    }
-}
-
-/// Names a curve to save: Return or a click elsewhere saves it, Escape doesn't.
-private struct PresetNameField: View {
-    let done: (String?) -> Void
-    @State private var text = ""
-    @State private var hovered = false
-    @State private var clickAway = EventWatcher()
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        Pill {
-            TextField("", text: $text, prompt: Text("Preset name"))
-                .textFieldStyle(.plain)
-                .frame(width: 110)
-                .focused($focused)
-                .onSubmit { finish(save: true) }
-                .onExitCommand { finish(save: false) }
-        }
-        .fontWeight(.semibold)
-        .fixedSize()
-        .onHover { hovered = $0 }
-        .onAppear {
-            focused = true
-            clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
-                if !hovered { DispatchQueue.main.async { finish(save: true) } }
-                return event
-            }
-        }
-        .onDisappear { clickAway.stop() }
-    }
-
-    private func finish(save: Bool) {
-        clickAway.stop()
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        done(save && !name.isEmpty ? name : nil)
     }
 }
 
