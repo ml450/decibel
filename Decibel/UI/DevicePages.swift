@@ -388,7 +388,7 @@ private struct EqualizerCard: View {
 
     var body: some View {
         let hub = model.gameHub
-        let gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count)
+        let gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqPoints.count)
         let manual = hub.eqPreset == nil
         let flat = gains.allSatisfy { $0 == 0 }
         Card {
@@ -561,7 +561,7 @@ private struct EQCurve: View {
                             .fixedSize()
                             .position(x: pts[i].x, y: max(6, pts[i].y - 15))
                     }
-                    Text(GameHub.eqFrequencies[i] >= 1000 ? "\(GameHub.eqFrequencies[i] / 1000)k" : "\(GameHub.eqFrequencies[i])")
+                    Text(Self.hz(GameHub.eqPoints[i]))
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
                         .fixedSize()
                         .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
@@ -616,6 +616,12 @@ private struct EQCurve: View {
                 p.addCurve(to: p2, control1: c1, control2: c2)
             }
         }
+    }
+
+    /// 60, 150, 400, 1k, 2.4k, 15k.
+    static func hz(_ f: Int) -> String {
+        guard f >= 1000 else { return "\(f)" }
+        return f % 1000 == 0 ? "\(f / 1000)k" : String(format: "%.1fk", Double(f) / 1000)
     }
 
     static func label(_ g: Double) -> String {

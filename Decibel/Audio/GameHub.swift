@@ -72,7 +72,7 @@ final class GameHub {
         state = .ready
         attenuation = 20
         everSeen = true
-        eq = [6, 3.5, -2.5, -1, 3.5, 4, 1, -3, -1.5, 0.5]
+        eq = [4.5, -2, 3.5, 4, -1.5, 0.5]
     }
 
     // MARK: Start
@@ -192,17 +192,47 @@ final class GameHub {
     nonisolated static let eqFrequencies = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     nonisolated static let eqRange: ClosedRange<Double> = -10...10
     nonisolated static let eqReportLength = 1036
+    /// The six points you drag, like Spotify's; the box's ten bands follow the line between them.
+    nonisolated static let eqPoints = [60, 150, 400, 1000, 2400, 15000]
+
+    /// Reads a curve through `points` at `frequencies`: straight between neighbours on a log scale,
+    /// level past the ends, half-dB steps.
+    nonisolated static func resample(_ gains: [Double], from points: [Int], to frequencies: [Int]) -> [Double] {
+        guard gains.count == points.count, let first = gains.first, let last = gains.last else { return [] }
+        let xs = points.map { log2(Double($0)) }
+        return frequencies.map { f in
+            let x = log2(Double(f))
+            guard x > xs[0] else { return first }
+            guard let j = xs.firstIndex(where: { $0 >= x }) else { return last }
+            let t = (x - xs[j - 1]) / (xs[j] - xs[j - 1])
+            return ((gains[j - 1] + (gains[j] - gains[j - 1]) * t) * 2).rounded() / 2
+        }
+    }
+
+    /// The ten bands the box gets for six points.
+    nonisolated static func bands(_ points: [Double]) -> [Double] { resample(points, from: eqPoints, to: eqFrequencies) }
+
+    /// Curves kept from when there were ten points, read at the six.
+    nonisolated static func sixPoints(_ gains: [Double]?) -> [Double]? {
+        guard let gains else { return nil }
+        if gains.count == eqFrequencies.count { return resample(gains, from: eqFrequencies, to: eqPoints) }
+        return gains.count == eqPoints.count ? gains : nil
+    }
 
     /// dB per band, half-dB steps; nil until set here (the box keeps whatever it had).
-    private(set) var eq: [Double]? = UserDefaults.standard.array(forKey: "gameHubEQ") as? [Double]
+    private(set) var eq: [Double]? = GameHub.sixPoints(UserDefaults.standard.array(forKey: "gameHubEQ") as? [Double])
     @ObservationIgnored private var eqWork: DispatchWorkItem?
     /// The preset picked, by name; nil is Manual, your own curve.
     private(set) var eqPreset: String? = UserDefaults.standard.string(forKey: "gameHubEQPreset")
     /// Your own curve, kept while a preset is on so Manual brings it back.
-    private(set) var eqManual: [Double]? = UserDefaults.standard.array(forKey: "gameHubEQManual") as? [Double]
+    private(set) var eqManual: [Double]? = GameHub.sixPoints(UserDefaults.standard.array(forKey: "gameHubEQManual") as? [Double])
+
+    /// The classic presets, read at the six points.
+    nonisolated static let eqPresets: [(name: String, gains: [Double])] =
+        classicPresets.map { ($0.name, sixPoints($0.gains) ?? []) }
 
     /// The classic ten-band presets (32 Hz … 16 kHz, the same bands as the box), rounded to half a dB.
-    nonisolated static let eqPresets: [(name: String, gains: [Double])] = [
+    private nonisolated static let classicPresets: [(name: String, gains: [Double])] = [
         ("Flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         ("Acoustic", [5, 5, 4, 1, 2, 1.5, 3.5, 4, 3.5, 2]),
         ("Bass booster", [5.5, 4.5, 3.5, 2.5, 1.5, 0, 0, 0, 0, 0]),
@@ -233,7 +263,7 @@ final class GameHub {
     private static func loadSaved() -> [(name: String, gains: [Double])] {
         let list = UserDefaults.standard.array(forKey: "gameHubEQSaved") as? [[String: Any]] ?? []
         return list.compactMap { d in
-            guard let name = d["name"] as? String, let gains = d["gains"] as? [Double] else { return nil }
+            guard let name = d["name"] as? String, let gains = sixPoints(d["gains"] as? [Double]) else { return nil }
             return (name, gains)
         }
     }
@@ -265,7 +295,7 @@ final class GameHub {
     func choose(eqPreset name: String?) {
         eqPreset = name
         UserDefaults.standard.set(name, forKey: "gameHubEQPreset")
-        let flat = [Double](repeating: 0, count: Self.eqFrequencies.count)
+        let flat = [Double](repeating: 0, count: Self.eqPoints.count)
         let gains = name.flatMap { n in (eqSaved + Self.eqPresets).first { $0.name == n }?.gains } ?? eqManual ?? flat
         set(eq: gains)
     }
@@ -284,7 +314,7 @@ final class GameHub {
     /// Remembers the curve and sends it a moment after the last change, so a drag is one write, not dozens.
     func set(eq gains: [Double]) {
         let gains = gains.map { min(Self.eqRange.upperBound, max(Self.eqRange.lowerBound, ($0 * 2).rounded() / 2)) }
-        guard gains.count == Self.eqFrequencies.count else { return }
+        guard gains.count == Self.eqPoints.count else { return }
         eq = gains
         UserDefaults.standard.set(gains, forKey: "gameHubEQ")
         eqWork?.cancel()
@@ -320,7 +350,7 @@ final class GameHub {
     }
 
     private func pushEQ() {
-        guard let eq, let device, sendsLevel, let report = Self.eqReport(eq) else { return }
+        guard let eq, let device, sendsLevel, let report = Self.eqReport(Self.bands(eq)) else { return }
         let result = IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, 0x01, report, report.count)
         if result == kIOReturnSuccess {
             log.info("GameHub EQ sent")

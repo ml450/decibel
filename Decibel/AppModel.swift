@@ -37,6 +37,9 @@ final class AppModel {
     private(set) var profiles: [String: DeviceProfile] = [:]
     /// Output devices that are connected right now (for the headphone jack, whatever is plugged in).
     private(set) var connectedUIDs: Set<String> = []
+    /// A Bluetooth device being connected from its row, and one that just wouldn't.
+    var bluetoothConnecting: String?
+    var bluetoothFailed: String?
 
     // Headphone jack
     /// macOS calls everything in the headphone jack "External Headphones": one device, whatever it is.

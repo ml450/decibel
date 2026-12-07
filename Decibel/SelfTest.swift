@@ -58,6 +58,9 @@ enum SelfTest {
         check("AirPods default profile", profile.kind == .headphones && profile.offset == 100, "\(profile.kind.label), \(profile.offset) dB")
         let mac = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "mac", name: "MacBook Pro Speakers", transport: .builtIn))
         check("Mac speakers default profile", mac.kind == .macSpeakers && mac.offset == 95, "\(mac.kind.label), \(mac.offset) dB")
+        check("Bluetooth address from a UID", AppModel.bluetoothAddress("80-99-E7-1C-41-62:output") == "80:99:E7:1C:41:62"
+                && AppModel.bluetoothAddress("BuiltInSpeakerDevice") == nil
+                && AppModel.bluetoothAddress("1C:AF:4A:C3:BC:2C-44042667332958-screen") == nil, "dashes to colons")
         let xm5 = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "xm5", name: "WH-1000XM5", transport: .bluetooth))
         check("XM5 default profile", xm5.kind == .headphones && xm5.offset == 105, "\(xm5.kind.label), \(xm5.offset) dB")
         // The headphone jack: told apart from the Mac's speakers, and its profiles keep the jack's uid.
@@ -262,6 +265,11 @@ enum SelfTest {
         check("GameHub EQ gate", GameHub.eqReport([Double](repeating: 11, count: 10)) == nil
               && GameHub.eqReport([0, 0]) == nil && !GameHub.isSafeEQReport(bad)
               && !GameHub.isSafeEQReport(Array(eq.prefix(1035))), "refuses other opcodes, lengths and gains")
+
+        let six = GameHub.bands([0, 0, 0, 6, 0, 0])
+        check("GameHub EQ six points to ten bands", six.count == 10 && six[5] == 6 && six[0] == 0 && six[9] == 0
+              && GameHub.bands([3, 3, 3, 3, 3, 3]).allSatisfy { $0 == 3 }
+              && GameHub.eqPresets.allSatisfy { $0.gains.count == 6 }, six.map { String($0) }.joined(separator: " "))
 
         check("update versions", Updater.isNewer("1.1", than: "1.0") && Updater.isNewer("1.0.1", than: "1.0")
               && Updater.isNewer("1.10", than: "1.9") && !Updater.isNewer("1.0", than: "1.0.0")

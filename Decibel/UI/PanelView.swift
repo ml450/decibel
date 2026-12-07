@@ -794,13 +794,17 @@ private struct DevicesCard: View {
                 } else {
                     // Like the Sound menu: click a device to play through it. The one playing, and ones
                     // not connected, open their page instead; so does the right side (dB, time, ›).
-                    Button { switchable(p) ? useOutput(p) : (model.page = .device(p.uid)) } label: {
+                    Button {
+                        if switchable(p) { useOutput(p) }
+                        else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
+                        else { model.page = .device(p.uid) }
+                    } label: {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
                     .buttonStyle(.plain)
                     .background {
                         if menuRow == p.uid || hoveredRow == p.uid {
-                            highlight(divider: switchable(p))
+                            highlight(divider: switchable(p) || model.canConnect(p.uid))
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
@@ -878,7 +882,11 @@ private struct DevicesCard: View {
                 }
                 // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
                 // still needs saying.
-                if p.hidden {
+                if model.bluetoothConnecting == p.uid {
+                    Text("Connecting…").font(.caption2).foregroundStyle(.secondary)
+                } else if model.bluetoothFailed == p.uid {
+                    Text("Couldn't connect").font(.caption2).foregroundStyle(.secondary)
+                } else if p.hidden {
                     Text("Hidden").font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -899,7 +907,7 @@ private struct DevicesCard: View {
             // Coloured when a click goes to the page: over the right side, or anywhere on a row that is
             // only that (the one playing, ones not connected).
             // Keyed to the right part's own hover, so the row's hover flickering at the boundary can't blink it.
-            let toPage = renaming != p.uid && (infoRow == p.uid || (!switchable(p) && hoveredRow == p.uid))
+            let toPage = renaming != p.uid && (infoRow == p.uid || (!switchable(p) && !model.canConnect(p.uid) && hoveredRow == p.uid))
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                 .foregroundStyle(toPage ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
             }
