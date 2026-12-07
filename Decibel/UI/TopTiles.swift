@@ -5,28 +5,37 @@ import SwiftUI
 /// Takes the place of the device icon in both the tile and the wide header.
 struct LiveLevel: View {
     @Environment(AppModel.self) private var model
-    /// Over the level, a mute button shows up on the right (the tile has no speaker icon of its own).
+    /// Over the number it gets nervous: it shakes a little and loses its colour, like a bar about to be
+    /// deleted, only it's afraid of being muted. A click mutes; "Muted" then takes its place, and a click
+    /// on that turns the sound back on.
     @State private var hovering = false
+    @State private var hoverBegan = Date()
+
+    private var canMute: Bool { model.volume.hasControl && !model.isSnapshot }
+    private var nervous: Bool { hovering && canMute && model.liveSPL != nil }
 
     var body: some View {
-        HStack(spacing: 0) {
+        TimelineView(.animation(paused: !nervous)) { timeline in
             level
-            Spacer(minLength: 6)
-            if hovering && model.volume.hasControl && !model.isSnapshot {
-                Button { model.toggleMute() } label: {
-                    VolumeIcon(volume: model.volume, size: 15, style: .primary)
-                        .frame(width: 28, height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(IconButton())
-                .accessibilityLabel(model.volume.muted ? "Unmute" : "Mute")
-                .transition(.opacity.combined(with: .scale(scale: 0.8)))
-            }
+                .offset(nervous ? shake(at: timeline.date) : .zero)
         }
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .onHover { inside in
+            if inside && !hovering { hoverBegan = Date() }
+            hovering = inside
+        }
+        .onTapGesture { if canMute { model.toggleMute() } }
+        .accessibilityAddTraits(canMute ? .isButton : [])
+        .accessibilityLabel(model.volume.muted ? "Unmute" : "Mute")
         .frame(height: NowPlayingTile.topRow, alignment: .leading)   // same height as the album cover next to it
+    }
+
+    /// The bars' wobble, a touch quicker: eases in over the first few tenths of a second.
+    private func shake(at date: Date) -> CGSize {
+        let elapsed = date.timeIntervalSince(hoverBegan)
+        let amount = min(1, elapsed / 0.3)
+        let phase = elapsed * 2 * .pi * 2.8
+        return CGSize(width: 1.0 * amount * sin(phase), height: 0.35 * amount * sin(phase + .pi / 2))
     }
 
     private var level: some View {
@@ -35,8 +44,9 @@ struct LiveLevel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Format.db(spl))
                         .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(Theme.levelColor(spl))
+                        .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor) : Theme.levelColor(spl))
                         .contentTransition(.numericText())
+                        .animation(.easeOut(duration: 0.2), value: nervous)
                     Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
                 .animation(.snappy, value: Int(spl))
@@ -222,26 +232,6 @@ private struct PlayerControlStyle: ButtonStyle {
                 .animation(.easeOut(duration: 0.12), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
                 .onHover { hovering = $0 }
-        }
-    }
-}
-
-/// The speaker as macOS draws it; click to mute or unmute. It brightens under the pointer.
-struct VolumeButton: View {
-    @Environment(AppModel.self) private var model
-    @State private var hovering = false
-
-    var body: some View {
-        let v = model.volume
-        if model.isSnapshot {
-            VolumeIcon(volume: v)   // ImageRenderer can't draw AppKit-backed buttons
-        } else {
-            Button { model.toggleMute() } label: {
-                VolumeIcon(volume: v, style: hovering ? .primary : .secondary)
-            }
-            .buttonStyle(.borderless)
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
         }
     }
 }

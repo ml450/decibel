@@ -262,7 +262,7 @@ struct DeviceEditPage: View {
 }
 
 /// A bare symbol: grey, brighter under the pointer, dimmer while pressed.
-struct IconButton: ButtonStyle {
+private struct IconButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         IconButtonBody(configuration: configuration)
     }
