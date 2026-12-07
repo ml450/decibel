@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: StatusItemController!
     private let popover = NSPopover()
     private var outsideClickMonitor: Any?
+    private var spaceMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--selftest") {
@@ -337,6 +338,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.popover.performClose(nil)
             }
         }
+        // Space plays or pauses what's playing, like in Music, unless a text field is being typed in.
+        spaceMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 49, !event.isARepeat,
+                  event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return event }
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let self, self.popover.isShown, !(NSApp.keyWindow?.firstResponder is NSText),
+                      self.model.nowPlaying.track != nil else { return false }
+                self.model.nowPlaying.togglePlayPause()
+                return true
+            }
+            return handled ? nil : event
+        }
     }
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
@@ -351,6 +364,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.panelCloses += 1
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
+        if let spaceMonitor { NSEvent.removeMonitor(spaceMonitor) }
+        spaceMonitor = nil
     }
 
     /// Swaps the popover's own glass (which also draws the arrow) for a darker material,
