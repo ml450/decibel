@@ -274,6 +274,17 @@ enum SelfTest {
         check("beta versions", Updater.isNewer("3.2-beta", than: "3.1") && Updater.isNewer("3.2", than: "3.2-beta")
               && !Updater.isNewer("3.1", than: "3.2-beta") && Updater.displayVersion("3.2-beta") == "3.2 beta",
               "3.1 < 3.2 beta < 3.2")
+        let sonyFrame = SonyHeadset.frame(type: 0x0C, seq: 0, payload: SonyHeadset.setCurve([0, 0, 2, 0, 0, 0]))
+        let sonyHex = sonyFrame.map { String(format: "%02X", $0) }.joined(separator: " ")
+        check("Sony EQ frame", sonyHex == "3E 0C 00 00 00 00 0A 58 00 A0 06 0A 0A 0C 0A 0A 0A 52 3C"
+              && SonyHeadset.frame(type: 0x01, seq: 1, payload: []) == [0x3E, 0x01, 0x01, 0, 0, 0, 0, 0x02, 0x3C]
+              && SonyHeadset.decode(Array(sonyFrame.dropFirst().dropLast()))?.payload == SonyHeadset.setCurve([0, 0, 2, 0, 0, 0])
+              && SonyHeadset.decode(Array(SonyHeadset.frame(type: 0x0C, seq: 1, payload: [0x3E, 0x3C, 0x3D]).dropFirst().dropLast()))?.payload == [0x3E, 0x3C, 0x3D]
+              && SonyHeadset.curve([0x57, 0, 0xA0, 6, 10, 10, 12, 10, 10, 0]) == [0, 0, 2, 0, 0, -10], sonyHex)
+        check("Sony EQ gate", !SonyHeadset.isSafePayload([0xF8, 0x09, 0x01]) && !SonyHeadset.isSafePayload([0x24, 0x03, 0x01])
+              && !SonyHeadset.isSafePayload([0x58, 0x00, 0xA0, 0x06, 21, 0, 0, 0, 0, 0])
+              && SonyHeadset.isSafePayload(SonyHeadset.setCurve([10, -10, 0, 0, 0, 0])), "only init, read and the manual curve")
+
         check("update versions", Updater.isNewer("1.1", than: "1.0") && Updater.isNewer("1.0.1", than: "1.0")
               && Updater.isNewer("1.10", than: "1.9") && !Updater.isNewer("1.0", than: "1.0.0")
               && !Updater.isNewer("0.9", than: "1.0"), "1.1 > 1.0, 1.0.1 > 1.0, 1.10 > 1.9, 1.0 = 1.0.0")

@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
             OffsetDefaults.shared.persists = false
             if args.contains("--page"), args.contains("gamehub") { model.applyGameHubDemo() }
+            if args.contains("--page"), args.contains("sony"), let uid = model.device?.uid { model.sony.applyDemo(uid: uid) }
             if args.contains("--page"), args.contains("device"), let uid = model.device?.uid {
                 model.page = .device(uid)
                 model.statsDevice = uid

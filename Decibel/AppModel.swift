@@ -210,6 +210,8 @@ final class AppModel {
     /// Volume keys are on but macOS hasn't allowed Decibel to catch them yet.
     private(set) var volumeKeysNeedAccess = false
     @ObservationIgnored let gameHub = GameHub()
+    /// Sony headphones' own EQ, over their Bluetooth control channel.
+    @ObservationIgnored let sony = SonyHeadset()
     @ObservationIgnored private let volumeKeys = VolumeKeys()
     @ObservationIgnored private let hud = VolumeHUD()
     private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -746,6 +748,7 @@ final class AppModel {
             connected.insert(currentJack(base: uid))
         }
         connectedUIDs = connected
+        if !isSnapshot { sony.follow(connected: system) }
         if !isSnapshot, let base = plugged.first(where: isJackBase), jackOutputs.contains(where: { Self.jackBase($0) == base }) {
             jackPrompt.show(base: base)
         }

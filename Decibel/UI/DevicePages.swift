@@ -76,7 +76,12 @@ struct DeviceEditPage: View {
                 // The box's own EQ, above the offset: what it sounds like before how it's measured.
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
-                    EqualizerCard()
+                    EqualizerCard(eq: model.gameHub.equalizer, present: model.gameHub.state != .absent)
+                }
+                // Sony's, in the headphones, while their control channel is open.
+                if profile.transport == .bluetooth, model.sony.supports(profile.uid) {
+                    EqualizerCard(eq: model.sony.equalizer,
+                                  present: model.sony.uid == profile.uid && model.sony.state == .ready)
                 }
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
@@ -378,13 +383,15 @@ private struct VolumeCaption: View {
 /// The GameHub's own EQ (filtered in the box, so no delay): a curve through ten points you drag, a preset
 /// menu (Manual is your own curve), and Save to keep the curve under a name.
 private struct EqualizerCard: View {
-    @Environment(AppModel.self) private var model
+    let eq: Equalizer
+    /// Greyed out while the device is away.
+    var present = true
     @State private var naming = false
 
     var body: some View {
-        let hub = model.gameHub
-        let gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqPoints.count)
-        let manual = hub.eqPreset == nil
+        let hub = eq
+        let gains = hub.eq ?? hub.flat
+        let manual = hub.preset == nil
         let flat = gains.allSatisfy { $0 == 0 }
         Card {
             Text("Equalizer").font(Theme.cardHeading).foregroundStyle(.secondary)
@@ -395,11 +402,11 @@ private struct EqualizerCard: View {
                         if naming {
                             PresetNameField { name in
                                 naming = false
-                                if let name { hub.saveEQPreset(named: name) }
+                                if let name { hub.save(named: name) }
                             }
                         } else {
                             if manual && !flat {
-                                Button { hub.setManual(eq: Array(repeating: 0, count: gains.count)) } label: {
+                                Button { hub.setManual(hub.flat) } label: {
                                     Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
                                         .frame(width: 28, height: 26)
                                 }
@@ -409,35 +416,35 @@ private struct EqualizerCard: View {
                                     .buttonStyle(IconButton())
                                     .font(.system(size: 13, weight: .semibold))
                             }
-                            EQPresetMenu()
+                            EQPresetMenu(eq: hub)
                         }
                     }
                     .animation(.snappy(duration: 0.2), value: naming)
                     .animation(.snappy(duration: 0.2), value: manual && !flat)
                 }
-            EQCurve(gains: gains) { i, value in
+            EQCurve(gains: gains, labels: hub.labels, range: hub.range, step: hub.step) { i, value in
                 var next = gains
                 next[i] = value
-                hub.setManual(eq: next)
+                hub.setManual(next)
             }
             .frame(height: 150)
             .padding(.top, 18)
         }
-        .disabled(hub.state == .absent)
-        .opacity(hub.state == .absent ? 0.5 : 1)
+        .disabled(!present)
+        .opacity(present ? 1 : 0.5)
     }
 }
 
 /// "Manual ⌃⌄": your own curve, the ones you saved, then the built-in presets. A saved one that's on can
 /// be deleted from here.
 private struct EQPresetMenu: View {
-    @Environment(AppModel.self) private var model
+    let eq: Equalizer
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        let hub = model.gameHub
+        let hub = eq
         Button { show() } label: {
-            PillLabel(title: hub.eqPreset ?? "Manual", weight: .semibold)
+            PillLabel(title: hub.preset ?? "Manual", weight: .semibold)
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -445,22 +452,22 @@ private struct EQPresetMenu: View {
             Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
                 .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
         })
-        .accessibilityLabel("Preset: \(hub.eqPreset ?? "Manual")")
+        .accessibilityLabel("Preset: \(hub.preset ?? "Manual")")
     }
 
     private func show() {
-        let hub = model.gameHub
+        let hub = eq
         let menu = NSMenu()
         func add(_ title: String, _ name: String?) {
-            let item = ClosureMenuItem(title) { withAnimation(.smooth(duration: 0.3)) { hub.choose(eqPreset: name) } }
-            item.state = hub.eqPreset == name ? .on : .off
+            let item = ClosureMenuItem(title) { withAnimation(.smooth(duration: 0.3)) { hub.choose(name) } }
+            item.state = hub.preset == name ? .on : .off
             menu.addItem(item)
         }
         add("Manual", nil)
-        for p in hub.eqSaved { add(p.name, p.name) }
-        for p in GameHub.eqPresets { add(p.name, p.name) }
-        if let on = hub.eqPreset, hub.isSaved(on) {
-            let delete = ClosureMenuItem("Delete “\(on)”") { withAnimation(.smooth(duration: 0.3)) { hub.deleteEQPreset(named: on) } }
+        for p in hub.saved { add(p.name, p.name) }
+        for p in hub.presets { add(p.name, p.name) }
+        if let on = hub.preset, hub.isSaved(on) {
+            let delete = ClosureMenuItem("Delete “\(on)”") { withAnimation(.smooth(duration: 0.3)) { hub.delete(named: on) } }
             delete.attributedTitle = NSAttributedString(string: delete.title, attributes: [
                 .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0)])
             menu.addItem(delete)
@@ -510,6 +517,9 @@ private struct PresetNameField: View {
 /// Drag near a point to move it (half-dB steps, ±10 dB); double-click one for 0 dB.
 private struct EQCurve: View {
     let gains: [Double]
+    let labels: [String]
+    let range: ClosedRange<Double>
+    let step: Double
     let change: (Int, Double) -> Void
     @State private var active: Int?
     @State private var hovered: Int?
@@ -556,7 +566,7 @@ private struct EQCurve: View {
                             .fixedSize()
                             .position(x: pts[i].x, y: max(6, pts[i].y - 15))
                     }
-                    Text(Self.hz(GameHub.eqPoints[i]))
+                    Text(labels[i])
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
                         .fixedSize()
                         .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
@@ -576,8 +586,8 @@ private struct EQCurve: View {
                     let i = active ?? nearest(g.startLocation.x, pts)
                     active = i
                     let mid = plot.height / 2, span = mid - Self.inset
-                    let raw = (mid - g.location.y) / span * GameHub.eqRange.upperBound
-                    let value = min(GameHub.eqRange.upperBound, max(GameHub.eqRange.lowerBound, (raw * 2).rounded() / 2))
+                    let raw = (mid - g.location.y) / span * range.upperBound
+                    let value = min(range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
                     if value != gains[i] { change(i, value) }
                 }
                 .onEnded { _ in active = nil })
@@ -591,7 +601,7 @@ private struct EQCurve: View {
         let n = gains.count, mid = size.height / 2, span = mid - Self.inset
         let step = (size.width - 2 * Self.inset) / CGFloat(max(1, n - 1))
         return gains.enumerated().map { i, g in
-            CGPoint(x: Self.inset + CGFloat(i) * step, y: mid - CGFloat(g / GameHub.eqRange.upperBound) * span)
+            CGPoint(x: Self.inset + CGFloat(i) * step, y: mid - CGFloat(g / range.upperBound) * span)
         }
     }
 
@@ -611,12 +621,6 @@ private struct EQCurve: View {
                 p.addCurve(to: p2, control1: c1, control2: c2)
             }
         }
-    }
-
-    /// 60, 150, 400, 1k, 2.4k, 15k.
-    static func hz(_ f: Int) -> String {
-        guard f >= 1000 else { return "\(f)" }
-        return f % 1000 == 0 ? "\(f / 1000)k" : String(format: "%.1fk", Double(f) / 1000)
     }
 
     static func label(_ g: Double) -> String {

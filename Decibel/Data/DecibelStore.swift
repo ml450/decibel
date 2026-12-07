@@ -72,7 +72,7 @@ final class DecibelStore {
     /// clears) and are copied here, so keeping the history keeps them too.
     static let keptSettings = ["deviceDefaultOffsets", "deviceImpedances", "deviceSymbols",
                                "jackOutputs", "jackCurrent", "calibrationReference", "gameHubEQ",
-                               "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved"]
+                               "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved"] + Equalizer.keys("sony")
     private var settingsObserver: NSObjectProtocol?
     private var lastSaved: [String: String] = [:]
 
