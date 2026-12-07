@@ -76,19 +76,17 @@ struct DeviceEditPage: View {
                     }
                 }
                 // What it plays at right now, beside the card; a device that isn't playing shows nothing here.
-                // Another device isn't playing; one that's off or out of reach says so.
-                Group {
-                    if model.device?.uid == profile.uid { HeaderLevel() }
-                    else {
-                        Text(model.connectedUIDs.contains(profile.uid) ? "Silent" : "Disconnected")
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.tertiary)
-                            .contentTransition(.opacity)
-                    }
+                // The device in use shows nothing here (its level is in the menu bar); another one
+                // isn't playing, and one that's off or out of reach says so.
+                if model.device?.uid != profile.uid {
+                    Text(model.connectedUIDs.contains(profile.uid) ? "Silent" : "Disconnected")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .contentTransition(.opacity)
+                        .padding(.trailing, 4)
                 }
-                .padding(.trailing, 4)
+                }
                 .animation(.easeOut(duration: 0.2), value: model.connectedUIDs.contains(profile.uid))
-                }
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
@@ -285,30 +283,6 @@ struct IconButton: ButtonStyle {
 }
 
 /// The live level at the right of a device page's header: "72 dB" coloured by level, grey when quiet.
-private struct HeaderLevel: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Group {
-            if let spl = model.liveSPL {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(Format.db(spl))
-                        .font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(Theme.levelColor(spl))
-                        .contentTransition(.numericText())
-                    Text("dB").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                }
-                .animation(.snappy, value: Int(spl))
-            } else {
-                Text(model.volume.isSilent && model.liveDBFS != nil ? "Muted" : "Silent")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .transition(.opacity)
-    }
-}
-
 /// A small accent-tinted capsule, for an action offered in place (like "Save Offset").
 struct TintedPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
