@@ -77,7 +77,7 @@ struct DeviceEditPage: View {
                     if showInfo {
                         InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
                             .fixedSize(horizontal: false, vertical: true)
-                            .offset(y: headerHeight - 4)   // the arrow's tip just under the ⓘ
+                            .offset(y: headerHeight + 1)   // the arrow just under the card, pointing up at the ⓘ
                             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
                     }
                 }
@@ -631,62 +631,23 @@ private struct DeviceInfoView: View {
 
 
 /// A popover-like bubble that stays inside the panel, its arrow pointing up at the ⓘ (21 pt in from the
-/// card's right edge). On macOS 26 it's Liquid Glass: the box and the arrow are two glass shapes the
-/// system joins into one (a single path with an arrow left a crease in the glass where they meet).
-/// Before that, and in snapshots (which can't draw glass), it's the material in one outline.
+/// card's right edge): frosted material in one outline with the arrow, and a fine light rim like glass.
+/// (Liquid Glass itself creases where an arrow meets the box, and joining two glass shapes squares it off.)
 private struct InfoBubble<Content: View>: View {
     @ViewBuilder let content: Content
-    @Namespace private var glass
     static var width: CGFloat { 270 }
     static var arrow: CGFloat { 9 }
 
     var body: some View {
-        let box = content.padding(10).frame(width: Self.width)
-        Group {
-            if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
-                GlassEffectContainer(spacing: 0) {
-                    ZStack(alignment: .topTrailing) {
-                        // The arrow reaches a little into the box so the two read as one.
-                        Color.clear
-                            .frame(width: 30, height: Self.arrow + 8)
-                            .glassEffect(.regular, in: ArrowShape(arrow: Self.arrow))
-                            .glassEffectUnion(id: "bubble", namespace: glass)
-                            .padding(.trailing, 21 - 15)
-                        box
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .glassEffectUnion(id: "bubble", namespace: glass)
-                            .padding(.top, Self.arrow)
-                    }
-                }
-            } else {
-                let shape = BubbleShape(arrowX: Self.width - 21, arrow: Self.arrow)
-                box
-                    .padding(.top, Self.arrow)
-                    .background(shape.fill(.regularMaterial))
-                    .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
-            }
-        }
-        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
-    }
-}
-
-/// The arrow alone: a smooth bump on a strip that continues down into the box.
-private struct ArrowShape: Shape {
-    let arrow: CGFloat
-    func path(in rect: CGRect) -> Path {
-        let mid = rect.midX, half = rect.width / 2, top = rect.minY + arrow
-        return Path { p in
-            p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.minX, y: top))
-            p.addCurve(to: CGPoint(x: mid, y: rect.minY),
-                       control1: CGPoint(x: mid - half * 0.45, y: top),
-                       control2: CGPoint(x: mid - half * 0.3, y: rect.minY))
-            p.addCurve(to: CGPoint(x: rect.maxX, y: top),
-                       control1: CGPoint(x: mid + half * 0.3, y: rect.minY),
-                       control2: CGPoint(x: mid + half * 0.45, y: top))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            p.closeSubpath()
-        }
+        let shape = BubbleShape(arrowX: Self.width - 21, arrow: Self.arrow)
+        content
+            .padding(10)
+            .frame(width: Self.width)
+            .padding(.top, Self.arrow)
+            .background(shape.fill(.regularMaterial))
+            .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.08)],
+                                                 startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
     }
 }
 
