@@ -406,7 +406,7 @@ private struct MenuLabel: View {
             if chevron {   // leading, so the title lines up with the target below
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .padding(.trailing, 1)
             }
             if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
