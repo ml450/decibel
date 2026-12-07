@@ -37,6 +37,7 @@ struct DeviceEditPage: View {
     /// focus away from a text field on macOS, so the cursor would otherwise stay.
     @State private var nameHovered = false
     @State private var clickAway = EventWatcher()
+    @State private var headerHovered = false
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
@@ -47,22 +48,31 @@ struct DeviceEditPage: View {
             PageHeader(title: "Device")
             Divider()
             VStack(alignment: .leading, spacing: 10) {
+                // The device itself, on a card that is its switch: a click connects or disconnects it
+                // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
                 HStack(spacing: 10) {
-                    // The same round icon as in Devices. A click connects or disconnects (Bluetooth), a
-                    // double-click steps through the pictures, headphones to speakers to displays and Macs;
-                    // headphones or speakers follows. The Mac's own speakers are what they are.
-                    if builtInSpeakers && profile.kind == .macSpeakers {
-                        OutputIcon(profile: profile, size: 34)
-                    } else {
-                        KindIcon(kind: $profile.kind, profile: profile,
-                                 speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers)
-                    }
+                    OutputIcon(profile: profile, size: 34)
                     name
                     Spacer(minLength: 8)
                     // What it plays at right now; a device that isn't playing shows nothing here.
                     if model.device?.uid == profile.uid { HeaderLevel() }
                 }
-                .padding(.bottom, 2)
+                .padding(12)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.primary.opacity(headerHovered && toggles ? 0.05 : 0))
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .onHover { headerHovered = $0 }
+                .animation(.easeOut(duration: 0.12), value: headerHovered)
+                .onTapGesture { if !editingName { toggle() } }
+                .contextMenu {
+                    Button("Rename") { startRename() }
+                    if profile.customName != nil {
+                        Button("Use “\(profile.name)”") { profile.customName = nil }
+                    }
+                }
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
@@ -185,15 +195,19 @@ struct DeviceEditPage: View {
                 .onDisappear { clickAway.stop() }
         } else {
             Text(profile.displayName).font(.headline).lineLimit(1)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { startRename() }
-                .contextMenu {
-                    Button("Rename") { startRename() }
-                    if profile.customName != nil {
-                        Button("Use “\(profile.name)”") { profile.customName = nil }
-                    }
-                }
         }
+    }
+
+    /// Does a click on the card do something? (Bluetooth: connect or disconnect; else: play through it.)
+    private var toggles: Bool {
+        model.canConnect(profile.uid) || model.canDisconnect(profile.uid) || model.canSwitch(to: profile.uid)
+    }
+
+    private func toggle() {
+        let uid = profile.uid
+        if model.canConnect(uid) { model.connectBluetooth(uid) }
+        else if model.canDisconnect(uid) { model.disconnectBluetooth(uid) }
+        else if model.canSwitch(to: uid) { model.useOutput(uid) }
     }
 
     private func startRename() {
@@ -215,10 +229,6 @@ struct DeviceEditPage: View {
 
     private var atDefault: Bool { profile.offset == profile.defaultOffset }
 
-    private var builtInSpeakers: Bool {
-        DeviceProfile.guessKind(name: profile.name, transport: profile.transport) == .macSpeakers
-    }
-
     /// Waits for the wheel to settle, so a spin is one write rather than dozens.
     private func scheduleSave() {
         saveTask?.cancel()
@@ -234,42 +244,6 @@ struct DeviceEditPage: View {
         saveTask = nil
         guard !model.isSnapshot, model.profiles[profile.uid] != profile else { return }
         model.save(profile)
-    }
-}
-
-/// The device icon, doubling as the speakers/headphones switch: a click flips it (the symbol morphs),
-/// and a small swap badge shows under the pointer.
-private struct KindIcon: View {
-    @Environment(AppModel.self) private var model
-    @Binding var kind: DeviceKind
-    let profile: DeviceProfile
-    /// What the speaker side means for this device (the Mac's own, or external).
-    let speakers: DeviceKind
-    @State private var hovering = false
-
-    var body: some View {
-        let uid = profile.uid
-        OutputIcon(profile: profile, size: 34)
-            .brightness(hovering ? 0.05 : 0)
-            .contentShape(Circle())
-            .onHover { hovering = $0 }
-            .onTapGesture(count: 2) { nextIcon() }
-            .onTapGesture {
-                if model.canConnect(uid) { model.connectBluetooth(uid) }
-                else if model.canDisconnect(uid) { model.disconnectBluetooth(uid) }
-                else if model.canSwitch(to: uid), profile.transport == .bluetooth { model.useOutput(uid) }
-            }
-            .animation(.snappy(duration: 0.18), value: hovering)
-            .accessibilityLabel("Icon: \(kind.label)")
-            .accessibilityAction(named: "Next picture") { nextIcon() }
-    }
-
-    private func nextIcon() {
-        let choices = DeviceProfile.iconChoices
-        let next = choices[((choices.firstIndex(of: profile.symbol) ?? -1) + 1) % choices.count]
-        OffsetDefaults.shared.setSymbol(next, for: profile.uid)
-        let nextKind: DeviceKind = DeviceProfile.wornIcons.contains(next) ? .headphones : speakers
-        if nextKind != kind { kind = nextKind }
     }
 }
 
@@ -455,7 +429,7 @@ private struct EQCurve: View {
                         .frame(width: 8, height: 8)
                         .scaleEffect(on ? 1.35 : 1)
                         .position(pts[i])
-                    if on {
+                    if on && gains[i] != 0 {
                         Text(Self.label(gains[i]))
                             .font(.system(size: 10, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.secondary)

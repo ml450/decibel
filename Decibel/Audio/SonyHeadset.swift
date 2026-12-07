@@ -18,7 +18,8 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     enum State: Equatable { case absent, connecting, ready }
 
     nonisolated static let serviceV2 = "956C7B26-D49A-4BA8-B03F-B17D393CB6E2"
-    /// Clear Bass, then 400 Hz, 1k, 2.5k, 6.3k, 16k (the order the headphones use).
+    /// Clear Bass (a low shelf; Sony gives no frequency, 60 Hz is where it's shown and where presets read
+    /// it), then 400 Hz, 1k, 2.5k, 6.3k, 16k (the order the headphones use).
     nonisolated static let points = [60, 400, 1000, 2500, 6300, 16000]
 
     nonisolated static var serviceUUID: IOBluetoothSDPUUID {
@@ -30,7 +31,7 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     /// The output (CoreAudio UID) whose headphones are on the channel.
     private(set) var uid: String?
 
-    let equalizer = Equalizer(key: "sony", labels: ["Bass", "400", "1k", "2.5k", "6.3k", "16k"], step: 1,
+    let equalizer = Equalizer(key: "sony", labels: ["60", "400", "1k", "2.5k", "6.3k", "16k"], step: 1,
                               presets: SonyHeadset.presets)
 
     /// The classic presets read at Sony's points, whole dB.
