@@ -103,7 +103,7 @@ struct CalibratePage: View {
                             Text(", or by cable.")
                         }
                     }
-                    IntroStep(number: 2, title: "Pick the reference") { Text("The one that sounds right.") }
+                    IntroStep(number: 2, title: "Pick the headset you trust") { Text("The other one is matched to it.") }
                     IntroStep(number: 3, title: "Match the other by ear") { Text("Turn a wheel until both sound equally loud.") }
                 }
             }
