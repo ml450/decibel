@@ -10,6 +10,9 @@ struct LiveLevel: View {
     /// on that turns the sound back on.
     @State private var hovering = false
     @State private var hoverBegan = Date()
+    /// Just unmuted: "Muted" stays until the first level comes in (or a moment passes), rather than
+    /// flashing "Silent" on its way to a number.
+    @State private var unmuting = false
 
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot }
     private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted) }
@@ -24,7 +27,15 @@ struct LiveLevel: View {
             if inside && !hovering { hoverBegan = Date() }
             hovering = inside
         }
-        .onTapGesture { if canMute { model.toggleMute() } }
+        .onTapGesture {
+            guard canMute else { return }
+            if model.volume.muted {
+                unmuting = true
+                Task { try? await Task.sleep(for: .seconds(1.5)); unmuting = false }
+            }
+            model.toggleMute()
+        }
+        .onChange(of: model.liveSPL != nil) { _, live in if live { unmuting = false } }
         .accessibilityAddTraits(canMute ? .isButton : [])
         .accessibilityLabel(model.volume.muted ? "Unmute" : "Mute")
         .frame(height: NowPlayingTile.topRow, alignment: .leading)   // same height as the album cover next to it
@@ -51,7 +62,7 @@ struct LiveLevel: View {
                 }
                 .animation(.snappy, value: Int(spl))
             } else {
-                Text(model.volume.isSilent && model.liveDBFS != nil ? "Muted" : "Silent")
+                Text(unmuting || (model.volume.isSilent && model.liveDBFS != nil) ? "Muted" : "Silent")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
                     .foregroundStyle(.tertiary)
             }
