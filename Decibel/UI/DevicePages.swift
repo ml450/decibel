@@ -556,8 +556,8 @@ private struct EQCurve: View {
                     let on = active == i || hovered == i
                     Circle().fill(.white)
                         .shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5)
-                        .frame(width: 10, height: 10)
-                        .scaleEffect(on ? 1.3 : 1)
+                        .frame(width: 8, height: 8)
+                        .scaleEffect(on ? 1.35 : 1)
                         .position(pts[i])
                     if on {
                         Text(Self.label(gains[i]))
