@@ -811,6 +811,9 @@ final class AppModel {
 
     /// While matching headsets by ear the test noise is playing; it isn't listening, so it isn't logged.
     var calibrating = false
+    /// Where Loudness's Start button sits (its middle, in the tabs' space), so Calibrate's circle can sit
+    /// at the same height and switching between them doesn't jump.
+    var startButtonMidY: CGFloat?
     /// The headset to tick when the Calibrate tab opens (from a device page's Calibrate button).
     var calibratePreselect: String?
     /// Bumped when the panel closes, so a running match stops its noise.

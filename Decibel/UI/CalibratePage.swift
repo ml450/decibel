@@ -67,6 +67,13 @@ struct CalibratePage: View {
         targetUID = p
     }
 
+    @State private var cardTop: CGFloat?
+    /// From the card's top to the circle's, so its middle meets the Start button's (36 = half the circle).
+    private var emptyTop: CGFloat? {
+        guard let mid = model.startButtonMidY, let cardTop else { return nil }
+        return mid - 36 - cardTop
+    }
+
     @ViewBuilder
     private var choosing: some View {
         let all = headsets
@@ -80,21 +87,23 @@ struct CalibratePage: View {
                     .foregroundStyle(.white)
                     .frame(width: 72, height: 72)
                     .background(Circle().fill(Theme.accent))
+                // Under the circle, like "Start measuring" under Loudness's.
                 Text("Connect two headsets")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 Text("One that sounds right, and one to match it.")
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.tertiary)
+                    .padding(.top, -6)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 240)
             }
-            // Loudness's Start button sits above the middle (its meters fill the bottom of the card,
-            // its menus the top of the tab); this puts the circle at that height. The gap is the same
-            // whatever the panel's height, since both tabs grow from the same middle.
-            .offset(y: -64)
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
+            // place is known); centred until it is.
+            .padding(.top, emptyTop.map { max(12, $0) } ?? 12)
+            .padding([.horizontal, .bottom], 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: emptyTop == nil ? .center : .top)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelView.tabsSpace)).minY } action: { cardTop = $0 }
         } else {
             let ref = all.first { $0.uid == referenceUID } ?? all[0]
             let others = all.filter { physical($0.uid) != physical(ref.uid) }

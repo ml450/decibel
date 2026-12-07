@@ -43,6 +43,9 @@ struct PanelView: View {
         Self.onHeight?(pagesHeight + footerHeight)
     }
 
+    /// The tabs' shared space, for lining things up across them.
+    static let tabsSpace = "tabs"
+
     private var pages: some View {
         ZStack(alignment: .top) {
             switch model.page {
@@ -62,6 +65,7 @@ struct PanelView: View {
                         tab(CalibratePage(), index: 2)
                     }
                     .animation(.smooth(duration: 0.3), value: model.page)
+                    .coordinateSpace(name: PanelView.tabsSpace)
                 }
                 .transition(Self.pageTransition)
             case .settings:

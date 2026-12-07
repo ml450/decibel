@@ -144,6 +144,10 @@ struct LoudnessTab: View {
                                 withAnimation(.smooth(duration: 0.35)) { model.startLoudness() }
                             }
                             .matchedGeometryEffect(id: "primary", in: controls)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelView.tabsSpace)).midY } action: {
+                                // Unaffected by the tab's own slide: that's an offset, not layout.
+                                if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
+                            }
                             Text("Start measuring").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                         }
                         .transition(.opacity)
