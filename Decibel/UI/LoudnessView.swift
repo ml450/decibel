@@ -115,10 +115,9 @@ struct LoudnessTab: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Card {
-                // Target and source live in the card they set.
-                HStack(spacing: 6) {
+                // Target and source live in the card they set; the ? is in its corner.
+                VStack(alignment: .leading, spacing: 0) {
                     TargetValue()
-                    Spacer(minLength: 8)
                     if model.canPickLoudnessSource { SourceMenu() }
                 }
                 Spacer(minLength: 8)
@@ -206,6 +205,10 @@ struct LoudnessTab: View {
                     stat("True Peak", r?.truePeak, unit: "dBTP", warn: (r?.truePeak ?? -100) > -1)
                 }
             }
+            // Level with the target's number (its box: 12 pt in, 30 tall).
+            .overlay(alignment: .topTrailing) {
+                HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help, top: 15)
+            }
             .frame(maxHeight: .infinity)
 
         }
@@ -225,6 +228,8 @@ struct LoudnessTab: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    static let help = "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Play your video or song from start to end and see if it lands on the target."
 
     private func verdict(_ r: LoudnessReading?, _ target: LoudnessTarget, _ goal: Double) -> String {
         guard let r else { return "" }

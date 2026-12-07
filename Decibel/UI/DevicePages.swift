@@ -718,3 +718,69 @@ struct BubbleShape: Shape {
         }
     }
 }
+
+/// A ? for a card's top-right corner: a short explanation in a bubble like the device page's ⓘ. A click anywhere
+/// else closes it. `top` lines it up with what's beside it.
+struct HelpButton: View {
+    let label: String
+    var snapshotArg = ""
+    let text: String
+    var top: CGFloat = 9
+    @State private var open = false
+    @State private var buttonHovered = false
+    @State private var bubbleHovered = false
+    @State private var clickMonitor: Any?
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: "questionmark.circle").font(.system(size: 15))
+                .foregroundStyle(buttonHovered || open ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .frame(width: 24, height: 24)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { buttonHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: buttonHovered)
+        .accessibilityLabel(label)
+        // Centred 21 pt from the card's right edge, where the bubble's arrow points.
+        .padding(.top, top)
+        .padding(.trailing, 9)
+        .overlay(alignment: .topTrailing) {
+            if open {
+                InfoBubble {
+                    Text(text)
+                        .font(.system(size: 13))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .onHover { bubbleHovered = $0 }
+                .offset(y: top + 24 + 1)
+                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
+            }
+        }
+        .animation(.snappy(duration: 0.22), value: open)
+        .onChange(of: open) { _, now in now ? watch() : unwatch() }
+        .onDisappear(perform: unwatch)
+        .onAppear {
+            // `--snapshot … <snapshotArg>`: with the bubble open.
+            let args = CommandLine.arguments
+            if !snapshotArg.isEmpty, args.contains("--snapshot"), args.contains(snapshotArg) { open = true }
+        }
+    }
+
+    private func watch() {
+        unwatch()
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            if buttonHovered || bubbleHovered { return event }
+            open = false
+            return nil
+        }
+    }
+
+    private func unwatch() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+    }
+}
