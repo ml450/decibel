@@ -107,7 +107,7 @@ struct CalibratePage: View {
                     StepRow(number: 3, step: Step("Match the other by ear", "Centre a soft noise between your ears."))
                 }
                 .tint(Theme.accent)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)   // as wide as its longest line, centred under the circle
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
             // place is known); centred until it is.
