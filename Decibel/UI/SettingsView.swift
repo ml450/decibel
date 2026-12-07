@@ -15,12 +15,12 @@ struct SettingsPage: View {
                     Divider()
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
-                    Divider()
-                    SafeColorRow()
                 }
 
                 section("Appearance") {
                     AccentPicker()
+                    Divider()
+                    SafeColorRow()
                 }
 
                 // Three equal buttons. The version and what a check found sit in the footer, as on the
@@ -88,7 +88,7 @@ private struct SafeColorRow: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("Colour under 80 dB").font(.system(size: 13))
+                Text("Color under 80 dB").font(.system(size: 13))
                 Spacer()
                 if appearance.safeHue != nil {
                     Button {
@@ -112,7 +112,7 @@ private struct SafeColorRow: View {
                     .onHover { hovered = $0 }
                     .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Colour under 80 dB")
+                    .accessibilityLabel("Color under 80 dB")
             }
             .frame(minHeight: 26)
             .animation(.easeOut(duration: 0.15), value: hovered)
@@ -136,7 +136,7 @@ private struct AccentPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Accent colour").font(.system(size: 13))
+            Text("Accent color").font(.system(size: 13))
             HStack(spacing: 0) {
                 ForEach(AccentChoice.allCases) { choice in
                     let selected = appearance.accent == choice
