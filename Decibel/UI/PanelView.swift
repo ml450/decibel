@@ -1275,20 +1275,23 @@ struct RenameField: ViewModifier {
 
 /// A device row's icon, as in the Sound menu: a flat circle, blue for the output playing now, grey for
 /// the others.
-private struct OutputIcon: View {
+struct OutputIcon: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     let profile: DeviceProfile
-    /// While connecting, the accent fades in and out over the icon.
+    /// 26 in the list; the device page's is bigger.
+    var size: CGFloat = 26
+    /// While connecting, a lighter grey fades in and out over the icon.
     @State private var lit = false
 
     var body: some View {
         let inUse = profile.uid == model.device?.uid
         let connecting = model.bluetoothConnecting == profile.uid
         Image(systemName: profile.symbol)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: size / 2, weight: .semibold))
             .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
-            .frame(width: 26, height: 26)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: size, height: size)
             .background {
                 Circle().fill(inUse ? AnyShapeStyle(Theme.accent)
                                     : AnyShapeStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
@@ -1296,14 +1299,14 @@ private struct OutputIcon: View {
             .overlay {
                 if connecting {
                     Image(systemName: profile.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(Theme.accent))
+                        .font(.system(size: size / 2, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: size, height: size)
+                        .background(Circle().fill(Color.primary.opacity(scheme == .dark ? 0.32 : 0.2)))
                         .opacity(lit ? 1 : 0)
                         .onAppear {
                             lit = false
-                            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { lit = true }
+                            withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { lit = true }
                         }
                         .onDisappear { lit = false }
                         .transition(.opacity)

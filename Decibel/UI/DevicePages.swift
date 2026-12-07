@@ -48,14 +48,14 @@ struct DeviceEditPage: View {
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    // The icon is the switch: click it to step through the pictures, headphones to speakers
-                    // to displays and Macs; headphones or speakers follows. The Mac's own speakers are what
-                    // they are.
+                    // The same round icon as in Devices. A click connects or disconnects (Bluetooth), a
+                    // double-click steps through the pictures, headphones to speakers to displays and Macs;
+                    // headphones or speakers follows. The Mac's own speakers are what they are.
                     if builtInSpeakers && profile.kind == .macSpeakers {
-                        DeviceIcon(symbol: profile.symbol, size: 34)
+                        OutputIcon(profile: profile, size: 34)
                     } else {
-                        KindIcon(kind: $profile.kind, uid: profile.uid,
-                                 speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers, symbol: profile.symbol)
+                        KindIcon(kind: $profile.kind, profile: profile,
+                                 speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         name
@@ -242,41 +242,36 @@ struct DeviceEditPage: View {
 /// The device icon, doubling as the speakers/headphones switch: a click flips it (the symbol morphs),
 /// and a small swap badge shows under the pointer.
 private struct KindIcon: View {
+    @Environment(AppModel.self) private var model
     @Binding var kind: DeviceKind
-    let uid: String
+    let profile: DeviceProfile
     /// What the speaker side means for this device (the Mac's own, or external).
     let speakers: DeviceKind
-    let symbol: String
     @State private var hovering = false
 
     var body: some View {
+        let uid = profile.uid
+        OutputIcon(profile: profile, size: 34)
+            .brightness(hovering ? 0.05 : 0)
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
+            .onTapGesture(count: 2) { nextIcon() }
+            .onTapGesture {
+                if model.canConnect(uid) { model.connectBluetooth(uid) }
+                else if model.canDisconnect(uid) { model.disconnectBluetooth(uid) }
+                else if model.canSwitch(to: uid), profile.transport == .bluetooth { model.useOutput(uid) }
+            }
+            .animation(.snappy(duration: 0.18), value: hovering)
+            .accessibilityLabel("Icon: \(kind.label)")
+            .accessibilityAction(named: "Next picture") { nextIcon() }
+    }
+
+    private func nextIcon() {
         let choices = DeviceProfile.iconChoices
-        let next = choices[((choices.firstIndex(of: symbol) ?? -1) + 1) % choices.count]
-        Button {
-            OffsetDefaults.shared.setSymbol(next, for: uid)
-            let nextKind: DeviceKind = DeviceProfile.wornIcons.contains(next) ? .headphones : speakers
-            if nextKind != kind { kind = nextKind }
-        } label: {
-            DeviceIcon(symbol: symbol, size: 34)
-                .contentTransition(.symbolEffect(.replace))
-                .brightness(hovering ? 0.05 : 0)
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 7.5, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 15, height: 15)
-                        .background(Circle().fill(.white))
-                        .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
-                        .offset(x: 4, y: 4)
-                        .scaleEffect(hovering ? 1 : 0.4)
-                        .opacity(hovering ? 1 : 0)
-                }
-        }
-        .buttonStyle(PressScale())
-        .onHover { hovering = $0 }
-        .animation(.snappy(duration: 0.18), value: hovering)
-        .accessibilityLabel("Icon: \(kind.label)")
-        .accessibilityHint("Shows the next picture")
+        let next = choices[((choices.firstIndex(of: profile.symbol) ?? -1) + 1) % choices.count]
+        OffsetDefaults.shared.setSymbol(next, for: profile.uid)
+        let nextKind: DeviceKind = DeviceProfile.wornIcons.contains(next) ? .headphones : speakers
+        if nextKind != kind { kind = nextKind }
     }
 }
 
