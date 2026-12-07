@@ -337,9 +337,9 @@ private struct EQCurve: View {
                 Path { p in
                     for pt in pts { p.move(to: CGPoint(x: pt.x, y: 4)); p.addLine(to: CGPoint(x: pt.x, y: plot.height - 4)) }
                 }
-                .stroke(Color.primary.opacity(0.06), style: StrokeStyle(lineWidth: Theme.hairline, lineCap: .round))
+                .stroke(Color.primary.opacity(0.06), style: StrokeStyle(lineWidth: Theme.mainLine, lineCap: .round))
                 Path { p in p.move(to: CGPoint(x: 0, y: plot.height / 2)); p.addLine(to: CGPoint(x: plot.width, y: plot.height / 2)) }
-                    .stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: Theme.hairline, lineCap: .round))
+                    .stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: Theme.mainLine, lineCap: .round))
                 // The colour under the line, fading out towards the bottom, inside the outer grid lines
                 // (not under them, and no lower than they go), like Spotify's.
                 Path { p in
@@ -361,7 +361,7 @@ private struct EQCurve: View {
                     endPoint: UnitPoint(x: 0.5, y: (plot.height - 4) / max(1, geo.size.height))))
                 .mask {
                     if let first = pts.first, let last = pts.last {
-                        Rectangle().frame(width: max(0, last.x - first.x - Theme.hairline + 1))   // tucks just under the lines, no hairline gap
+                        Rectangle().frame(width: max(0, last.x - first.x - Theme.mainLine + 1))   // tucks just under the lines, no hairline gap
                             .position(x: (first.x + last.x) / 2, y: plot.height / 2)
                     }
                 }

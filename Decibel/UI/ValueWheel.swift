@@ -167,7 +167,7 @@ private struct WheelDrum: View, Animatable {
                 let major = abs(v / majorEvery - (v / majorEvery).rounded()) < 1e-6
                 let whole = abs(v - v.rounded()) < 1e-6
                 let height: CGFloat = major ? 14 : whole ? 9 : 5
-                let width = Theme.hairline * CGFloat(0.5 + 0.5 * facing)   // thinner only as it turns away
+                let width = (major ? Theme.mainLine : Theme.subLine) * CGFloat(0.5 + 0.5 * facing)   // thinner only as it turns away
                 let tick = Path(roundedRect: CGRect(x: x - width / 2, y: baseline - height, width: width, height: height),
                                 cornerRadius: width / 2)
                 ctx.fill(tick, with: .color(.primary.opacity((major ? 0.85 : 0.45) * pow(facing, 1.5))))

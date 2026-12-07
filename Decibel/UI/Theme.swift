@@ -62,10 +62,12 @@ final class Appearance {
 
 @MainActor
 enum Theme {
-    /// One thickness for every coloured line (slider bars, the EQ curve, the wheel's marker) and one for
-    /// every grey one (grid lines, the wheel's ticks), all with round ends: a red thread through the design.
+    /// Three line weights, all with round ends, the same wherever they appear: the coloured lines (slider
+    /// bars, the EQ curve, the wheel's marker); the main grey ones, at a labelled value (the EQ's grid
+    /// lines, the wheel's numbered ticks); and the ones between those (the wheel's other ticks).
     static let line: CGFloat = 4
-    static let hairline: CGFloat = 2
+    static let mainLine: CGFloat = 2.5
+    static let subLine: CGFloat = 1.5
 
     /// Card headings ("Average", "Devices", Settings sections), the same size as the footer.
     static let cardHeading = Font.system(size: 12, weight: .semibold)
