@@ -529,7 +529,7 @@ private struct SourceMenu: View {
 
     var body: some View {
         Button { show() } label: {
-            MenuLabel(title: model.loudnessSource ?? "All audio", dimmed: model.loudnessSource == nil)   // grey until an app is picked
+            MenuLabel(title: model.loudnessSource ?? "All apps", dimmed: model.loudnessSource == nil)   // grey until an app is picked
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -537,12 +537,12 @@ private struct SourceMenu: View {
             Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
                 .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
         })
-        .accessibilityLabel("Source: \(model.loudnessSource ?? "All audio")")
+        .accessibilityLabel("Source: \(model.loudnessSource ?? "All apps")")
     }
 
     private func show() {
         let apps = model.audioApps
-        var options: [(String, String?)] = [("All audio", nil)] + apps.map { ($0, $0) }
+        var options: [(String, String?)] = [("All apps", nil)] + apps.map { ($0, $0) }
         if let chosen = model.loudnessSource, !apps.contains(chosen) { options.append(("\(chosen) (not running)", chosen)) }
         let menu = NSMenu()
         for (title, source) in options {
