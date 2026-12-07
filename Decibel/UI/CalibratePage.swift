@@ -101,12 +101,16 @@ struct CalibratePage: View {
                 Spacer(minLength: 24)
                 // Short enough to fit without making the panel taller.
                 VStack(alignment: .leading, spacing: 12) {
-                    StepRow(number: 1, step: Step("Connect both headsets", text:
-                        Text("In [Bluetooth settings](x-apple.systempreferences:com.apple.BluetoothSettings), or by cable.")))
+                    StepRow(number: 1, step: Step("Connect both headsets", view: AnyView(
+                        HStack(spacing: 0) {
+                            Text("In ")
+                            HoverLink(title: "Bluetooth settings",
+                                      url: URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
+                            Text(", or by cable.")
+                        })))
                     StepRow(number: 2, step: Step("Pick the reference", "The one that sounds right."))
                     StepRow(number: 3, step: Step("Match the other by ear", "Centre a soft noise between your ears."))
                 }
-                .tint(Theme.accent)
                 .fixedSize(horizontal: false, vertical: true)   // as wide as its longest line, centred under the circle
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
@@ -568,8 +572,11 @@ private struct Step {
     let title: String
     var detail: Text? = nil
     var ears: (left: String, right: String)? = nil
+    /// A detail that isn't plain text (one with a link in it).
+    var view: AnyView? = nil
 
     init(_ title: String, _ detail: String) { self.title = title; self.detail = Text(detail) }
+    init(_ title: String, view: AnyView) { self.title = title; self.view = view }
     init(_ title: String, text: Text) { self.title = title; self.detail = text }
     init(_ title: String, ears: (left: String, right: String)) { self.title = title; self.ears = ears }
 }
@@ -592,6 +599,9 @@ private struct StepRow: View {
                     detail.font(.system(size: 13)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if let view = step.view {
+                    view.font(.system(size: 13)).foregroundStyle(.secondary)
+                }
                 if let ears = step.ears {
                     ear("r", ears.right, colour: Color(red: 0.86, green: 0.2, blue: 0.2))
                     ear("l", ears.left, colour: Color(white: 0.55))
@@ -610,5 +620,28 @@ private struct StepRow: View {
             Text(name).foregroundStyle(.secondary)
         }
         .font(.system(size: 13))
+    }
+}
+
+/// A link in a line of text: accent coloured, lighter under the pointer, with the pointing-hand cursor.
+private struct HoverLink: View {
+    let title: String
+    let url: URL
+    @State private var hovering = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Text(title)
+            .foregroundStyle(Theme.accent)
+            .brightness(hovering ? 0.15 : 0)
+            .onHover { inside in
+                guard inside != hovering else { return }
+                hovering = inside
+                inside ? NSCursor.pointingHand.push() : NSCursor.pop()
+            }
+            .onDisappear { if hovering { NSCursor.pop(); hovering = false } }
+            .onTapGesture { openURL(url) }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .accessibilityAddTraits(.isLink)
     }
 }
