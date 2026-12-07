@@ -398,7 +398,7 @@ private struct MenuLabel: View {
     var body: some View {
         HStack(spacing: 5) {
             if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-            Text(title).fontWeight(.semibold)
+            Text(title)
             if let detail { Text(detail).foregroundStyle(.secondary) }
             if chevron {
                 Image(systemName: "chevron.up.chevron.down")
