@@ -361,7 +361,7 @@ private struct EQCurve: View {
                     endPoint: UnitPoint(x: 0.5, y: (plot.height - 4) / max(1, geo.size.height))))
                 .mask {
                     if let first = pts.first, let last = pts.last {
-                        Rectangle().frame(width: max(0, last.x - first.x - Theme.mainLine + 1))   // tucks just under the lines, no hairline gap
+                        Rectangle().frame(width: max(0, last.x - first.x - Theme.mainLine + 0.5))   // a quarter point under each line: no gap, no overhang
                             .position(x: (first.x + last.x) / 2, y: plot.height / 2)
                     }
                 }
