@@ -91,12 +91,6 @@ struct CalibratePage: View {
                     // Under the circle, like "Start measuring" under Loudness's; coloured like the player's title and artist.
                     Text("Connect two headsets")
                         .font(.system(size: 15, weight: .semibold))
-                    Text("One that sounds right, and one to match it.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                        .padding(.top, -6)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 300)
                 }
                 Spacer(minLength: 24)
                 // Each step on its own soft card, like the device rows; short enough not to make the panel taller.
