@@ -30,7 +30,7 @@ struct ValueWheel: View {
                 Capsule()
                     .fill(Theme.accent)
                     .frame(width: Theme.line, height: 18)
-                    .padding(.top, 7)   // under the default's dot, with a little gap, like the dot on an i
+                    .padding(.top, 9)   // under the default's dot, with a little gap, like the dot on an i
             }
             .frame(height: 40)
             .contentShape(Rectangle())
@@ -180,8 +180,8 @@ private struct WheelDrum: View, Animatable {
                 }
                 if let marker, abs(v - marker) < 1e-6 {
                     // Always at the top, so it sits above the marker line too rather than under it.
-                    let dot = Path(ellipseIn: CGRect(x: x - 2, y: 0, width: 4, height: 4))
-                    ctx.fill(dot, with: .color(Theme.accent.opacity(facing)))
+                    let dot = Path(ellipseIn: CGRect(x: x - 3, y: 0, width: 6, height: 6))
+                    ctx.fill(dot, with: .color(.white.opacity(facing)))   // white like the EQ's points
                 }
             }
         }
