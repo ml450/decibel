@@ -380,7 +380,7 @@ private struct EqualizerCard: View {
                 eq.setManual(next)
             }
             .frame(height: 150)
-            .padding(.top, 4)
+            .padding(.top, -6)   // the grid lines start just under the heading
         }
         // Always on: a curve set while the device is away is kept and sent when it's back.
     }
