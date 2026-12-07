@@ -271,6 +271,9 @@ enum SelfTest {
               && GameHub.bands([3, 3, 3, 3, 3, 3]).allSatisfy { $0 == 3 }
               && GameHub.eqPresets.allSatisfy { $0.gains.count == 6 }, six.map { String($0) }.joined(separator: " "))
 
+        check("beta versions", Updater.isNewer("3.2-beta", than: "3.1") && Updater.isNewer("3.2", than: "3.2-beta")
+              && !Updater.isNewer("3.1", than: "3.2-beta") && Updater.displayVersion("3.2-beta") == "3.2 beta",
+              "3.1 < 3.2 beta < 3.2")
         check("update versions", Updater.isNewer("1.1", than: "1.0") && Updater.isNewer("1.0.1", than: "1.0")
               && Updater.isNewer("1.10", than: "1.9") && !Updater.isNewer("1.0", than: "1.0.0")
               && !Updater.isNewer("0.9", than: "1.0"), "1.1 > 1.0, 1.0.1 > 1.0, 1.10 > 1.9, 1.0 = 1.0.0")

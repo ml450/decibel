@@ -23,10 +23,28 @@ final class Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    /// Betas are for testing before a release; installed copies only ever get finished versions.
-    /// Clears the settings the 2.8 betas kept for that.
+    /// Clears a setting the 2.8 betas kept.
     static func forgetBetaSettings() {
-        ["betaUpdates", "lastLaunchedVersion"].forEach(UserDefaults.standard.removeObject(forKey:))
+        UserDefaults.standard.removeObject(forKey: "lastLaunchedVersion")
+    }
+
+    /// Betas: one GitHub pre-release, tagged "beta", replaced by each new one (scripts/beta.sh), so they
+    /// never pile up as versions. Only Macs that opted in once get them, with no switch in the app:
+    /// `defaults write local.hearing.app betaUpdates -bool true`.
+    static var getsBetas: Bool { UserDefaults.standard.bool(forKey: "betaUpdates") }
+
+    /// The build number: commits on main, so every beta is higher than the one before.
+    var currentBuild: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
+
+    /// The beta's version and build, from version.txt next to its zip ("3.2-beta 412"); nil when there is none.
+    static func betaRelease() async -> (version: String, build: Int)? {
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases/download/beta/version.txt?t=\(Int(Date().timeIntervalSince1970))")!)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let parts = String(data: data, encoding: .utf8)?.split(whereSeparator: \.isWhitespace),
+              parts.count == 2, let build = Int(parts[1]) else { return nil }
+        return (String(parts[0]), build)
     }
 
     /// "2.8 beta 1" for "2.8-beta.1".
@@ -60,7 +78,13 @@ final class Updater {
         lastCheck = Date()
         do {
             let latest = try await Self.latestVersion()
-            if Self.isNewer(latest, than: currentVersion) {
+            // A beta is offered over the finished version only when it's ahead of it (and of this build).
+            let beta = Self.getsBetas ? await Self.betaRelease() : nil
+            if let beta, beta.build > currentBuild, !Self.isNewer(currentVersion, than: beta.version),
+               Self.isNewer(beta.version, than: latest) {
+                downloadURL = URL(string: "https://github.com/\(Self.repo)/releases/download/beta/\(Self.assetName)")
+                state = .available(version: beta.version)
+            } else if Self.isNewer(latest, than: currentVersion) {
                 downloadURL = URL(string: "https://github.com/\(Self.repo)/releases/download/v\(latest)/\(Self.assetName)")
                 state = .available(version: latest)
             } else {

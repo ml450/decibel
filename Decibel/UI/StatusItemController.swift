@@ -19,7 +19,9 @@ final class StatusItemController {
 
     private let icon = PassthroughImageView()
     private let label = PassthroughLabel(labelWithString: "")
-    private let iconWidth: CGFloat = 28
+    /// A beta has a small β after the ear, so it's plain which one is running.
+    private static let isBeta = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").contains("beta")
+    private let iconWidth: CGFloat = isBeta ? 36 : 28
     private let slide: CGFloat = 8
     private var visible = false
     private var keepBox = false
@@ -31,8 +33,8 @@ final class StatusItemController {
 
         let image = NSImage(systemSymbolName: "ear", accessibilityDescription: "Decibel")?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
-        image?.isTemplate = true
-        icon.image = image
+        icon.image = Self.isBeta ? image.map(Self.withBeta) : image
+        icon.image?.isTemplate = true
         icon.imageScaling = .scaleNone
         icon.frame = NSRect(x: button.bounds.width - iconWidth, y: 0, width: iconWidth, height: button.bounds.height)
         icon.autoresizingMask = [.height, .minXMargin]   // pinned to the right edge
@@ -43,6 +45,19 @@ final class StatusItemController {
         label.alignment = .right                            // the number always hugs the ear
         label.autoresizingMask = [.minXMargin]              // stays next to the ear as the item widens
         button.addSubview(label)
+    }
+
+    /// The ear with a small β beside it, low like a subscript, in one template image.
+    private static func withBeta(_ ear: NSImage) -> NSImage {
+        let beta = NSAttributedString(string: "β", attributes: [.font: NSFont.systemFont(ofSize: 10, weight: .bold),
+                                                                 .foregroundColor: NSColor.black])
+        let b = beta.size()
+        let size = NSSize(width: ear.size.width + 1.5 + b.width, height: max(ear.size.height, b.height))
+        return NSImage(size: size, flipped: false) { _ in
+            ear.draw(in: NSRect(x: 0, y: (size.height - ear.size.height) / 2, width: ear.size.width, height: ear.size.height))
+            beta.draw(at: NSPoint(x: ear.size.width + 1.5, y: -1))
+            return true
+        }
     }
 
     /// `text` nil = quiet (only the ear is shown).

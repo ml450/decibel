@@ -33,5 +33,7 @@ ditto -c -k --keepParent "$APP" build/Decibel.zip
 git diff --quiet || git commit -qam "Release $VERSION"
 git tag "v$VERSION"
 git push -q origin HEAD "v$VERSION"
+# A finished version takes over from the beta.
+[[ ${#BETA} -eq 0 ]] && { gh release delete beta --cleanup-tag -y 2>/dev/null || true; git tag -d beta 2>/dev/null || true; }
 gh release create "v$VERSION" build/Decibel.zip --title "$TITLE" --notes "$NOTES" "${BETA[@]}"
 echo "Released $TITLE"
