@@ -884,9 +884,7 @@ private struct DevicesCard: View {
                 }
                 // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
                 // still needs saying.
-                if model.bluetoothConnecting == p.uid {
-                    Text("Connecting…").font(.caption2).foregroundStyle(.secondary)
-                } else if model.bluetoothFailed == p.uid {
+                if model.bluetoothFailed == p.uid {
                     Text("Couldn't connect").font(.caption2).foregroundStyle(.secondary)
                 } else if p.hidden {
                     Text("Hidden").font(.caption2).foregroundStyle(.secondary)
@@ -928,7 +926,8 @@ private struct DevicesCard: View {
         }
         .frame(minHeight: 32)
         .contentShape(Rectangle())
-        .opacity(dimmed ? 0.45 : 1)
+        .opacity(dimmed && model.bluetoothConnecting != p.uid ? 0.45 : 1)
+        .animation(.easeOut(duration: 0.2), value: model.bluetoothConnecting)
     }
 
     /// Connected and not the one playing: a click plays through it.
@@ -1280,9 +1279,12 @@ private struct OutputIcon: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     let profile: DeviceProfile
+    /// While connecting, the accent fades in and out over the icon.
+    @State private var lit = false
 
     var body: some View {
         let inUse = profile.uid == model.device?.uid
+        let connecting = model.bluetoothConnecting == profile.uid
         Image(systemName: profile.symbol)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
@@ -1291,7 +1293,24 @@ private struct OutputIcon: View {
                 Circle().fill(inUse ? AnyShapeStyle(Theme.accent)
                                     : AnyShapeStyle(Color.primary.opacity(scheme == .dark ? 0.14 : 0.08)))
             }
+            .overlay {
+                if connecting {
+                    Image(systemName: profile.symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Theme.accent))
+                        .opacity(lit ? 1 : 0)
+                        .onAppear {
+                            lit = false
+                            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { lit = true }
+                        }
+                        .onDisappear { lit = false }
+                        .transition(.opacity)
+                }
+            }
             .animation(.easeOut(duration: 0.2), value: inUse)
+            .animation(.easeOut(duration: 0.2), value: connecting)
             .accessibilityHidden(true)
     }
 }
