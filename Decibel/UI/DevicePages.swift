@@ -630,34 +630,62 @@ private struct DeviceInfoView: View {
 }
 
 
-/// A popover-like bubble that stays inside the panel: Liquid Glass (material before macOS 26) in one
-/// outline with its arrow, which points up at the ⓘ (21 pt in from the card's right edge).
+/// A popover-like bubble that stays inside the panel, its arrow pointing up at the ⓘ (21 pt in from the
+/// card's right edge). On macOS 26 it's Liquid Glass: the box and the arrow are two glass shapes the
+/// system joins into one (a single path with an arrow left a crease in the glass where they meet).
+/// Before that, and in snapshots (which can't draw glass), it's the material in one outline.
 private struct InfoBubble<Content: View>: View {
     @ViewBuilder let content: Content
+    @Namespace private var glass
     static var width: CGFloat { 270 }
     static var arrow: CGFloat { 9 }
 
     var body: some View {
-        let shape = BubbleShape(arrowX: Self.width - 21, arrow: Self.arrow)
-        content
-            .padding(10)
-            .padding(.top, Self.arrow)   // the arrow is part of the shape, above the content
-            .frame(width: Self.width)
-            .modifier(BubbleGlass(shape: shape))
-            .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+        let box = content.padding(10).frame(width: Self.width)
+        Group {
+            if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
+                GlassEffectContainer(spacing: 0) {
+                    ZStack(alignment: .topTrailing) {
+                        // The arrow reaches a little into the box so the two read as one.
+                        Color.clear
+                            .frame(width: 30, height: Self.arrow + 8)
+                            .glassEffect(.regular, in: ArrowShape(arrow: Self.arrow))
+                            .glassEffectUnion(id: "bubble", namespace: glass)
+                            .padding(.trailing, 21 - 15)
+                        box
+                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .glassEffectUnion(id: "bubble", namespace: glass)
+                            .padding(.top, Self.arrow)
+                    }
+                }
+            } else {
+                let shape = BubbleShape(arrowX: Self.width - 21, arrow: Self.arrow)
+                box
+                    .padding(.top, Self.arrow)
+                    .background(shape.fill(.regularMaterial))
+                    .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+            }
+        }
+        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
     }
 }
 
-private struct BubbleGlass: ViewModifier {
-    let shape: BubbleShape
-    @ViewBuilder func body(content: Content) -> some View {
-        // ImageRenderer (snapshots) can't draw glass, so those get the material.
-        if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content
-                .background(shape.fill(.regularMaterial))
-                .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+/// The arrow alone: a smooth bump on a strip that continues down into the box.
+private struct ArrowShape: Shape {
+    let arrow: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let mid = rect.midX, half = rect.width / 2, top = rect.minY + arrow
+        return Path { p in
+            p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: rect.minX, y: top))
+            p.addCurve(to: CGPoint(x: mid, y: rect.minY),
+                       control1: CGPoint(x: mid - half * 0.45, y: top),
+                       control2: CGPoint(x: mid - half * 0.3, y: rect.minY))
+            p.addCurve(to: CGPoint(x: rect.maxX, y: top),
+                       control1: CGPoint(x: mid + half * 0.3, y: rect.minY),
+                       control2: CGPoint(x: mid + half * 0.45, y: top))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            p.closeSubpath()
         }
     }
 }
