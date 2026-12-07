@@ -52,12 +52,11 @@ struct DeviceEditPage: View {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
                 // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
                 // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
+                HStack(spacing: 12) {
                 HStack(spacing: 10) {
                     OutputIcon(profile: profile, size: 30)
                     name
                     Spacer(minLength: 8)
-                    // What it plays at right now; a device that isn't playing shows nothing here.
-                    if model.device?.uid == profile.uid { HeaderLevel() }
                 }
                 .frame(minHeight: 32)
                 .padding(.horizontal, 9)
@@ -75,6 +74,9 @@ struct DeviceEditPage: View {
                     if profile.customName != nil {
                         Button("Use “\(profile.name)”") { profile.customName = nil }
                     }
+                }
+                // What it plays at right now, beside the card; a device that isn't playing shows nothing here.
+                if model.device?.uid == profile.uid { HeaderLevel().padding(.trailing, 4) }
                 }
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
@@ -251,7 +253,7 @@ struct DeviceEditPage: View {
 }
 
 /// A bare symbol: grey, brighter under the pointer, dimmer while pressed.
-private struct IconButton: ButtonStyle {
+struct IconButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         IconButtonBody(configuration: configuration)
     }
@@ -435,7 +437,7 @@ private struct EQCurve: View {
                     endPoint: UnitPoint(x: 0.5, y: (plot.height - 4) / max(1, geo.size.height))))
                 .mask {
                     if let first = pts.first, let last = pts.last {
-                        Rectangle().frame(width: max(0, last.x - first.x - 1.6))
+                        Rectangle().frame(width: max(0, last.x - first.x - 0.6))   // tucks just under the lines, no hairline gap
                             .position(x: (first.x + last.x) / 2, y: plot.height / 2)
                     }
                 }

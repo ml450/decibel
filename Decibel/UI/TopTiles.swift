@@ -5,8 +5,31 @@ import SwiftUI
 /// Takes the place of the device icon in both the tile and the wide header.
 struct LiveLevel: View {
     @Environment(AppModel.self) private var model
+    /// Over the level, a mute button shows up on the right (the tile has no speaker icon of its own).
+    @State private var hovering = false
 
     var body: some View {
+        HStack(spacing: 0) {
+            level
+            Spacer(minLength: 6)
+            if hovering && model.volume.hasControl && !model.isSnapshot {
+                Button { model.toggleMute() } label: {
+                    VolumeIcon(volume: model.volume, size: 15, style: .primary)
+                        .frame(width: 28, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(IconButton())
+                .accessibilityLabel(model.volume.muted ? "Unmute" : "Mute")
+                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .frame(height: NowPlayingTile.topRow, alignment: .leading)   // same height as the album cover next to it
+    }
+
+    private var level: some View {
         Group {
             if let spl = model.liveSPL {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -23,7 +46,6 @@ struct LiveLevel: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .frame(height: NowPlayingTile.topRow, alignment: .leading)   // same height as the album cover next to it
     }
 }
 
