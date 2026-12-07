@@ -534,13 +534,13 @@ private struct EQCurve: View {
             let pts = points(in: plot)
             let curve = Self.curve(through: pts)
             ZStack(alignment: .topLeading) {
-                // Grid: a faint line per band and 0 dB across.
+                // Grid: a faint line per band and 0 dB across, as thick as the Offset wheel's big ticks.
                 Path { p in
                     for pt in pts { p.move(to: CGPoint(x: pt.x, y: 4)); p.addLine(to: CGPoint(x: pt.x, y: plot.height - 4)) }
                 }
-                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                .stroke(Color.primary.opacity(0.06), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 Path { p in p.move(to: CGPoint(x: 0, y: plot.height / 2)); p.addLine(to: CGPoint(x: plot.width, y: plot.height / 2)) }
-                    .stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                    .stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 // The colour under the line, down to the bottom.
                 Path { p in
                     p.addPath(curve)
