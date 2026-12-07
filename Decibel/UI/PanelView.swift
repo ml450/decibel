@@ -741,7 +741,6 @@ private struct DevicesCard: View {
     @State private var menuRow: String?
     /// How wide each row's right side (dB, time, ›) is: the hover divider sits left of the widest, so it
     /// lines up through every row.
-    @State private var infoWidths: [String: CGFloat] = [:]
     /// The row whose right side is under the pointer: its › takes the accent colour, the way to its page.
     @State private var infoRow: String?
     @State private var rightClicks = RightClickWatcher()
@@ -794,7 +793,7 @@ private struct DevicesCard: View {
                 } else {
                     // Like the Sound menu: click a device to play through it. Bluetooth ones also connect
                     // (paired, not connected) and disconnect (the one playing). Anything else opens its
-                    // page; so does the right side (dB, time, ›).
+                    // page; so does the ⓘ on the right.
                     Button {
                         if switchable(p) { useOutput(p) }
                         else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
@@ -806,7 +805,7 @@ private struct DevicesCard: View {
                     .buttonStyle(.plain)
                     .background {
                         if menuRow == p.uid || hoveredRow == p.uid {
-                            highlight(divider: clickable(p))
+                            highlight
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
@@ -905,25 +904,21 @@ private struct DevicesCard: View {
             } else {
                 Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
             }
-            // Coloured when a click goes to the page: over the right side, or anywhere on a row that is
-            // only that (the one playing, ones not connected).
-            // Keyed to the right part's own hover, so the row's hover flickering at the boundary can't blink it.
-            let toPage = renaming != p.uid && (infoRow == p.uid || (!clickable(p) && hoveredRow == p.uid))
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                .foregroundStyle(toPage ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
+            // Like Apple's ⓘ: the way to the device's page, on its own, so the rest of the row is free
+            // to play through, connect or disconnect it, and the name can run long.
+            Image(systemName: "info.circle")
+                .font(.system(size: 15))
+                .foregroundStyle(infoRow == p.uid && renaming != p.uid ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .frame(width: 22, height: 22)
+                .contentShape(Circle())
+                .onHover { inside in
+                    if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
+                }
+                .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
+                                     including: renaming == p.uid ? .subviews : .all)
+                .accessibilityLabel("Details")
+                .accessibilityAddTraits(.isButton)
             }
-            // Measured before it's widened, so the width it reports never feeds back into itself.
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
-                if infoWidths[p.uid] != w { infoWidths[p.uid] = w }
-            }
-            // As wide in every row: from the divider to the edge, the way to the device's page.
-            .frame(minWidth: infoPartWidth, alignment: .trailing)
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
-            }
-            .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
-                                 including: renaming == p.uid ? .subviews : .all)
         }
         .frame(minHeight: 32)
         .contentShape(Rectangle())
@@ -945,24 +940,11 @@ private struct DevicesCard: View {
     }
 
     /// The hover highlight: a soft grey like the tabs' hover pill, as tall as the row and 9 pt either side,
-    /// measured off the Sound menu. Where the row is two buttons (play through it; its page), a white line
-    /// splits them at the edge of the right part, in the same place in every row.
-    /// The right part of every row, divider to edge: the widest dB/time/› plus room to aim for.
-    private var infoPartWidth: CGFloat { (infoWidths.values.max() ?? 0) + 58 }
-
-    private func highlight(divider: Bool) -> some View {
-        ZStack(alignment: .trailing) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                .padding(.horizontal, -9)
-            if divider {
-                // Top to bottom of the highlight, so it splits it in two.
-                Rectangle()
-                    .fill(Color.white.opacity(scheme == .dark ? 0.55 : 0.95))
-                    .frame(width: 1)
-                    .padding(.trailing, infoPartWidth - 0.5)
-            }
-        }
+    /// measured off the Sound menu.
+    private var highlight: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+            .padding(.horizontal, -9)
     }
 
     /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
