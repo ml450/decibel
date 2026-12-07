@@ -197,9 +197,10 @@ struct NowPlayingTile: View {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
                 ZStack {
-                    Rectangle().fill(idle ? AnyShapeStyle(Color.secondary.opacity(0.18)) : AnyShapeStyle(Theme.accent.gradient))
+                    // Grey while the cover loads (or there's none), a touch brighter than when nothing plays.
+                    Rectangle().fill(Color.secondary.opacity(idle ? 0.18 : 0.26))
                     Image(systemName: "music.note").font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(idle ? Color.secondary : Color.white)
+                        .foregroundStyle(idle ? Color.secondary : Color.primary.opacity(0.7))
                 }
             }
         }
