@@ -117,8 +117,8 @@ struct LoudnessTab: View {
             Card {
                 // Target and source live in the card they set; the ? is in its corner.
                 VStack(alignment: .leading, spacing: 0) {
-                    TargetValue()
                     if model.canPickLoudnessSource { SourceMenu() }
+                    TargetValue()
                 }
                 Spacer(minLength: 8)
                 Group {
@@ -403,15 +403,15 @@ private struct MenuLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-            Text(title).foregroundStyle(dimmed ? .secondary : .primary)
-            if let detail { Text(detail).foregroundStyle(.secondary) }
-            if chevron {
+            if chevron {   // leading, so the title lines up with the target below
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 1)
+                    .padding(.trailing, 1)
             }
+            if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
+            Text(title).foregroundStyle(dimmed ? .secondary : .primary)
+            if let detail { Text(detail).foregroundStyle(.secondary) }
         }
         .font(.system(size: 15))
         .lineLimit(1)
