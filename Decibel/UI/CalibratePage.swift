@@ -75,9 +75,9 @@ struct CalibratePage: View {
             VStack(spacing: 10) {
                 DeviceIcon(symbol: "headphones", size: 64)
                     .padding(.bottom, 4)
-                Text(all.isEmpty ? "No headsets connected" : "One more headset")
+                Text("Connect two headsets")
                     .font(.system(size: 16, weight: .semibold))
-                Text("Connect two headsets: one you trust, and one to calibrate against it.")
+                Text("One that sounds right, and one to match it.")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
