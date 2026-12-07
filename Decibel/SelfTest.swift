@@ -324,6 +324,11 @@ enum SelfTest {
               && !SoftwareEQ.isFor(name: "WH-1000XM5", transport: .bluetooth, speakers: false),
               "speakers, AirPods, Bose; not Sony")
 
+        let profilerJSON = #"{"SPBluetoothDataType":[{"device_not_connected":[{"WH-1000XM5":{"device_address":"80:99:E7:1C:41:62","device_firmwareVersion":"2.5.1","device_minorType":"Headset"}}]}]}"#
+        let details = DeviceDetails.parse(Data(profilerJSON.utf8), address: "80:99:e7:1c:41:62")
+        check("Bluetooth details", details?.firmware == "2.5.1" && details?.type == "Headset",
+              "\(details?.type ?? "-") \(details?.firmware ?? "-")")
+
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0
     }

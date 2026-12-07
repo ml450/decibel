@@ -38,6 +38,8 @@ struct DeviceEditPage: View {
     @State private var nameHovered = false
     @State private var clickAway = EventWatcher()
     @State private var headerHovered = false
+    @State private var showInfo = false
+    @State private var infoHovered = false
     @Environment(\.colorScheme) private var scheme
 
     init(profile: DeviceProfile) {
@@ -57,6 +59,8 @@ struct DeviceEditPage: View {
                     OutputIcon(profile: profile, size: 30)
                     name
                     Spacer(minLength: 8)
+                    // What the Bluetooth menu's ⓘ shows: name, type, firmware (the Mac: its macOS).
+                    infoButton
                 }
                 .frame(minHeight: 32)
                 .padding(.horizontal, 9)
@@ -204,6 +208,22 @@ struct DeviceEditPage: View {
     }
 
     /// Does a click on the card do something? (Bluetooth: connect or disconnect; else: play through it.)
+    private var infoButton: some View {
+        Button { showInfo.toggle() } label: {
+            Image(systemName: "info.circle").font(.system(size: 15))
+                .foregroundStyle(infoHovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .frame(width: 24, height: 24)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { infoHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: infoHovered)
+        .accessibilityLabel("Details")
+        .popover(isPresented: $showInfo, arrowEdge: .bottom) {
+            DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn)
+        }
+    }
+
     private var toggles: Bool {
         model.canConnect(profile.uid) || model.canDisconnect(profile.uid) || model.canSwitch(to: profile.uid)
     }
@@ -595,4 +615,49 @@ private struct ImpedanceMenu: View {
 
     private static func number(_ z: Double) -> String { z == z.rounded() ? "\(Int(z))" : Format.wheelValue(z) }
     private static func label(_ z: Double) -> String { "\(number(z)) Ω" }
+}
+
+
+/// A device's details, as the Bluetooth menu's ⓘ shows them: its name, what kind it is and its firmware.
+/// The Mac's own outputs have no firmware to speak of, so they show the macOS it runs.
+private struct DeviceInfoView: View {
+    let profile: DeviceProfile
+    let isMac: Bool
+    @State private var details: DeviceDetails.Bluetooth?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            group([("Name", profile.displayName)])
+            if isMac {
+                group([("macOS", DeviceDetails.macOS)])
+            } else {
+                group([("Device Type", details?.type ?? profile.kind.label)]
+                      + (details?.firmware.map { [("Version", $0)] } ?? []))
+            }
+        }
+        .padding(14)
+        .frame(width: 300)
+        .task {
+            guard !isMac, profile.transport == .bluetooth,
+                  let address = AppModel.bluetoothAddress(profile.uid) else { return }
+            details = await DeviceDetails.bluetooth(address: address)
+        }
+    }
+
+    private func group(_ rows: [(String, String)]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                if i > 0 { Divider().padding(.horizontal, 12) }
+                HStack {
+                    Text(row.0)
+                    Spacer(minLength: 12)
+                    Text(row.1).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 34)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+    }
 }

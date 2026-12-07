@@ -347,17 +347,14 @@ struct LevelsCard: View {
             .transition(.push(from: lastStep < 0 ? .leading : .trailing))
             // Clip the slide to the chart, but keep the 12 pt below it so hovering there still works.
             .padding(.bottom, 12).clipped().padding(.bottom, -12)
-            .onHover { inside in
-                if inside {
-                    startScrolling()
-                } else {
-                    scroller.stop()
-                }
-            }
             .onDisappear {
                 scroller.stop()
                 endHold()
             }
+        }
+        // Swipes page anywhere on the card, not only over the bars.
+        .onHover { inside in
+            if inside { startScrolling() } else { scroller.stop() }
         }
         .onChange(of: selection) {
             let start = selection.flatMap { date -> Date? in
@@ -793,7 +790,7 @@ private struct DevicesCard: View {
                 } else {
                     // Like the Sound menu: click a device to play through it. Bluetooth ones also connect
                     // (paired, not connected) and disconnect (the one playing). Only the ⓘ opens its page;
-                    // a row that can't do any of that doesn't react at all.
+                    // a row that can't do any of that still lights up under the pointer, like the rest.
                     Button {
                         if switchable(p) { useOutput(p) }
                         else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
@@ -803,7 +800,7 @@ private struct DevicesCard: View {
                     }
                     .buttonStyle(.plain)
                     .background {
-                        if menuRow == p.uid || (hoveredRow == p.uid && clickable(p)) {
+                        if menuRow == p.uid || hoveredRow == p.uid {
                             highlight
                         }
                     }
