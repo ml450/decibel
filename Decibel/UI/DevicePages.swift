@@ -654,7 +654,7 @@ private struct DeviceInfoView: View {
 
 /// A popover-like bubble that stays inside the panel, its arrow pointing up at the ⓘ (21 pt in from the
 /// card's right edge), in one outline with the arrow.
-private struct InfoBubble<Content: View>: View {
+struct InfoBubble<Content: View>: View {
     @ViewBuilder let content: Content
     static var width: CGFloat { 270 }
     static var arrow: CGFloat { 9 }
@@ -672,7 +672,7 @@ private struct InfoBubble<Content: View>: View {
 
 /// Liquid Glass in the bubble's outline (macOS 26); before that, and in snapshots, which can't draw glass,
 /// frosted material with a light rim.
-private struct BubbleGlass: ViewModifier {
+struct BubbleGlass: ViewModifier {
     let shape: BubbleShape
     @ViewBuilder func body(content: Content) -> some View {
         if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
@@ -687,7 +687,7 @@ private struct BubbleGlass: ViewModifier {
 }
 
 /// A rounded rectangle with an arrow on its top edge, as one outline (so glass and borders follow both).
-private struct BubbleShape: Shape {
+struct BubbleShape: Shape {
     let arrowX: CGFloat
     let arrow: CGFloat
 

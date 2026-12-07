@@ -113,6 +113,7 @@ struct CalibratePage: View {
             .padding([.horizontal, .bottom], 8)   // the step cards sit in the card like rows in a list
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: emptyTop == nil ? .center : .top)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(alignment: .topTrailing) { WhyCalibrate() }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelView.tabsSpace)).minY } action: { cardTop = $0 }
         } else {
             let ref = all.first { $0.uid == referenceUID } ?? all[0]
@@ -659,5 +660,62 @@ private struct IntroStep<Detail: View>: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.05)))
+    }
+}
+
+/// The ? in the intro's top-right corner: why calibrate at all, in a bubble like the device page's ⓘ.
+/// A click anywhere else closes it.
+private struct WhyCalibrate: View {
+    @State private var open = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("why")
+    @State private var buttonHovered = false
+    @State private var bubbleHovered = false
+    @State private var clickMonitor: Any?
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: "questionmark.circle").font(.system(size: 15))
+                .foregroundStyle(buttonHovered || open ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .frame(width: 24, height: 24)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { buttonHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: buttonHovered)
+        .accessibilityLabel("Why calibrate?")
+        // Centred 21 pt from the card's right edge, where the bubble's arrow points.
+        .padding(.top, 9)
+        .padding(.trailing, 9)
+        .overlay(alignment: .topTrailing) {
+            if open {
+                InfoBubble {
+                    Text("Decibel works out dB from the volume and each headset’s offset. Calibrating sets the offset by ear, against a headset that’s already right, so its numbers hold.")
+                        .font(.system(size: 13))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .onHover { bubbleHovered = $0 }
+                .offset(y: 9 + 24 + 1)
+                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
+            }
+        }
+        .animation(.snappy(duration: 0.22), value: open)
+        .onChange(of: open) { _, now in now ? watch() : unwatch() }
+        .onDisappear(perform: unwatch)
+    }
+
+    private func watch() {
+        unwatch()
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            if buttonHovered || bubbleHovered { return event }
+            open = false
+            return nil
+        }
+    }
+
+    private func unwatch() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
     }
 }
