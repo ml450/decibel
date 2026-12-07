@@ -12,7 +12,7 @@ struct LiveLevel: View {
     @State private var hoverBegan = Date()
 
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot }
-    private var nervous: Bool { hovering && canMute && model.liveSPL != nil }
+    private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted) }
 
     var body: some View {
         TimelineView(.animation(paused: !nervous)) { timeline in
