@@ -380,111 +380,246 @@ private struct VolumeCaption: View {
 }
 
 /// The Arctis Nova Pro Omni's base station: its state and the volume keys.
-/// The GameHub's own EQ: ten bands, ±10 dB in half-dB steps, filtered in the box (no delay).
-/// Drag a band; double-click it for 0 dB. Reset puts all ten back to flat.
+/// The GameHub's own EQ (filtered in the box, so no delay): a curve through ten points you drag, a preset
+/// menu (Manual is your own curve), and Save to keep the curve under a name.
 private struct EqualizerCard: View {
     @Environment(AppModel.self) private var model
-    @State private var gains: [Double] = []
+    @State private var naming = false
 
     var body: some View {
         let hub = model.gameHub
-        let current = gains.isEmpty ? (hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count)) : gains
-        let flat = current.allSatisfy { $0 == 0 }
+        let gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count)
+        let manual = hub.eqPreset == nil
+        let flat = gains.allSatisfy { $0 == 0 }
         Card {
             Text("Equalizer").font(Theme.cardHeading).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .trailing) {
-                    if !flat {
-                        Button { update(Array(repeating: 0, count: current.count)) } label: {
-                            Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
-                                .frame(width: 28, height: 26)
+                // Hangs from the card's top padding, as far from the top as from the right, like Offset's.
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 6) {
+                        if naming {
+                            PresetNameField { name in
+                                naming = false
+                                if let name { hub.saveEQPreset(named: name) }
+                            }
+                        } else {
+                            if manual && !flat {
+                                Button { hub.setManual(eq: Array(repeating: 0, count: gains.count)) } label: {
+                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
+                                        .frame(width: 28, height: 26)
+                                }
+                                .buttonStyle(IconButton())
+                                .accessibilityLabel("Reset")
+                                Button("Save") { naming = true }
+                                    .buttonStyle(IconButton())
+                                    .font(.system(size: 13, weight: .semibold))
+                            }
+                            EQPresetMenu()
                         }
-                        .buttonStyle(IconButton())
-                        .offset(x: 7)
-                        .accessibilityLabel("Flat")
-                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
                     }
+                    .animation(.snappy(duration: 0.2), value: naming)
+                    .animation(.snappy(duration: 0.2), value: manual && !flat)
                 }
-                .animation(.snappy(duration: 0.2), value: flat)
-            HStack(spacing: 0) {
-                ForEach(Array(GameHub.eqFrequencies.enumerated()), id: \.offset) { i, hz in
-                    EQBand(frequency: hz, gain: current[i]) { value in
-                        var next = current
-                        next[i] = value
-                        update(next)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
+            EQCurve(gains: gains) { i, value in
+                var next = gains
+                next[i] = value
+                hub.setManual(eq: next)
             }
-            .frame(height: 140)
-            .padding(.top, 4)
+            .frame(height: 150)
+            .padding(.top, 18)
         }
         .disabled(hub.state == .absent)
         .opacity(hub.state == .absent ? 0.5 : 1)
-        .onAppear { gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count) }
-    }
-
-    private func update(_ next: [Double]) {
-        gains = next
-        model.gameHub.set(eq: next)
     }
 }
 
-/// One band: a thin track with 0 dB in the middle, the accent filling from there to the knob.
-private struct EQBand: View {
-    let frequency: Int
-    let gain: Double
-    let change: (Double) -> Void
-    @State private var hovering = false
-    @State private var dragging = false
+/// "Manual ⌃⌄": your own curve, the ones you saved, then the built-in presets. A saved one that's on can
+/// be deleted from here.
+private struct EQPresetMenu: View {
+    @Environment(AppModel.self) private var model
+    @State private var frame: CGRect = .zero
 
     var body: some View {
-        VStack(spacing: 6) {
-            // The value, while it's being looked at or moved.
-            Text(gain == 0 ? "0" : String(format: "%+.1f", gain).replacingOccurrences(of: ".0", with: ""))
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .opacity(hovering || dragging ? 1 : 0)
-            GeometryReader { geo in
-                let h = geo.size.height, mid = h / 2
-                let y = mid - CGFloat(gain / GameHub.eqRange.upperBound) * mid
-                ZStack(alignment: .top) {
-                    Capsule().fill(Color.secondary.opacity(0.25)).frame(width: 4)
-                    Rectangle().fill(Color.secondary.opacity(0.5)).frame(width: 10, height: 1).offset(y: mid - 0.5)
-                    Capsule().fill(Theme.accent)
-                        .frame(width: 4, height: max(4, abs(y - mid) + 2))
-                        .offset(y: min(y, mid) - 1)
-                    Circle()
-                        .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))
-                        .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 0.5))
-                        .shadow(color: .black.opacity(0.35), radius: 1.5, y: 0.5)
-                        .frame(width: 13, height: 13)
-                        .scaleEffect(hovering || dragging ? 1.15 : 1)
-                        .offset(y: y - 6.5)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { g in
-                        dragging = true
-                        let raw = (mid - g.location.y) / mid * GameHub.eqRange.upperBound
-                        let value = min(GameHub.eqRange.upperBound, max(GameHub.eqRange.lowerBound, (raw * 2).rounded() / 2))
-                        if value != gain { change(value) }
-                    }
-                    .onEnded { _ in dragging = false })
-                .simultaneousGesture(TapGesture(count: 2).onEnded { change(0) })
+        let hub = model.gameHub
+        Button { show() } label: {
+            PillLabel(title: hub.eqPreset ?? "Manual", weight: .semibold)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel("Preset: \(hub.eqPreset ?? "Manual")")
+    }
+
+    private func show() {
+        let hub = model.gameHub
+        let menu = NSMenu()
+        func add(_ title: String, _ name: String?) {
+            let item = ClosureMenuItem(title) { withAnimation(.smooth(duration: 0.3)) { hub.choose(eqPreset: name) } }
+            item.state = hub.eqPreset == name ? .on : .off
+            menu.addItem(item)
+        }
+        add("Manual", nil)
+        for p in hub.eqSaved { add(p.name, p.name) }
+        for p in GameHub.eqPresets { add(p.name, p.name) }
+        if let on = hub.eqPreset, hub.isSaved(on) {
+            let delete = ClosureMenuItem("Delete “\(on)”") { withAnimation(.smooth(duration: 0.3)) { hub.deleteEQPreset(named: on) } }
+            delete.attributedTitle = NSAttributedString(string: delete.title, attributes: [
+                .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0)])
+            menu.addItem(delete)
+        }
+        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
+    }
+}
+
+/// Names a curve to save: Return or a click elsewhere saves it, Escape doesn't.
+private struct PresetNameField: View {
+    let done: (String?) -> Void
+    @State private var text = ""
+    @State private var hovered = false
+    @State private var clickAway = EventWatcher()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Pill {
+            TextField("", text: $text, prompt: Text("Preset name"))
+                .textFieldStyle(.plain)
+                .frame(width: 110)
+                .focused($focused)
+                .onSubmit { finish(save: true) }
+                .onExitCommand { finish(save: false) }
+        }
+        .fontWeight(.semibold)
+        .fixedSize()
+        .onHover { hovered = $0 }
+        .onAppear {
+            focused = true
+            clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
+                if !hovered { DispatchQueue.main.async { finish(save: true) } }
+                return event
             }
-            Text(frequency >= 1000 ? "\(frequency / 1000)k" : "\(frequency)")
-                .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
         }
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering || dragging)
-        .accessibilityElement()
-        .accessibilityLabel("\(frequency) Hz")
-        .accessibilityValue("\(gain) dB")
-        .accessibilityAdjustableAction { direction in
-            change(min(10, max(-10, gain + (direction == .increment ? 0.5 : -0.5))))
+        .onDisappear { clickAway.stop() }
+    }
+
+    private func finish(save: Bool) {
+        clickAway.stop()
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        done(save && !name.isEmpty ? name : nil)
+    }
+}
+
+/// The curve: a smooth line through the ten bands with the colour under it, like a music app's EQ.
+/// Drag near a point to move it (half-dB steps, ±10 dB); double-click one for 0 dB.
+private struct EQCurve: View {
+    let gains: [Double]
+    let change: (Int, Double) -> Void
+    @State private var active: Int?
+    @State private var hovered: Int?
+    @Environment(\.colorScheme) private var scheme
+
+    private static let inset: CGFloat = 10
+    private static let labelHeight: CGFloat = 16
+
+    var body: some View {
+        GeometryReader { geo in
+            let plot = CGSize(width: geo.size.width, height: geo.size.height - Self.labelHeight)
+            let pts = points(in: plot)
+            let curve = Self.curve(through: pts)
+            ZStack(alignment: .topLeading) {
+                // Grid: a faint line per band and 0 dB across.
+                Path { p in
+                    for pt in pts { p.move(to: CGPoint(x: pt.x, y: 4)); p.addLine(to: CGPoint(x: pt.x, y: plot.height - 4)) }
+                }
+                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                Path { p in p.move(to: CGPoint(x: 0, y: plot.height / 2)); p.addLine(to: CGPoint(x: plot.width, y: plot.height / 2)) }
+                    .stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                // The colour under the line, down to the bottom.
+                Path { p in
+                    p.addPath(curve)
+                    if let last = pts.last, let first = pts.first {
+                        p.addLine(to: CGPoint(x: last.x, y: plot.height))
+                        p.addLine(to: CGPoint(x: first.x, y: plot.height))
+                        p.closeSubpath()
+                    }
+                }
+                .fill(Theme.accent.opacity(scheme == .dark ? 0.22 : 0.16))
+                curve.stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                ForEach(pts.indices, id: \.self) { i in
+                    let on = active == i || hovered == i
+                    Circle().fill(.white)
+                        .shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5)
+                        .frame(width: 10, height: 10)
+                        .scaleEffect(on ? 1.3 : 1)
+                        .position(pts[i])
+                    if on {
+                        Text(Self.label(gains[i]))
+                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                            .position(x: pts[i].x, y: max(6, pts[i].y - 15))
+                    }
+                    Text(GameHub.eqFrequencies[i] >= 1000 ? "\(GameHub.eqFrequencies[i] / 1000)k" : "\(GameHub.eqFrequencies[i])")
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+                        .fixedSize()
+                        .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
+                }
+            }
+            .animation(.easeOut(duration: 0.12), value: hovered)
+            .animation(.easeOut(duration: 0.12), value: active)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p): hovered = nearest(p.x, pts)
+                case .ended: hovered = nil
+                }
+            }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { g in
+                    let i = active ?? nearest(g.startLocation.x, pts)
+                    active = i
+                    let mid = plot.height / 2, span = mid - Self.inset
+                    let raw = (mid - g.location.y) / span * GameHub.eqRange.upperBound
+                    let value = min(GameHub.eqRange.upperBound, max(GameHub.eqRange.lowerBound, (raw * 2).rounded() / 2))
+                    if value != gains[i] { change(i, value) }
+                }
+                .onEnded { _ in active = nil })
+            .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { e in change(nearest(e.location.x, pts), 0) })
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Equalizer")
+    }
+
+    private func points(in size: CGSize) -> [CGPoint] {
+        let n = gains.count, mid = size.height / 2, span = mid - Self.inset
+        let step = (size.width - 2 * Self.inset) / CGFloat(max(1, n - 1))
+        return gains.enumerated().map { i, g in
+            CGPoint(x: Self.inset + CGFloat(i) * step, y: mid - CGFloat(g / GameHub.eqRange.upperBound) * span)
+        }
+    }
+
+    private func nearest(_ x: CGFloat, _ pts: [CGPoint]) -> Int {
+        pts.indices.min { abs(pts[$0].x - x) < abs(pts[$1].x - x) } ?? 0
+    }
+
+    /// Catmull-Rom through the points, as cubic Béziers.
+    static func curve(through pts: [CGPoint]) -> Path {
+        Path { p in
+            guard let first = pts.first else { return }
+            p.move(to: first)
+            for i in 0..<(pts.count - 1) {
+                let p0 = pts[max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(i + 2, pts.count - 1)]
+                let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+                let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+                p.addCurve(to: p2, control1: c1, control2: c2)
+            }
+        }
+    }
+
+    static func label(_ g: Double) -> String {
+        g == 0 ? "0 dB" : (g > 0 ? "+" : "−") + Format.wheelValue(abs(g)) + " dB"
     }
 }
 

@@ -72,7 +72,7 @@ final class GameHub {
         state = .ready
         attenuation = 20
         everSeen = true
-        eq = [4, 3, 1.5, 0, -1, -1, 0, 1.5, 2.5, 2]
+        eq = [6, 3.5, -2.5, -1, 3.5, 4, 1, -3, -1.5, 0.5]
     }
 
     // MARK: Start
@@ -196,6 +196,90 @@ final class GameHub {
     /// dB per band, half-dB steps; nil until set here (the box keeps whatever it had).
     private(set) var eq: [Double]? = UserDefaults.standard.array(forKey: "gameHubEQ") as? [Double]
     @ObservationIgnored private var eqWork: DispatchWorkItem?
+    /// The preset picked, by name; nil is Manual, your own curve.
+    private(set) var eqPreset: String? = UserDefaults.standard.string(forKey: "gameHubEQPreset")
+    /// Your own curve, kept while a preset is on so Manual brings it back.
+    private(set) var eqManual: [Double]? = UserDefaults.standard.array(forKey: "gameHubEQManual") as? [Double]
+
+    /// The classic ten-band presets (32 Hz … 16 kHz, the same bands as the box), rounded to half a dB.
+    nonisolated static let eqPresets: [(name: String, gains: [Double])] = [
+        ("Flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ("Acoustic", [5, 5, 4, 1, 2, 1.5, 3.5, 4, 3.5, 2]),
+        ("Bass booster", [5.5, 4.5, 3.5, 2.5, 1.5, 0, 0, 0, 0, 0]),
+        ("Bass reducer", [-5.5, -4.5, -3.5, -2.5, -1.5, 0, 0, 0, 0, 0]),
+        ("Classical", [4.5, 3.5, 3, 2.5, -1.5, -1.5, 0, 2, 3, 3.5]),
+        ("Dance", [3.5, 6.5, 5, 0, 2, 3.5, 5, 4.5, 3.5, 0]),
+        ("Deep", [5, 3.5, 1.5, 1, 3, 2.5, 1.5, -2, -3.5, -4.5]),
+        ("Electronic", [4, 4, 1, 0, -2, 2, 1, 1, 4, 5]),
+        ("Hip-hop", [5, 4, 1.5, 3, -1, -1, 1.5, -1, 2, 3]),
+        ("Jazz", [4, 3, 1.5, 2, -1.5, -1.5, 0, 1.5, 3, 3.5]),
+        ("Latin", [4.5, 3, 0, 0, -1.5, -1.5, -1.5, 0, 3, 4.5]),
+        ("Loudness", [6, 4, 0, 0, -2, 0, -1, -5, 5, 1]),
+        ("Lounge", [-3, -1.5, -0.5, 1.5, 4, 2.5, 0, -1.5, 2, 1]),
+        ("Piano", [3, 2, 0, 2.5, 3, 1.5, 3.5, 4.5, 3, 3.5]),
+        ("Pop", [-1.5, -1, 0, 2, 4, 4, 2, 0, -1, -1.5]),
+        ("R&B", [2.5, 7, 5.5, 1.5, -2, -1.5, 2.5, 2.5, 3, 3.5]),
+        ("Rock", [5, 4, 3, 1.5, -0.5, -1, 0.5, 2.5, 3.5, 4.5]),
+        ("Small speakers", [5.5, 4.5, 3.5, 2.5, 1.5, 0, -1.5, -2.5, -3.5, -4.5]),
+        ("Spoken word", [-3.5, -0.5, 0, 0.5, 3.5, 4.5, 5, 4.5, 2.5, 0]),
+        ("Treble booster", [0, 0, 0, 0, 0, 1.5, 2.5, 3.5, 4.5, 5.5]),
+        ("Treble reducer", [0, 0, 0, 0, 0, -1.5, -2.5, -3.5, -4.5, -5.5]),
+        ("Vocal booster", [-1.5, -3, -3, 1.5, 3.5, 3.5, 3, 1.5, 0, -1.5]),
+    ]
+
+    /// Curves you saved, by name, in the order saved.
+    private(set) var eqSaved: [(name: String, gains: [Double])] = GameHub.loadSaved()
+
+    private static func loadSaved() -> [(name: String, gains: [Double])] {
+        let list = UserDefaults.standard.array(forKey: "gameHubEQSaved") as? [[String: Any]] ?? []
+        return list.compactMap { d in
+            guard let name = d["name"] as? String, let gains = d["gains"] as? [Double] else { return nil }
+            return (name, gains)
+        }
+    }
+
+    private func storeSaved() {
+        UserDefaults.standard.set(eqSaved.map { ["name": $0.name, "gains": $0.gains] as [String: Any] }, forKey: "gameHubEQSaved")
+    }
+
+    /// Saves what's playing under a name (replacing one of that name) and picks it.
+    func saveEQPreset(named raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let eq else { return }
+        if let i = eqSaved.firstIndex(where: { $0.name == name }) { eqSaved[i].gains = eq } else { eqSaved.append((name, eq)) }
+        storeSaved()
+        eqPreset = name
+        UserDefaults.standard.set(name, forKey: "gameHubEQPreset")
+    }
+
+    /// Forgets a saved curve; if it was on, back to Manual.
+    func deleteEQPreset(named name: String) {
+        eqSaved.removeAll { $0.name == name }
+        storeSaved()
+        if eqPreset == name { choose(eqPreset: nil) }
+    }
+
+    func isSaved(_ name: String) -> Bool { eqSaved.contains { $0.name == name } }
+
+    /// Picks a preset (saved or built in), or Manual (nil): your own curve as you left it.
+    func choose(eqPreset name: String?) {
+        eqPreset = name
+        UserDefaults.standard.set(name, forKey: "gameHubEQPreset")
+        let flat = [Double](repeating: 0, count: Self.eqFrequencies.count)
+        let gains = name.flatMap { n in (eqSaved + Self.eqPresets).first { $0.name == n }?.gains } ?? eqManual ?? flat
+        set(eq: gains)
+    }
+
+    /// Your own curve: a drag starts from what's playing, so moving one point of a preset keeps the rest.
+    func setManual(eq gains: [Double]) {
+        if eqPreset != nil {
+            eqPreset = nil
+            UserDefaults.standard.removeObject(forKey: "gameHubEQPreset")
+        }
+        eqManual = gains
+        UserDefaults.standard.set(gains, forKey: "gameHubEQManual")
+        set(eq: gains)
+    }
 
     /// Remembers the curve and sends it a moment after the last change, so a drag is one write, not dozens.
     func set(eq gains: [Double]) {

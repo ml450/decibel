@@ -71,7 +71,8 @@ final class DecibelStore {
     /// Per-device settings that belong with the listening: they live in UserDefaults (which Uninstall
     /// clears) and are copied here, so keeping the history keeps them too.
     static let keptSettings = ["deviceDefaultOffsets", "deviceImpedances", "deviceSymbols",
-                               "jackOutputs", "jackCurrent", "calibrationReference", "gameHubEQ"]
+                               "jackOutputs", "jackCurrent", "calibrationReference", "gameHubEQ",
+                               "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved"]
     private var settingsObserver: NSObjectProtocol?
     private var lastSaved: [String: String] = [:]
 
