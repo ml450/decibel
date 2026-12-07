@@ -668,16 +668,17 @@ private struct BubbleShape: Shape {
     let arrow: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let r: CGFloat = 16, top = rect.minY + arrow, half: CGFloat = 11
+        let r: CGFloat = 16, top = rect.minY + arrow, half: CGFloat = 14
         return Path { p in
             p.move(to: CGPoint(x: rect.minX + r, y: top))
-            p.addLine(to: CGPoint(x: arrowX - half - 3, y: top))
-            // Soft shoulders and a rounded tip, like a popover's.
-            p.addQuadCurve(to: CGPoint(x: arrowX - half + 4, y: top - 3), control: CGPoint(x: arrowX - half + 1, y: top))
-            p.addLine(to: CGPoint(x: arrowX - 2, y: rect.minY + 1))
-            p.addQuadCurve(to: CGPoint(x: arrowX + 2, y: rect.minY + 1), control: CGPoint(x: arrowX, y: rect.minY - 0.5))
-            p.addLine(to: CGPoint(x: arrowX + half - 4, y: top - 3))
-            p.addQuadCurve(to: CGPoint(x: arrowX + half + 3, y: top), control: CGPoint(x: arrowX + half - 1, y: top))
+            // One smooth bump, no corners: glass bends light at every kink, so a sharp tip looks broken.
+            p.addLine(to: CGPoint(x: arrowX - half, y: top))
+            p.addCurve(to: CGPoint(x: arrowX, y: rect.minY),
+                       control1: CGPoint(x: arrowX - half * 0.45, y: top),
+                       control2: CGPoint(x: arrowX - half * 0.3, y: rect.minY))
+            p.addCurve(to: CGPoint(x: arrowX + half, y: top),
+                       control1: CGPoint(x: arrowX + half * 0.3, y: rect.minY),
+                       control2: CGPoint(x: arrowX + half * 0.45, y: top))
             p.addLine(to: CGPoint(x: rect.maxX - r, y: top))
             p.addArc(center: CGPoint(x: rect.maxX - r, y: top + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
             p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
