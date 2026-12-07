@@ -174,7 +174,8 @@ private struct WheelDrum: View, Animatable {
                 if major {
                     var label = ctx.resolve(Text(Format.wheelValue(v))
                         .font(.system(size: 9, weight: .medium)))   // like the Equalizer's frequencies
-                    label.shading = .color(.secondary.opacity(pow(facing, 2)))
+                    // The chart's and Equalizer's label colour; only the last stretch towards the edge fades.
+                    label.shading = .color(Color(nsColor: .secondaryLabelColor).opacity(min(1, max(0, (facing - 0.5) / 0.25))))
                     ctx.draw(label, at: CGPoint(x: x, y: baseline + 4), anchor: .top)
                 }
                 if let marker, abs(v - marker) < 1e-6 {

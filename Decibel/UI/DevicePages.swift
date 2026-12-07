@@ -424,8 +424,15 @@ private struct EQCurve: View {
                         p.closeSubpath()
                     }
                 }
-                .fill(LinearGradient(colors: [Theme.accent.opacity(scheme == .dark ? 0.4 : 0.28), Theme.accent.opacity(0)],
-                                     startPoint: .top, endPoint: .bottom))
+                // From the highest point down to where the grid lines end (the gradient is laid out over the
+                // whole view, labels included, so its ends are set in the view's own units), easing out.
+                .fill(LinearGradient(
+                    stops: [.init(color: Theme.accent.opacity(scheme == .dark ? 0.4 : 0.28), location: 0),
+                            .init(color: Theme.accent.opacity(scheme == .dark ? 0.22 : 0.15), location: 0.45),
+                            .init(color: Theme.accent.opacity(scheme == .dark ? 0.07 : 0.05), location: 0.8),
+                            .init(color: Theme.accent.opacity(0), location: 1)],
+                    startPoint: UnitPoint(x: 0.5, y: (pts.map(\.y).min() ?? 0) / max(1, geo.size.height)),
+                    endPoint: UnitPoint(x: 0.5, y: (plot.height - 4) / max(1, geo.size.height))))
                 .mask {
                     if let first = pts.first, let last = pts.last {
                         Rectangle().frame(width: max(0, last.x - first.x - 1.6))
@@ -441,7 +448,7 @@ private struct EQCurve: View {
                         .scaleEffect(on ? 1.35 : 1)
                         .position(pts[i])
                     Text(labels[i])
-                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
                         .fixedSize()
                         .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
                 }
