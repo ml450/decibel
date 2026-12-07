@@ -52,8 +52,8 @@ struct DeviceEditPage: View {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
                 // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
                 // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
-                HStack(spacing: 9) {
-                    OutputIcon(profile: profile)
+                HStack(spacing: 10) {
+                    OutputIcon(profile: profile, size: 30)
                     name
                     Spacer(minLength: 8)
                     // What it plays at right now; a device that isn't playing shows nothing here.
