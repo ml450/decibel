@@ -424,7 +424,7 @@ private struct MenuLabel: View {
     }
 }
 
-/// The target, just its value: "−14 LUFS". Double-click to type another (Return, or a click anywhere else, keeps it;
+/// The target, just its value: "−14 LUFS". Click to type another (a text cursor after the number) (Return, or a click anywhere else, keeps it;
 /// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put. The box sits as
 /// far from the card's top as from its side.
 private struct TargetValue: View {
@@ -470,9 +470,9 @@ private struct TargetValue: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { hovering = $0 }
-            .onTapGesture(count: 2) { if !editing { begin() } }
+            .onTapGesture { if !editing { begin() } }
             .animation(.smooth(duration: 0.2), value: hovering || editing)
-            .accessibilityLabel("Target \(model.loudnessTarget.value). Double-click to change.")
+            .accessibilityLabel("Target \(model.loudnessTarget.value). Click to change.")
 
             if !model.loudnessTarget.isDefault && !editing {
                 Button {
@@ -494,6 +494,12 @@ private struct TargetValue: View {
         text = LoudnessTarget.format(model.targetLUFS)
         editing = true
         focused = true
+        // A blinking cursor after the number, not the whole number selected, so it reads as typing.
+        DispatchQueue.main.async {
+            if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
+                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+            }
+        }
         // A click anywhere in the panel but the field ends the edit, not just Return.
         clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
             let hit = event.window?.contentView?.hitTest(event.locationInWindow)
