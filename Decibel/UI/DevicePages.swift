@@ -384,7 +384,10 @@ private struct EQCurve: View {
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let p): hovered = nearest(p.x, pts)
+                case .active(let p):
+                    // Only grows with the pointer actually on it (a drag still takes the nearest one).
+                    let i = nearest(p.x, pts)
+                    hovered = hypot(pts[i].x - p.x, pts[i].y - p.y) <= 9 ? i : nil
                 case .ended: hovered = nil
                 }
             }
