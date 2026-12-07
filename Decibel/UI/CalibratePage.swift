@@ -78,24 +78,36 @@ struct CalibratePage: View {
     private var choosing: some View {
         let all = headsets
         if Set(all.map { physical($0.uid) }).count < 2 {
-            // Fills the tab like the two cards would, the message in the middle.
-            VStack(spacing: 10) {
-                // A flat circle like Loudness's Start button, the same size and at the same height, so
-                // switching tabs doesn't jump.
-                Image(systemName: "headphones")
-                    .font(.system(size: 72 * 0.36, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 72, height: 72)
-                    .background(Circle().fill(Theme.accent))
-                // Under the circle, like "Start measuring" under Loudness's; coloured like the player's title and artist.
-                Text("Connect two headsets")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("One that sounds right, and one to match it.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                    .padding(.top, -6)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 300)
+            // Fills the tab like the two cards would: the message under the circle, what happens next at the bottom.
+            VStack(spacing: 0) {
+                VStack(spacing: 10) {
+                    // A flat circle like Loudness's Start button, the same size and at the same height, so
+                    // switching tabs doesn't jump.
+                    Image(systemName: "headphones")
+                        .font(.system(size: 72 * 0.36, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 72, height: 72)
+                        .background(Circle().fill(Theme.accent))
+                    // Under the circle, like "Start measuring" under Loudness's; coloured like the player's title and artist.
+                    Text("Connect two headsets")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("One that sounds right, and one to match it.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .padding(.top, -6)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 300)
+                }
+                Spacer(minLength: 24)
+                // Short enough to fit without making the panel taller.
+                VStack(alignment: .leading, spacing: 12) {
+                    StepRow(number: 1, step: Step("Connect both headsets", text:
+                        Text("In [Bluetooth settings](x-apple.systempreferences:com.apple.BluetoothSettings), or by cable.")))
+                    StepRow(number: 2, step: Step("Pick the reference", "The one that sounds right."))
+                    StepRow(number: 3, step: Step("Match the other by ear", "Centre a soft noise between your ears."))
+                }
+                .tint(Theme.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
             // place is known); centred until it is.

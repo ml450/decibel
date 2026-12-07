@@ -748,13 +748,6 @@ private struct DevicesCard: View {
     /// The row whose right side is under the pointer: its › takes the accent colour, the way to its page.
     @State private var infoRow: String?
     @State private var rightClicks = RightClickWatcher()
-    /// The device being renamed in place, and the name typed so far.
-    @State private var renaming: String?
-    @State private var draft = ""
-    @FocusState private var nameFocused: Bool
-    /// Ends the rename on a click outside the field (macOS keeps a text field focused otherwise).
-    @State private var nameHovered = false
-    @State private var clickAway = EventWatcher()
 
     var body: some View {
         let periodUsage = model.summary.devices
@@ -792,9 +785,6 @@ private struct DevicesCard: View {
             ForEach(Array(rows.enumerated()), id: \.element.uid) { index, p in
                 let fades = p.hidden && p.uid != model.device?.uid
                 Group {
-                if renaming == p.uid {
-                    row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
-                } else {
                     // Like the Sound menu: click a device to play through it. Bluetooth ones also connect
                     // (paired, not connected) and disconnect (the one playing). Only the ⓘ opens its page;
                     // a row that can't do any of that still lights up under the pointer, like the rest.
@@ -815,10 +805,8 @@ private struct DevicesCard: View {
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
-                    .accessibilityAction(named: "Rename") { startRename(p) }
                     .accessibilityAction(named: p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
                     .accessibilityAction(named: "Remove") { confirmRemove(p) }
-                }
                 }
                 .opacity(fades ? hiddenFade : 1)
             }
@@ -832,9 +820,6 @@ private struct DevicesCard: View {
             if inside { rightClicks.start { openMenu($0) } } else { rightClicks.stop() }
         }
         .onDisappear { rightClicks.stop() }
-        .onChange(of: nameFocused) { _, focused in
-            if !focused, renaming != nil { commitRename() }   // clicking elsewhere keeps the name
-        }
     }
 
     /// "Show 2 hidden" / "Hide 2 hidden", under a divider like the rows above it.
@@ -872,19 +857,8 @@ private struct DevicesCard: View {
         HStack(spacing: 9) {
             OutputIcon(profile: p)
             VStack(alignment: .leading, spacing: 0) {
-                if renaming == p.uid {
-                    TextField(p.name, text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .modifier(RenameField())
-                        .focused($nameFocused)
-                        .onSubmit { commitRename() }
-                        .onExitCommand { clickAway.stop(); renaming = nil }
-                        .onHover { nameHovered = $0 }
-                } else {
-                    Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
-                        .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
-                }
+                Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
+                    .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
                 // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
                 // still needs saying.
                 if model.bluetoothFailed == p.uid {
@@ -911,14 +885,13 @@ private struct DevicesCard: View {
             // to play through, connect or disconnect it, and the name can run long.
             Image(systemName: "info.circle")
                 .font(.system(size: 15))
-                .foregroundStyle(infoRow == p.uid && renaming != p.uid ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .foregroundStyle(infoRow == p.uid ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 22, height: 22)
                 .contentShape(Circle())
                 .onHover { inside in
                     if inside { infoRow = p.uid } else if infoRow == p.uid { infoRow = nil }
                 }
-                .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) },
-                                     including: renaming == p.uid ? .subviews : .all)
+                .highPriorityGesture(TapGesture().onEnded { model.page = .device(p.uid) })
                 .accessibilityLabel("Details")
                 .accessibilityAddTraits(.isButton)
             }
@@ -949,13 +922,12 @@ private struct DevicesCard: View {
             .padding(.horizontal, -9)
     }
 
-    /// Right-click a device: rename, hide, remove (in red), nothing else (a click already plays through it). The device in use can't be hidden or removed
+    /// Right-click a device: hide, remove (in red), nothing else (a click already plays through it). The device in use can't be hidden or removed
     /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
     private func openMenu(_ event: NSEvent) -> Bool {
-        guard let uid = hoveredRow, renaming == nil, let p = model.profiles[uid] else { return false }
+        guard let uid = hoveredRow, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
         var items: [PopupMenu.Item] = []
-        items.append(.init("Rename") { startRename(p) })
         items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
             withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
         })
@@ -966,23 +938,6 @@ private struct DevicesCard: View {
             menuRow = nil
         }
         return true
-    }
-
-    private func startRename(_ p: DeviceProfile) {
-        draft = p.displayName
-        renaming = p.uid
-        DispatchQueue.main.async { nameFocused = true }
-        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
-            if !nameHovered { DispatchQueue.main.async { if renaming != nil { commitRename() } } }
-            return event
-        }
-    }
-
-    private func commitRename() {
-        clickAway.stop()
-        guard let uid = renaming else { return }
-        renaming = nil
-        model.rename(uid, to: draft)
     }
 
     private func confirmRemove(_ p: DeviceProfile) {
@@ -1238,20 +1193,6 @@ private struct HoldTrash: View {
 
     /// Fully there after the first 12 % of the hold.
     private static let fadeShare = 8.0
-}
-
-/// A name being edited: a rounded box with an accent outline, so it's plain that it can be typed in.
-/// It reaches out past the text (negative padding), so the text and the row don't move.
-struct RenameField: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
-            .padding(.horizontal, -6)
-            .padding(.vertical, -3)
-    }
 }
 
 /// A device row's icon, as in the Sound menu: a flat circle, blue for the output playing now, grey for
