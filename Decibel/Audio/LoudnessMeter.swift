@@ -244,17 +244,6 @@ enum LoudnessTarget: Hashable {
     /// −14 LUFS, the one Decibel starts with and the reset arrow goes back to.
     var isDefault: Bool { self == .social }
 
-    /// Accepts "16", "−16", "-16,5" and "−16 LUFS"; positive numbers mean negative LUFS.
-    static func parse(_ text: String) -> Double? {
-        let cleaned = text
-            .replacingOccurrences(of: "−", with: "-")
-            .replacingOccurrences(of: ",", with: ".")
-            .replacingOccurrences(of: "LUFS", with: "", options: .caseInsensitive)
-            .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(cleaned), value != 0, abs(value) <= 40 else { return nil }
-        return -abs(value)
-    }
-
     /// "−14", "−16.5"
     static func format(_ v: Double) -> String {
         (v == v.rounded() ? String(format: "%.0f", v) : String(format: "%.1f", v)).replacingOccurrences(of: "-", with: "−")

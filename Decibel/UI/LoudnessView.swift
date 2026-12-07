@@ -424,18 +424,13 @@ private struct MenuLabel: View {
     }
 }
 
-/// The target, just its value: "−14 LUFS". Drag it up or down, or click to type another (a text cursor after the number) (Return, or a click anywhere else, keeps it;
-/// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put. The box sits as
-/// far from the card's top as from its side.
+/// The target, just its value: "−14 LUFS". Drag it up for louder, down for quieter, in whole LU (delivery
+/// targets are whole numbers); the arrow puts −14 back. The box sits as far from the card's top as from its side.
 private struct TargetValue: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
-    @State private var editing = false
     @State private var hovering = false
-    @State private var text = ""
-    @State private var clickMonitor: Any?
-    @FocusState private var focused: Bool
-    /// While dragging up or down: the value under the hand, set when the drag ends.
+    /// While dragging: the value under the hand, set when the drag ends.
     @State private var dragged: Double?
     @State private var dragStart: Double?
     @State private var cursorPushed = false
@@ -445,24 +440,9 @@ private struct TargetValue: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                if editing {
-                    // Sized by an invisible copy of the text, so the field is exactly as wide as the number.
-                    Text(text.isEmpty ? "−14" : text).font(Self.font).hidden()
-                        .overlay(alignment: .leading) {
-                            TextField("", text: $text)
-                                .textFieldStyle(.plain)
-                                .font(Self.font)
-                                .focused($focused)
-                                .onSubmit(commit)
-                                .onExitCommand(perform: cancel)
-                                .onChange(of: focused) { _, now in if !now { commit() } }
-                                .frame(minWidth: 30)
-                        }
-                } else {
-                    Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(Self.font)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                }
+                Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(Self.font)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
                 Text("LUFS").font(.system(size: 15)).foregroundStyle(.secondary)
             }
             .lineLimit(1)
@@ -471,18 +451,25 @@ private struct TargetValue: View {
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                    .scaleEffect(hovering || editing ? 1 : 0.9)
-                    .opacity(hovering || editing ? 1 : 0)
+                    .scaleEffect(active ? 1 : 0.9)
+                    .opacity(active ? 1 : 0)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .onHover { hovering = $0 }
-            .onTapGesture { if !editing { begin() } }
-            .gesture(editing ? nil : drag)
-            .onHover { inside in setCursor(inside && !editing) }
-            .animation(.smooth(duration: 0.2), value: hovering || editing)
-            .accessibilityLabel("Target \(model.loudnessTarget.value). Click to change.")
+            .onHover { inside in
+                hovering = inside
+                setCursor(inside || dragged != nil)
+            }
+            .gesture(drag)
+            .animation(.smooth(duration: 0.2), value: active)
+            .accessibilityElement()
+            .accessibilityLabel("Target")
+            .accessibilityValue(model.loudnessTarget.value)
+            .accessibilityAdjustableAction { direction in
+                let step: Double = direction == .increment ? 1 : -1
+                model.setTargetLUFS(min(-1, max(-40, model.targetLUFS.rounded() + step)))
+            }
 
-            if !model.loudnessTarget.isDefault && !editing {
+            if !model.loudnessTarget.isDefault {
                 Button {
                     withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = .social }
                 } label: {
@@ -495,18 +482,20 @@ private struct TargetValue: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: model.loudnessTarget.isDefault)
-        .onDisappear { stopWatching(); setCursor(false) }
+        .onDisappear { setCursor(false) }
     }
 
-    /// Up for louder, down for quieter: half a LU per 4 points, between −40 and −1.
+    private var active: Bool { hovering || dragged != nil }
+
+    /// One LU per 8 points, between −40 and −1, with a detent on Force Touch trackpads at each.
     private var drag: some Gesture {
         DragGesture(minimumDistance: 3)
             .onChanged { g in
-                let start = dragStart ?? model.targetLUFS
+                let start = dragStart ?? model.targetLUFS.rounded()
                 dragStart = start
-                let v = min(-1, max(-40, ((start - Double(g.translation.height) / 8) * 2).rounded() / 2))
+                let v = min(-1, max(-40, (start - Double(g.translation.height) / 8).rounded()))
                 if v != dragged {
-                    if v.rounded() == v { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+                    if dragged != nil { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
                     withAnimation(.snappy(duration: 0.15)) { dragged = v }
                 }
             }
@@ -514,6 +503,7 @@ private struct TargetValue: View {
                 if let dragged { withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(dragged) } }
                 dragged = nil
                 dragStart = nil
+                if !hovering { setCursor(false) }
             }
     }
 
@@ -522,46 +512,6 @@ private struct TargetValue: View {
         guard on != cursorPushed else { return }
         on ? NSCursor.resizeUpDown.push() : NSCursor.pop()
         cursorPushed = on
-    }
-
-    private func begin() {
-        setCursor(false)
-        text = LoudnessTarget.format(model.targetLUFS)
-        editing = true
-        focused = true
-        // A blinking cursor after the number, not the whole number selected, so it reads as typing.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {   // once the field editor has focus
-            if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
-                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
-            }
-        }
-        // A click anywhere in the panel but the field ends the edit, not just Return.
-        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
-            let hit = event.window?.contentView?.hitTest(event.locationInWindow)
-            if !(hit is NSText || hit is NSTextField) { DispatchQueue.main.async { commit() } }
-            return event
-        }
-    }
-
-    private func commit() {
-        guard editing else { return }
-        if let lufs = LoudnessTarget.parse(text) {
-            withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(lufs) }
-        }
-        end()
-    }
-
-    private func cancel() { end() }
-
-    private func end() {
-        editing = false
-        focused = false
-        stopWatching()
-    }
-
-    private func stopWatching() {
-        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
-        clickMonitor = nil
     }
 }
 
