@@ -402,12 +402,12 @@ private struct MenuLabel: View {
             if let detail { Text(detail).foregroundStyle(.secondary) }
             if chevron {
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 1)
             }
         }
-        .font(.system(size: 13))
+        .font(.system(size: 15))
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -573,8 +573,7 @@ private struct SourceMenu: View {
 
     var body: some View {
         Button { show() } label: {
-            MenuLabel(title: model.loudnessSource ?? "All audio",
-                      symbol: model.loudnessSource == nil ? "speaker.wave.2" : "app.badge")
+            MenuLabel(title: model.loudnessSource ?? "All audio")   // as big as the target, no icon
         }
         .buttonStyle(.plain)
         .fixedSize()
