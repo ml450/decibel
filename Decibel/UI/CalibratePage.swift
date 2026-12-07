@@ -104,7 +104,7 @@ struct CalibratePage: View {
                         }
                     }
                     IntroStep(number: 2, title: "Pick the reference") { Text("The one that sounds right.") }
-                    IntroStep(number: 3, title: "Match the other by ear") { Text("Centre a soft noise between your ears.") }
+                    IntroStep(number: 3, title: "Match the other by ear") { Text("Turn a wheel until both sound equally loud.") }
                 }
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
