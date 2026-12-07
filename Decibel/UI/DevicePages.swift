@@ -90,6 +90,11 @@ struct DeviceEditPage: View {
                 if profile.transport == .bluetooth, model.sony.supports(profile.uid) {
                     EqualizerCard(eq: model.sony.equalizer)
                 }
+                // The Mac's speakers, AirPods and Bose have none Decibel can set, so it's Decibel's own,
+                // on the sound on its way out.
+                if model.hasSoftwareEQ(profile) {
+                    EqualizerCard(eq: model.softwareEQ.equalizer(for: profile.uid))
+                }
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
                     VStack(alignment: .leading, spacing: 0) {

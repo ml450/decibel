@@ -308,6 +308,22 @@ enum SelfTest {
         check("match noise level", MatchPlayer.noiseLevel > -40 && MatchPlayer.noiseLevel < -10,
               String(format: "%.1f dBFS(A)", MatchPlayer.noiseLevel))
 
+        // Decibel's own EQ: each point does what the curve shows, and a flat one does nothing.
+        let rate = 48_000.0
+        let peak = EQFilter.response(EQFilter.peak(1000, gain: 6, q: 1, rate: rate), at: 1000, rate: rate)
+        let low = EQFilter.response(EQFilter.lowShelf(60, gain: -6, rate: rate), at: 20, rate: rate)
+        let high = EQFilter.response(EQFilter.highShelf(15000, gain: 4, rate: rate), at: 20000, rate: rate)
+        let flat = SoftwareEQ.Engine.bands([0, 0, 0, 0, 0, 0], sampleRate: rate)
+            .map { EQFilter.response($0, at: 3000, rate: rate) }.map(abs).max() ?? 1
+        check("software EQ filters", abs(peak - 6) < 0.05 && abs(low + 6) < 0.6 && abs(high - 4) < 0.6 && flat < 0.001,
+              String(format: "peak %.2f, low shelf %.2f, high shelf %.2f, flat %.4f dB", peak, low, high, flat))
+        check("software EQ devices",
+              SoftwareEQ.isFor(name: "AirPods Pro", transport: .bluetooth, speakers: false)
+              && SoftwareEQ.isFor(name: "Bose QC Ultra 2 HP - INR", transport: .bluetooth, speakers: false)
+              && SoftwareEQ.isFor(name: "MacBook Pro Speakers", transport: .builtIn, speakers: true)
+              && !SoftwareEQ.isFor(name: "WH-1000XM5", transport: .bluetooth, speakers: false),
+              "speakers, AirPods, Bose; not Sony")
+
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0
     }

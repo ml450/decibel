@@ -79,7 +79,9 @@ final class DecibelStore {
     /// Puts back what's missing from UserDefaults (after Uninstall, or on a new Mac with the old
     /// database). Before anything reads them.
     func restoreSettings(into defaults: UserDefaults = .standard) {
-        for key in Self.keptSettings where defaults.object(forKey: key) == nil {
+        var keys = Self.keptSettings
+        try? db.query("SELECT key FROM settings WHERE key LIKE ?", [.text(SoftwareEQ.keyPrefix + "%")]) { r in keys.append(r.string(0)) }
+        for key in keys where defaults.object(forKey: key) == nil {
             var text: String?
             try? db.query("SELECT value FROM settings WHERE key = ?", [.text(key)]) { r in text = r.string(0) }
             guard let text, let data = Data(base64Encoded: text),
@@ -99,7 +101,9 @@ final class DecibelStore {
     }
 
     func saveSettings(from defaults: UserDefaults = .standard) {
-        for key in Self.keptSettings {
+        // Decibel's own EQ keeps a curve per device, under keys of their own.
+        let perDevice = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(SoftwareEQ.keyPrefix) }
+        for key in Self.keptSettings + perDevice.sorted() {
             let text = defaults.object(forKey: key)
                 .flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }?
                 .base64EncodedString()

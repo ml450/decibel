@@ -81,34 +81,16 @@ struct DeviceTile: View {
     /// Height of the slider row at the bottom of both tiles.
     static let bottomRow: CGFloat = 22
 
-    /// Click the name to rename it: Return or a click elsewhere keeps it,
-    /// Escape doesn't.
-    @State private var renaming: String?
-    @State private var draft = ""
-    @State private var fieldHovered = false
-    @State private var clickAway = EventWatcher()
-    @FocusState private var focused: Bool
-
     var body: some View {
         Card {
             LiveLevel()
             VStack(alignment: .leading, spacing: 1) {
-                if let uid = renaming {
-                    TextField("", text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13, weight: .semibold))
-                        .modifier(RenameField())
-                        .focused($focused)
-                        .onSubmit { commit(uid) }
-                        .onExitCommand { clickAway.stop(); renaming = nil }
-                        .onHover { fieldHovered = $0 }
-                        .onDisappear { clickAway.stop() }
-                } else {
-                    Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
-                        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        // Grows under the pointer like the song title next to it; a click renames it.
-                        .modifier(PlayerLink(enabled: model.currentProfile != nil, isText: true) { startRename() })
-                }
+                Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
+                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    // Grows under the pointer like the song title next to it; a click opens its page.
+                    .modifier(PlayerLink(enabled: model.currentProfile != nil, isText: true) {
+                        if let uid = model.currentProfile?.uid { model.page = .device(uid) }
+                    })
                 Text(model.currentProfile?.kind.label ?? " ")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -121,25 +103,6 @@ struct DeviceTile: View {
                     .animation(.smooth(duration: 0.35), value: model.volume.muted)   // muting draws it in, unmuting slides it back out
             }
         }
-        // Another device taking over mid-rename leaves the old name as it was.
-        .onChange(of: model.currentProfile?.uid) { if renaming != nil { clickAway.stop(); renaming = nil } }
-    }
-
-    private func startRename() {
-        guard let p = model.currentProfile else { return }
-        draft = p.displayName
-        renaming = p.uid
-        DispatchQueue.main.async { focused = true }
-        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
-            if !fieldHovered { DispatchQueue.main.async { if let uid = renaming { commit(uid) } } }
-            return event
-        }
-    }
-
-    private func commit(_ uid: String) {
-        clickAway.stop()
-        renaming = nil
-        model.rename(uid, to: draft)
     }
 }
 
@@ -285,7 +248,7 @@ struct VolumeIcon: View {
 }
 
 /// Something on the top cards a click does something with (opens the song, its album, its artist;
-/// renames the device): a hand cursor, and on hover a touch bigger, like the controls.
+/// opens the device's page): a hand cursor, and on hover a touch bigger, like the controls.
 private struct PlayerLink: ViewModifier {
     let enabled: Bool
     var isText = false

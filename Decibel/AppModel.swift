@@ -212,6 +212,9 @@ final class AppModel {
     @ObservationIgnored let gameHub = GameHub()
     /// Sony headphones' own EQ, over their Bluetooth control channel.
     @ObservationIgnored let sony = SonyHeadset()
+    /// Devices with no EQ Decibel can set (the Mac's speakers, AirPods, Bose) get Decibel's own:
+    /// other apps' sound runs through it on the way out.
+    @ObservationIgnored let softwareEQ = SoftwareEQ()
     @ObservationIgnored private let volumeKeys = VolumeKeys()
     @ObservationIgnored private let hud = VolumeHUD()
     private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -348,6 +351,10 @@ final class AppModel {
             guard let self else { return }
             let name = self.profiles.values.first { GameHub.isGameHubAudio(name: $0.name, transport: $0.transport) }?.displayName
             self.notifyEQ(device: name ?? "Arctis", changed: at)
+        }
+        softwareEQ.onRestored = { [weak self] uid, at in
+            guard let self else { return }
+            self.notifyEQ(device: self.profiles[uid]?.displayName ?? "Mac speakers", changed: at)
         }
         sony.equalizer.onRestored = { [weak self] at in
             guard let self else { return }
@@ -780,6 +787,11 @@ final class AppModel {
             }
             volume = readVolume(newDevice)
         }
+        if !isSnapshot {
+            softwareEQ.follow(newDevice, applies: newDevice.map {
+                SoftwareEQ.isFor(name: $0.name, transport: $0.transport, speakers: isSpeakers($0))
+            } ?? false)
+        }
         // The tap's aggregate device runs on the output device's clock, so rebuild it.
         if usesTap, capture.isRunning {
             Task {
@@ -974,6 +986,14 @@ extension AppModel {
 
     /// A profile for something plugged into the jack (not the jack itself).
     func isJackOutput(_ uid: String) -> Bool { jackOutputs.contains(uid) }
+
+    /// The Mac's built-in speakers (not the headphone jack beside them): the ones the speaker EQ is for.
+    func isSpeakers(_ device: OutputDevice) -> Bool { device.transport == .builtIn && !isJackOutput(device.uid) }
+    /// Has Decibel's own EQ (no EQ of its own Decibel can set).
+    func hasSoftwareEQ(_ profile: DeviceProfile) -> Bool {
+        SoftwareEQ.isFor(name: profile.name, transport: profile.transport,
+                         speakers: profile.transport == .builtIn && !isJackOutput(profile.uid))
+    }
 
     /// What's in the jack now: the one picked last, else the first.
     func currentJack(base: String) -> String {
