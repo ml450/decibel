@@ -422,6 +422,7 @@ private struct EqualizerCard: View {
                     .animation(.snappy(duration: 0.2), value: naming)
                     .animation(.snappy(duration: 0.2), value: manual && !flat)
                 }
+                .opacity(present ? 1 : 0.5)
             EQCurve(gains: gains, labels: hub.labels, range: hub.range, step: hub.step) { i, value in
                 var next = gains
                 next[i] = value
@@ -429,9 +430,11 @@ private struct EqualizerCard: View {
             }
             .frame(height: 150)
             .padding(.top, 18)
+            .opacity(present ? 1 : 0.5)
         }
+        // Only what's on it fades while the device is away; the card itself stays like the others,
+        // so its top edge (and the heading's distance from it) reads the same.
         .disabled(!present)
-        .opacity(present ? 1 : 0.5)
     }
 }
 
