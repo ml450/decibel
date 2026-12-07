@@ -146,10 +146,6 @@ struct DeviceEditPage: View {
                         }
                         .animation(.snappy(duration: 0.2), value: profile.offset)
                     }
-                    // The volume the estimate uses, like the line under Average.
-                    if model.device?.uid == profile.uid {
-                        VolumeCaption().padding(.top, -6)
-                    }
                     // Turned away from the default, a button over the marker makes this value this
                     // device's default: where the dot sits and reset goes.
                     ValueWheel(value: $profile.offset, range: 40...140, step: 0.5, marker: profile.defaultOffset)
@@ -302,37 +298,6 @@ private struct PressScale: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.93 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
-    }
-}
-
-/// What the estimate takes as the device's volume, and where that comes from: "🔊 −28 dB · Set on the GameHub".
-private struct VolumeCaption: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let v = model.volume
-        let unknown = v.source == .fixed || (v.source == .hardware && model.gameHub.attenuation == nil)
-        HStack(spacing: 5) {
-            Image(systemName: v.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-            Text(unknown ? "Volume unknown" : value(v)).monospacedDigit()
-                .contentTransition(.numericText())
-            // Only a box that does the volume itself (the GameHub) is worth naming.
-            if v.source == .hardware {
-                Text("·").foregroundStyle(.tertiary)
-                Text(unknown ? "Change it once to set it" : "GameHub")
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.snappy(duration: 0.2), value: v.decibels)
-    }
-
-    private func value(_ v: VolumeInfo) -> String {
-        if v.muted { return "Muted" }
-        guard let db = v.decibels else { return "Off" }
-        let text = db > -0.5 ? "Full volume" : "-\(Int((-db).rounded())) dB"   // a short dash reads better here
-        return v.source == .typicalCurve ? "≈ " + text : text
     }
 }
 
