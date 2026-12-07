@@ -16,12 +16,17 @@ struct ValueWheel: View {
     @State private var dragStart: Double?
     @State private var scroll = WheelScroll()
     @State private var hovering = false
+    /// Where the pointer is over the wheel, and how wide the wheel is: to grow the dot when it's pointed at.
+    @State private var pointer: CGPoint?
+    @State private var width: CGFloat = 0
     /// Points of drum surface per step.
     static let spacing: CGFloat = 7
 
     var body: some View {
-        WheelDrum(position: live ?? value, range: range, step: step, majorEvery: majorEvery, marker: marker)
+        WheelDrum(position: live ?? value, range: range, step: step, majorEvery: majorEvery, marker: marker,
+                  grow: dotGrows ? 1.35 : 1)
             .animation(live == nil ? .spring(response: 0.4, dampingFraction: 0.86) : nil, value: value)
+            .animation(.easeOut(duration: 0.12), value: dotGrows)
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.14),
                                          .init(color: .black, location: 0.86), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
@@ -29,10 +34,14 @@ struct ValueWheel: View {
                 // Flat accent, like the bars and pills elsewhere: no gradient or glow.
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: Theme.line, height: 18)
-                    .padding(.top, 9)   // under the default's dot, with a little gap, like the dot on an i
+                    .frame(width: Theme.line, height: 15)
+                    .padding(.top, 15)   // under the default's dot, with a little gap, like the dot on an i
             }
-            .frame(height: 40)
+            .frame(height: 43)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onContinuousHover { phase in
+                if case .active(let p) = phase { pointer = p } else { pointer = nil }
+            }
             .contentShape(Rectangle())
             .gesture(drag)
             .onHover { inside in
@@ -61,6 +70,20 @@ struct ValueWheel: View {
                 @unknown default: break
                 }
             }
+    }
+
+    /// Like the Equalizer's points: bigger with the pointer on the dot or the marker under it, and while turning.
+    private var dotGrows: Bool {
+        if dragStart != nil || live != nil { return true }
+        guard let p = pointer else { return false }
+        let mid = width / 2
+        if abs(p.x - mid) <= 7 && p.y >= 13 && p.y <= 31 { return true }   // the marker line
+        guard let marker, width > 0 else { return false }
+        let radius = Double(width) / 2
+        let theta = (marker - value) / step * Double(Self.spacing) / radius
+        guard abs(theta) < .pi / 2 else { return false }
+        let x = CGFloat(radius + radius * sin(theta))
+        return hypot(p.x - x, p.y - WheelDrum.dotY) <= 9
     }
 
     // MARK: Turning
@@ -142,17 +165,22 @@ private struct WheelDrum: View, Animatable {
     let step: Double
     let majorEvery: Double
     let marker: Double?
+    /// The default's dot: 1, or bigger when pointed at or turning.
+    var grow: Double = 1
 
-    var animatableData: Double {
-        get { position }
-        set { position = newValue }
+    /// The dot's centre, above the marker line.
+    static let dotY: CGFloat = 5.5
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(position, grow) }
+        set { position = newValue.first; grow = newValue.second }
     }
 
     var body: some View {
         Canvas { ctx, size in
             let radius = Double(size.width) / 2
             let centre = Double(size.width) / 2
-            let baseline: CGFloat = 23
+            let baseline: CGFloat = 26   // room above the ticks for the dot, grown
             let spacing = Double(ValueWheel.spacing)
             let reach = Int((Double.pi / 2 * radius) / spacing) + 1
             let index = (position - range.lowerBound) / step
@@ -180,8 +208,14 @@ private struct WheelDrum: View, Animatable {
                 }
                 if let marker, abs(v - marker) < 1e-6 {
                     // Always at the top, so it sits above the marker line too rather than under it.
-                    let dot = Path(ellipseIn: CGRect(x: x - 3, y: 0, width: 6, height: 6))
-                    ctx.fill(dot, with: .color(.white.opacity(facing)))   // white like the EQ's points
+                    // White, 8 pt and lightly shadowed, like the Equalizer's points.
+                    let d = 8 * grow
+                    let dot = Path(ellipseIn: CGRect(x: x - d / 2, y: Self.dotY - d / 2, width: d, height: d))
+                    ctx.drawLayer { layer in
+                        layer.opacity = facing
+                        layer.addFilter(.shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5))
+                        layer.fill(dot, with: .color(.white))
+                    }
                 }
             }
         }

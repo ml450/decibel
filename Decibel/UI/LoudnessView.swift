@@ -424,7 +424,7 @@ private struct MenuLabel: View {
     }
 }
 
-/// The target, just its value: "−14 LUFS". Click to type another (a text cursor after the number) (Return, or a click anywhere else, keeps it;
+/// The target, just its value: "−14 LUFS". Drag it up or down, or click to type another (a text cursor after the number) (Return, or a click anywhere else, keeps it;
 /// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put. The box sits as
 /// far from the card's top as from its side.
 private struct TargetValue: View {
@@ -435,6 +435,10 @@ private struct TargetValue: View {
     @State private var text = ""
     @State private var clickMonitor: Any?
     @FocusState private var focused: Bool
+    /// While dragging up or down: the value under the hand, set when the drag ends.
+    @State private var dragged: Double?
+    @State private var dragStart: Double?
+    @State private var cursorPushed = false
 
     private static let font = Font.system(size: 15, weight: .semibold)
 
@@ -455,7 +459,9 @@ private struct TargetValue: View {
                                 .frame(minWidth: 30)
                         }
                 } else {
-                    Text(LoudnessTarget.format(model.targetLUFS)).font(Self.font)
+                    Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(Self.font)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
                 Text("LUFS").font(.system(size: 15)).foregroundStyle(.secondary)
             }
@@ -471,6 +477,8 @@ private struct TargetValue: View {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { hovering = $0 }
             .onTapGesture { if !editing { begin() } }
+            .gesture(editing ? nil : drag)
+            .onHover { inside in setCursor(inside && !editing) }
             .animation(.smooth(duration: 0.2), value: hovering || editing)
             .accessibilityLabel("Target \(model.loudnessTarget.value). Click to change.")
 
@@ -487,10 +495,37 @@ private struct TargetValue: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: model.loudnessTarget.isDefault)
-        .onDisappear(perform: stopWatching)
+        .onDisappear { stopWatching(); setCursor(false) }
+    }
+
+    /// Up for louder, down for quieter: half a LU per 4 points, between −40 and −1.
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 3)
+            .onChanged { g in
+                let start = dragStart ?? model.targetLUFS
+                dragStart = start
+                let v = min(-1, max(-40, ((start - Double(g.translation.height) / 8) * 2).rounded() / 2))
+                if v != dragged {
+                    if v.rounded() == v { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+                    withAnimation(.snappy(duration: 0.15)) { dragged = v }
+                }
+            }
+            .onEnded { _ in
+                if let dragged { withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(dragged) } }
+                dragged = nil
+                dragStart = nil
+            }
+    }
+
+    /// The up-down cursor over the number, so dragging is discoverable; never left pushed.
+    private func setCursor(_ on: Bool) {
+        guard on != cursorPushed else { return }
+        on ? NSCursor.resizeUpDown.push() : NSCursor.pop()
+        cursorPushed = on
     }
 
     private func begin() {
+        setCursor(false)
         text = LoudnessTarget.format(model.targetLUFS)
         editing = true
         focused = true
