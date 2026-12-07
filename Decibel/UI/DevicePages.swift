@@ -38,6 +38,7 @@ struct DeviceEditPage: View {
     @State private var nameHovered = false
     @State private var clickAway = EventWatcher()
     @State private var headerHovered = false
+    @Environment(\.colorScheme) private var scheme
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
@@ -50,18 +51,20 @@ struct DeviceEditPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
                 // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
-                HStack(spacing: 10) {
-                    OutputIcon(profile: profile, size: 34)
+                // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
+                HStack(spacing: 9) {
+                    OutputIcon(profile: profile)
                     name
                     Spacer(minLength: 8)
                     // What it plays at right now; a device that isn't playing shows nothing here.
                     if model.device?.uid == profile.uid { HeaderLevel() }
                 }
-                .padding(12)
+                .frame(minHeight: 32)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
                 .background {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card)
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.primary.opacity(headerHovered && toggles ? 0.05 : 0))
+                        .fill(Color.primary.opacity((scheme == .dark ? 0.10 : 0.06) + (headerHovered && toggles ? 0.04 : 0)))
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .onHover { headerHovered = $0 }
@@ -183,7 +186,7 @@ struct DeviceEditPage: View {
         if editingName {
             TextField(profile.name, text: $nameDraft)
                 .textFieldStyle(.plain)
-                .font(.headline)
+                .font(.system(size: 13))
                 .modifier(RenameField())
                 .focused($nameFocused)
                 .onSubmit { commitName() }
@@ -194,7 +197,7 @@ struct DeviceEditPage: View {
                 .onHover { nameHovered = $0 }
                 .onDisappear { clickAway.stop() }
         } else {
-            Text(profile.displayName).font(.headline).lineLimit(1)
+            Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
         }
     }
 
@@ -277,7 +280,7 @@ private struct HeaderLevel: View {
             if let spl = model.liveSPL {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Format.db(spl))
-                        .font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Theme.levelColor(spl))
                         .contentTransition(.numericText())
                     Text("dB").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -377,7 +380,7 @@ private struct EqualizerCard: View {
                 eq.setManual(next)
             }
             .frame(height: 150)
-            .padding(.top, 18)
+            .padding(.top, 4)
         }
         // Always on: a curve set while the device is away is kept and sent when it's back.
     }
@@ -429,13 +432,6 @@ private struct EQCurve: View {
                         .frame(width: 8, height: 8)
                         .scaleEffect(on ? 1.35 : 1)
                         .position(pts[i])
-                    if on && gains[i] != 0 {
-                        Text(Self.label(gains[i]))
-                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                            .position(x: pts[i].x, y: max(6, pts[i].y - 15))
-                    }
                     Text(labels[i])
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                         .fixedSize()
@@ -457,7 +453,8 @@ private struct EQCurve: View {
                     active = i
                     let mid = plot.height / 2, span = mid - Self.inset
                     let raw = (mid - g.location.y) / span * range.upperBound
-                    let value = min(range.upperBound, max(range.lowerBound, (raw / step).rounded() * step))
+                    // Follows the pointer smoothly; the device gets it in its own steps (see Equalizer.set).
+                    let value = min(range.upperBound, max(range.lowerBound, (raw * 20).rounded() / 20))
                     if value != gains[i] { change(i, value) }
                 }
                 .onEnded { _ in active = nil })
@@ -491,10 +488,6 @@ private struct EQCurve: View {
                 p.addCurve(to: p2, control1: c1, control2: c2)
             }
         }
-    }
-
-    static func label(_ g: Double) -> String {
-        g == 0 ? "0 dB" : (g > 0 ? "+" : "−") + Format.wheelValue(abs(g)) + " dB"
     }
 }
 

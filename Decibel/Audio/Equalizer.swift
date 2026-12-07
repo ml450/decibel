@@ -121,16 +121,17 @@ final class Equalizer {
         d.set(gains, forKey: key + "EQ"); d.set(gains, forKey: key + "EQManual"); d.removeObject(forKey: key + "EQPreset")
     }
 
-    /// Remembers the curve and sends it a moment after the last change.
+    /// Remembers the curve as drawn (so a drag is smooth) and sends it a moment after the last change,
+    /// rounded to the device's own steps.
     func set(_ gains: [Double]) {
-        let gains = gains.map { min(range.upperBound, max(range.lowerBound, ($0 / step).rounded() * step)) }
+        let gains = gains.map { min(range.upperBound, max(range.lowerBound, $0)) }
         guard gains.count == labels.count else { return }
         eq = gains
         UserDefaults.standard.set(gains, forKey: key + "EQ")
         work?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self, let eq = self.eq else { return }
-            self.send?(eq)
+            self.send?(self.stepped(eq))
         }
         work = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: w)
@@ -142,7 +143,7 @@ final class Equalizer {
     /// slept or started, and isn't flat, says so once.
     func resend() {
         guard let eq else { return }
-        send?(eq)
+        send?(stepped(eq))
         let d = UserDefaults.standard
         let at = d.double(forKey: key + "EQChanged")
         guard at > 0, at < Self.awake.timeIntervalSince1970, d.double(forKey: key + "EQAnnounced") != at,
@@ -150,6 +151,9 @@ final class Equalizer {
         d.set(at, forKey: key + "EQAnnounced")
         onRestored?(Date(timeIntervalSince1970: at))
     }
+
+    /// What the device can take: half a dB (GameHub) or whole ones (Sony).
+    func stepped(_ gains: [Double]) -> [Double] { gains.map { ($0 / step).rounded() * step } }
 
     /// For snapshots: a curve shown, nothing stored or sent.
     func show(_ gains: [Double]) { eq = gains }
