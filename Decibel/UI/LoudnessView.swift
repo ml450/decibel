@@ -410,7 +410,7 @@ private struct MenuLabel: View {
         .font(.system(size: 13))
         .lineLimit(1)
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .background {
             // The same grey and corners as a hovered device row, growing in from just inside.
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -419,14 +419,14 @@ private struct MenuLabel: View {
                 .opacity(hovering ? 1 : 0)
         }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.vertical, -7)   // the box doesn't make the row taller
         .onHover { hovering = $0 }
         .animation(.smooth(duration: 0.2), value: hovering)
     }
 }
 
 /// The target, just its value: "−14 LUFS". Double-click to type another (Return, or a click anywhere else, keeps it;
-/// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put.
+/// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put. The box sits as
+/// far from the card's top as from its side.
 private struct TargetValue: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -469,7 +469,6 @@ private struct TargetValue: View {
                     .opacity(hovering || editing ? 1 : 0)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .padding(.vertical, -6)   // the box doesn't make the row taller
             .onHover { hovering = $0 }
             .onTapGesture(count: 2) { if !editing { begin() } }
             .animation(.smooth(duration: 0.2), value: hovering || editing)
@@ -555,6 +554,6 @@ private struct SourceMenu: View {
             item.state = model.loudnessSource == source ? .on : .off
             menu.addItem(item)
         }
-        PanelMenu.popUp(menu, below: frame.insetBy(dx: 0, dy: -7), width: frame.width)   // under the hover box
+        PanelMenu.popUp(menu, below: frame, width: frame.width)
     }
 }

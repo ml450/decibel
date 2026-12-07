@@ -34,6 +34,8 @@ struct DeviceEditPage: View {
     @State private var showInfo = false
     @State private var headerHeight: CGFloat = 44
     @State private var infoHovered = false
+    @State private var bubbleHovered = false
+    @State private var clickMonitor: Any?
     @Environment(\.colorScheme) private var scheme
 
     init(profile: DeviceProfile) {
@@ -77,11 +79,14 @@ struct DeviceEditPage: View {
                     if showInfo {
                         InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
                             .fixedSize(horizontal: false, vertical: true)
+                            .onHover { bubbleHovered = $0 }
                             .offset(y: headerHeight + 1)   // the arrow just under the card, pointing up at the ⓘ
                             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
                     }
                 }
                 .animation(.snappy(duration: 0.22), value: showInfo)
+                .onChange(of: showInfo) { _, open in open ? watchClicks() : stopWatchingClicks() }
+                .onDisappear(perform: stopWatchingClicks)
                 }
                 .zIndex(1)
                 // How loud it's been first; the setting behind the numbers below it.
@@ -190,6 +195,22 @@ struct DeviceEditPage: View {
 
     private var name: some View {
         Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
+    }
+
+    /// Like a popover: a click anywhere outside the bubble closes it, and does nothing else (so it can't
+    /// disconnect the device by landing on the card). The ⓘ itself still toggles it.
+    private func watchClicks() {
+        stopWatchingClicks()
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            if infoHovered || bubbleHovered { return event }
+            showInfo = false
+            return nil
+        }
+    }
+
+    private func stopWatchingClicks() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
     }
 
     private var infoButton: some View {
