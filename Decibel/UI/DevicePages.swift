@@ -414,16 +414,24 @@ private struct EQCurve: View {
                 .stroke(Color.primary.opacity(0.06), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 Path { p in p.move(to: CGPoint(x: 0, y: plot.height / 2)); p.addLine(to: CGPoint(x: plot.width, y: plot.height / 2)) }
                     .stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                // The colour under the line, down to the bottom.
+                // The colour under the line, fading out towards the bottom, inside the outer grid lines
+                // (not under them, and no lower than they go), like Spotify's.
                 Path { p in
                     p.addPath(curve)
                     if let last = pts.last, let first = pts.first {
-                        p.addLine(to: CGPoint(x: last.x, y: plot.height))
-                        p.addLine(to: CGPoint(x: first.x, y: plot.height))
+                        p.addLine(to: CGPoint(x: last.x, y: plot.height - 4))
+                        p.addLine(to: CGPoint(x: first.x, y: plot.height - 4))
                         p.closeSubpath()
                     }
                 }
-                .fill(Theme.accent.opacity(scheme == .dark ? 0.22 : 0.16))
+                .fill(LinearGradient(colors: [Theme.accent.opacity(scheme == .dark ? 0.4 : 0.28), Theme.accent.opacity(0)],
+                                     startPoint: .top, endPoint: .bottom))
+                .mask {
+                    if let first = pts.first, let last = pts.last {
+                        Rectangle().frame(width: max(0, last.x - first.x - 1.6))
+                            .position(x: (first.x + last.x) / 2, y: plot.height / 2)
+                    }
+                }
                 curve.stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 ForEach(pts.indices, id: \.self) { i in
                     let on = active == i || hovered == i
