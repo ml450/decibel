@@ -47,7 +47,7 @@ struct DeviceEditPage: View {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
                 // (Bluetooth) or plays through it. The ⓘ on the right shows its details.
                 // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
-                VStack(spacing: 8) {
+                VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     OutputIcon(profile: profile, size: 30)
                     name
@@ -66,13 +66,18 @@ struct DeviceEditPage: View {
                 .onHover { headerHovered = $0 }
                 .animation(.easeOut(duration: 0.12), value: headerHovered)
                 .onTapGesture { toggle() }
-                // The ⓘ's details unfold right under the card, inside the page.
-                if showInfo {
-                    DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                // The ⓘ's details in a bubble under it, over the cards below and inside the panel
+                // (a popover would stick out past its edge).
+                .overlay(alignment: .bottomTrailing) {
+                    if showInfo {
+                        InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
+                            .alignmentGuide(.bottom) { $0[.top] - 4 }
+                            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
+                    }
                 }
+                .animation(.snappy(duration: 0.22), value: showInfo)
                 }
-                .animation(.smooth(duration: 0.3), value: showInfo)
+                .zIndex(1)
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
@@ -612,5 +617,36 @@ private struct DeviceInfoView: View {
             }
         }
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(scheme == .dark ? 0.10 : 0.06)))
+    }
+}
+
+
+/// A popover-like bubble that stays inside the panel: material, a soft shadow, and a small arrow at the
+/// top pointing up at the ⓘ (which sits 21 pt in from the card's right edge).
+private struct InfoBubble<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(10)
+            .frame(width: 270)
+            .background {
+                BubbleShape(arrowX: 270 - 21)
+                    .fill(.regularMaterial)
+                    .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
+            }
+            .padding(.top, 7)   // room for the arrow
+    }
+}
+
+private struct BubbleShape: Shape {
+    let arrowX: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var p = Path(roundedRect: rect, cornerRadius: 14, style: .continuous)
+        p.move(to: CGPoint(x: arrowX - 8, y: rect.minY + 0.5))
+        p.addQuadCurve(to: CGPoint(x: arrowX, y: rect.minY - 7), control: CGPoint(x: arrowX - 3, y: rect.minY - 1))
+        p.addQuadCurve(to: CGPoint(x: arrowX + 8, y: rect.minY + 0.5), control: CGPoint(x: arrowX + 3, y: rect.minY - 1))
+        p.closeSubpath()
+        return p
     }
 }
