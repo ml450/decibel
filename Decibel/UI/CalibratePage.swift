@@ -97,10 +97,10 @@ struct CalibratePage: View {
                 VStack(spacing: 6) {
                     IntroStep(number: 1, title: "Connect both headsets") {
                         HStack(spacing: 0) {
-                            Text("In ")
-                            HoverLink(title: "Bluetooth settings",
+                            Text("By ")
+                            HoverLink(title: "Bluetooth",
                                       url: URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
-                            Text(", or by cable.")
+                            Text(", cable or USB dongle.")   // the dongle: like SteelSeries' wireless
                         }
                     }
                     IntroStep(number: 2, title: "Pick the headset you trust") { Text("The other one is matched to it.") }
