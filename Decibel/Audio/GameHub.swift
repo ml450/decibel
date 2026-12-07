@@ -333,7 +333,7 @@ final class GameHub {
         state = .ready
         if shouldPush { push() }
         // The curve too, a little after the level (the box wants a pause between commands).
-        if equalizer.eq != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.pushEQ() } }
+        if equalizer.eq != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.equalizer.resend() } }
         onChange?()
     }
 

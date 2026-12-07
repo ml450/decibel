@@ -57,13 +57,7 @@ struct DeviceEditPage: View {
                         KindIcon(kind: $profile.kind, profile: profile,
                                  speakers: builtInSpeakers ? .macSpeakers : .externalSpeakers)
                     }
-                    VStack(alignment: .leading, spacing: 1) {
-                        name
-                        Text("\(profile.kind.label) · \(profile.transport.label)")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .contentTransition(.opacity)
-                            .animation(.smooth(duration: 0.2), value: profile.kind)
-                    }
+                    name
                     Spacer(minLength: 8)
                     // What it plays at right now; a device that isn't playing shows nothing here.
                     if model.device?.uid == profile.uid { HeaderLevel() }

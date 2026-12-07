@@ -344,6 +344,15 @@ final class AppModel {
             self.volume = self.readVolume(device)
         }
         gameHub.start()
+        gameHub.equalizer.onRestored = { [weak self] at in
+            guard let self else { return }
+            let name = self.profiles.values.first { GameHub.isGameHubAudio(name: $0.name, transport: $0.transport) }?.displayName
+            self.notifyEQ(device: name ?? "Arctis", changed: at)
+        }
+        sony.equalizer.onRestored = { [weak self] at in
+            guard let self else { return }
+            self.notifyEQ(device: self.sony.uid.flatMap { self.profiles[$0]?.displayName } ?? "headphones", changed: at)
+        }
         monitor.start()
         volumeKeys.handler = { [weak self] key, fine in self?.volumeKey(key, fine: fine) ?? false }
         updateVolumeKeys(ask: false)
@@ -890,6 +899,17 @@ final class AppModel {
             log.error("Loading stats failed: \(error.localizedDescription, privacy: .public)")
         }
         checkDoseNotification()
+    }
+
+    /// "Your EQ is still on": the curve changed before the Mac slept or restarted has reached the device.
+    private func notifyEQ(device: String, changed: Date) {
+        guard !isSnapshot else { return }
+        let when = RelativeDateTimeFormatter()
+        when.dateTimeStyle = .named
+        let content = UNMutableNotificationContent()
+        content.title = "EQ applied to \(device)"
+        content.body = "The changes you made \(when.localizedString(for: changed, relativeTo: Date())) are saved and in use."
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "eq-restored", content: content, trigger: nil))
     }
 
     private func checkDoseNotification() {
