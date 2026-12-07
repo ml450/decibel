@@ -17,8 +17,13 @@ final class Equalizer {
     /// from yesterday is still on" note, once per change. Gets when it was changed.
     @ObservationIgnored var onRestored: ((Date) -> Void)?
 
-    /// When the Mac last woke, or Decibel started (after a restart or log-in).
-    private static var awake = Date()
+    /// When the Mac last woke or started up (not when Decibel started: an update relaunches it).
+    private static var awake: Date = {
+        var boot = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 else { return Date() }
+        return Date(timeIntervalSince1970: TimeInterval(boot.tv_sec))
+    }()
     private static let wakeWatch: NSObjectProtocol = NSWorkspace.shared.notificationCenter.addObserver(
         forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in awake = Date() }
 
