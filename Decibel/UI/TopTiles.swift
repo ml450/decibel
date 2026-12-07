@@ -113,6 +113,7 @@ struct DeviceTile: View {
                 ThinSlider(value: model.volume.muted ? 0 : model.volume.scalar,
                            onChange: { model.setVolume($0) })
                     .frame(height: Self.bottomRow)
+                    .animation(.smooth(duration: 0.35), value: model.volume.muted)   // muting draws it in, unmuting slides it back out
             }
         }
         // Another device taking over mid-rename leaves the old name as it was.
