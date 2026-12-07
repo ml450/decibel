@@ -688,7 +688,7 @@ private struct WhyCalibrate: View {
         .overlay(alignment: .topTrailing) {
             if open {
                 InfoBubble {
-                    Text("Every headset plays at its own loudness. Calibrating teaches Decibel how loud yours is, so the dB it shows is right.")
+                    Text("Every headset plays at its own loudness. Calibrate teaches Decibel how loud yours is, for accurate dB readings.")
                         .font(.system(size: 13))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
