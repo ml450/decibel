@@ -54,7 +54,7 @@ struct DeviceEditPage: View {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
                 // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
                 // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
-                HStack(spacing: 12) {
+                VStack(spacing: 8) {
                 HStack(spacing: 10) {
                     OutputIcon(profile: profile, size: 30)
                     name
@@ -79,8 +79,13 @@ struct DeviceEditPage: View {
                         Button("Use “\(profile.name)”") { profile.customName = nil }
                     }
                 }
-                // What it plays at right now, beside the card; a device that isn't playing shows nothing here.
+                // The ⓘ's details unfold right under the card, inside the page.
+                if showInfo {
+                    DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                }
+                .animation(.smooth(duration: 0.3), value: showInfo)
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
@@ -211,7 +216,7 @@ struct DeviceEditPage: View {
     private var infoButton: some View {
         Button { showInfo.toggle() } label: {
             Image(systemName: "info.circle").font(.system(size: 15))
-                .foregroundStyle(infoHovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .foregroundStyle(infoHovered || showInfo ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 24, height: 24)
                 .contentShape(Circle())
         }
@@ -219,9 +224,6 @@ struct DeviceEditPage: View {
         .onHover { infoHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: infoHovered)
         .accessibilityLabel("Details")
-        .popover(isPresented: $showInfo, arrowEdge: .bottom) {
-            DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn)
-        }
     }
 
     private var toggles: Bool {
@@ -624,6 +626,7 @@ private struct DeviceInfoView: View {
     let profile: DeviceProfile
     let isMac: Bool
     @State private var details: DeviceDetails.Bluetooth?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 10) {
@@ -635,8 +638,6 @@ private struct DeviceInfoView: View {
                       + (details?.firmware.map { [("Version", $0)] } ?? []))
             }
         }
-        .padding(14)
-        .frame(width: 300)
         .task {
             guard !isMac, profile.transport == .bluetooth,
                   let address = AppModel.bluetoothAddress(profile.uid) else { return }
@@ -658,6 +659,6 @@ private struct DeviceInfoView: View {
                 .frame(minHeight: 34)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(scheme == .dark ? 0.10 : 0.06)))
     }
 }
