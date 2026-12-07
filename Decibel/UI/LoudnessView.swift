@@ -409,7 +409,7 @@ private struct MenuLabel: View {
         }
         .font(.system(size: 13))
         .lineLimit(1)
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background {
             // The same grey and corners as a hovered device row, growing in from just inside.
@@ -419,69 +419,109 @@ private struct MenuLabel: View {
                 .opacity(hovering ? 1 : 0)
         }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.horizontal, -9)   // the text, not the hover box, lines up with the card's edge
-        .padding(.vertical, -7)
+        .padding(.vertical, -7)   // the box doesn't make the row taller
         .onHover { hovering = $0 }
         .animation(.smooth(duration: 0.2), value: hovering)
     }
 }
 
-/// The target, just its value: "−14 LUFS". Double-click to type another; the arrow puts −14 back.
+/// The target, just its value: "−14 LUFS". Double-click to type another (Return, or a click anywhere else, keeps it;
+/// Esc doesn't); the arrow puts −14 back. Editing keeps the hover box, so the number stays put.
 private struct TargetValue: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     @State private var editing = false
+    @State private var hovering = false
     @State private var text = ""
+    @State private var clickMonitor: Any?
     @FocusState private var focused: Bool
 
+    private static let font = Font.system(size: 15, weight: .semibold)
+
     var body: some View {
-        HStack(spacing: 4) {
-            if editing {
-                TextField("−14", text: $text)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 44)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .padding(.vertical, -3)   // the field doesn't make the row taller
-                    .focused($focused)
-                    .onSubmit(commit)
-                    .onExitCommand { editing = false }
-                    .onChange(of: focused) { _, now in if !now { commit() } }
-                    .padding(.leading, -6)
-                Text("LUFS").font(.system(size: 13)).foregroundStyle(.secondary)
-            } else {
-                MenuLabel(title: LoudnessTarget.format(model.targetLUFS), detail: "LUFS", chevron: false)
-                    .onTapGesture(count: 2) {
-                        text = LoudnessTarget.format(model.targetLUFS)
-                        editing = true
-                        focused = true
-                    }
-                    .accessibilityLabel("Target \(model.loudnessTarget.value). Double-click to change.")
+        HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if editing {
+                    // Sized by an invisible copy of the text, so the field is exactly as wide as the number.
+                    Text(text.isEmpty ? "−14" : text).font(Self.font).hidden()
+                        .overlay(alignment: .leading) {
+                            TextField("", text: $text)
+                                .textFieldStyle(.plain)
+                                .font(Self.font)
+                                .focused($focused)
+                                .onSubmit(commit)
+                                .onExitCommand(perform: cancel)
+                                .onChange(of: focused) { _, now in if !now { commit() } }
+                                .frame(minWidth: 30)
+                        }
+                } else {
+                    Text(LoudnessTarget.format(model.targetLUFS)).font(Self.font)
+                }
+                Text("LUFS").font(.system(size: 15)).foregroundStyle(.secondary)
             }
-            if !model.loudnessTarget.isDefault {
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                    .scaleEffect(hovering || editing ? 1 : 0.9)
+                    .opacity(hovering || editing ? 1 : 0)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.vertical, -6)   // the box doesn't make the row taller
+            .onHover { hovering = $0 }
+            .onTapGesture(count: 2) { if !editing { begin() } }
+            .animation(.smooth(duration: 0.2), value: hovering || editing)
+            .accessibilityLabel("Target \(model.loudnessTarget.value). Double-click to change.")
+
+            if !model.loudnessTarget.isDefault && !editing {
                 Button {
                     withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = .social }
                 } label: {
-                    Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
-                        .frame(width: 24, height: 22)
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: 15, weight: .semibold))
+                        .frame(width: 26, height: 24)
                 }
                 .buttonStyle(IconButton())
                 .accessibilityLabel("Reset target to −14 LUFS")
                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
-                .padding(.leading, 4)
             }
         }
         .animation(.smooth(duration: 0.25), value: model.loudnessTarget.isDefault)
+        .onDisappear(perform: stopWatching)
+    }
+
+    private func begin() {
+        text = LoudnessTarget.format(model.targetLUFS)
+        editing = true
+        focused = true
+        // A click anywhere in the panel but the field ends the edit, not just Return.
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            let hit = event.window?.contentView?.hitTest(event.locationInWindow)
+            if !(hit is NSText || hit is NSTextField) { DispatchQueue.main.async { commit() } }
+            return event
+        }
     }
 
     private func commit() {
         guard editing else { return }
-        editing = false
         if let lufs = LoudnessTarget.parse(text) {
             withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(lufs) }
         }
+        end()
+    }
+
+    private func cancel() { end() }
+
+    private func end() {
+        editing = false
+        focused = false
+        stopWatching()
+    }
+
+    private func stopWatching() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
     }
 }
 
@@ -515,6 +555,6 @@ private struct SourceMenu: View {
             item.state = model.loudnessSource == source ? .on : .off
             menu.addItem(item)
         }
-        PanelMenu.popUp(menu, below: frame.insetBy(dx: -9, dy: -7), width: frame.width + 18)   // under the hover box
+        PanelMenu.popUp(menu, below: frame.insetBy(dx: 0, dy: -7), width: frame.width)   // under the hover box
     }
 }
