@@ -76,12 +76,11 @@ struct DeviceEditPage: View {
                 // The box's own EQ, above the offset: what it sounds like before how it's measured.
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
-                    EqualizerCard(eq: model.gameHub.equalizer, present: model.gameHub.state != .absent)
+                    EqualizerCard(eq: model.gameHub.equalizer)
                 }
-                // Sony's, in the headphones, while their control channel is open.
+                // Sony's, in the headphones; sent over their control channel whenever it's open.
                 if profile.transport == .bluetooth, model.sony.supports(profile.uid) {
-                    EqualizerCard(eq: model.sony.equalizer,
-                                  present: model.sony.uid == profile.uid && model.sony.state == .ready)
+                    EqualizerCard(eq: model.sony.equalizer)
                 }
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
@@ -384,8 +383,6 @@ private struct VolumeCaption: View {
 /// menu (Manual is your own curve), and Save to keep the curve under a name.
 private struct EqualizerCard: View {
     let eq: Equalizer
-    /// Greyed out while the device is away.
-    var present = true
     @State private var naming = false
 
     var body: some View {
@@ -422,7 +419,6 @@ private struct EqualizerCard: View {
                     .animation(.snappy(duration: 0.2), value: naming)
                     .animation(.snappy(duration: 0.2), value: manual && !flat)
                 }
-                .opacity(present ? 1 : 0.5)
             EQCurve(gains: gains, labels: hub.labels, range: hub.range, step: hub.step) { i, value in
                 var next = gains
                 next[i] = value
@@ -430,11 +426,8 @@ private struct EqualizerCard: View {
             }
             .frame(height: 150)
             .padding(.top, 18)
-            .opacity(present ? 1 : 0.5)
         }
-        // Only what's on it fades while the device is away; the card itself stays like the others,
-        // so its top edge (and the heading's distance from it) reads the same.
-        .disabled(!present)
+        // Always on: a curve set while the device is away is kept and sent when it's back.
     }
 }
 
