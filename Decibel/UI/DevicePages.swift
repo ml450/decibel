@@ -32,11 +32,15 @@ struct DeviceEditPage: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var headerHovered = false
     @State private var showInfo = false
+    @State private var headerHeight: CGFloat = 44
     @State private var infoHovered = false
     @Environment(\.colorScheme) private var scheme
 
     init(profile: DeviceProfile) {
         _profile = State(initialValue: profile)
+        // `--snapshot … --page device info`: with the ⓘ's bubble open.
+        let args = CommandLine.arguments
+        _showInfo = State(initialValue: args.contains("--snapshot") && args.contains("info"))
     }
 
     var body: some View {
@@ -68,10 +72,12 @@ struct DeviceEditPage: View {
                 .onTapGesture { toggle() }
                 // The ⓘ's details in a bubble under it, over the cards below and inside the panel
                 // (a popover would stick out past its edge).
-                .overlay(alignment: .bottomTrailing) {
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                .overlay(alignment: .topTrailing) {
                     if showInfo {
                         InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
-                            .alignmentGuide(.bottom) { $0[.top] - 4 }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .offset(y: headerHeight + 2)   // just under the card, the arrow up at the ⓘ
                             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
                     }
                 }
