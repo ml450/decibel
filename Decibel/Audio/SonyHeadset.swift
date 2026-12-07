@@ -39,6 +39,8 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     }
 
     @ObservationIgnored private var channel: IOBluetoothRFCOMMChannel?
+    /// `--sony-probe`: every step, for checking the channel on real headphones.
+    @ObservationIgnored var trace: ((String) -> Void)?
     @ObservationIgnored private var buffer: [UInt8] = []
     @ObservationIgnored private var seq: UInt8 = 0
     @ObservationIgnored private var queue: [[UInt8]] = []
@@ -69,6 +71,7 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     }
 
     private func open(_ uid: String) {
+        trace?("open \(uid)")
         guard let address = AppModel.bluetoothAddress(uid), let device = IOBluetoothDevice(addressString: address),
               let record = device.getServiceRecord(for: Self.serviceUUID) else { return }
         var id: BluetoothRFCOMMChannelID = 0
@@ -134,6 +137,7 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
     }
 
     private func receive(_ bytes: [UInt8]) {
+        trace?("← " + bytes.map { String(format: "%02X", $0) }.joined(separator: " "))
         buffer += bytes
         while let start = buffer.firstIndex(of: 0x3E), let end = buffer[start...].firstIndex(of: 0x3C) {
             let frame = Array(buffer[(start + 1)..<end])
@@ -191,6 +195,7 @@ final class SonyHeadset: NSObject, IOBluetoothRFCOMMChannelDelegate {
 
     private func write(_ bytes: [UInt8]) {
         guard let channel else { return }
+        trace?("→ " + bytes.map { String(format: "%02X", $0) }.joined(separator: " "))
         var data = bytes
         let result = data.withUnsafeMutableBytes { channel.writeSync($0.baseAddress, length: UInt16($0.count)) }
         if result != kIOReturnSuccess { log.error("Sony write failed: \(result)") }

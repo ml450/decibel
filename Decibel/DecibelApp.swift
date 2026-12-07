@@ -61,6 +61,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // leave the database's copy alone.
             store.restoreSettings()
             let checking = ["--snapshot", "--selftest"].contains(where: CommandLine.arguments.contains)
+            // Hidden: opens Sony's control channel (init and read EQ only), writes what happens to a file, quits.
+            if let i = CommandLine.arguments.firstIndex(of: "--sony-probe"), i + 1 < CommandLine.arguments.count {
+                let path = CommandLine.arguments[i + 1]
+                var lines: [String] = []
+                let sony = SonyHeadset()
+                sony.trace = { lines.append($0) }
+                let outputs = OutputDeviceMonitor.connectedOutputUIDs()
+                lines.append("outputs: \(outputs.sorted())")
+                lines.append("supports: \(outputs.filter { sony.supports($0) }.sorted())")
+                sony.follow(connected: outputs)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    lines.append("state: \(sony.state), eq: \(sony.equalizer.eq.map { "\($0)" } ?? "none")")
+                    try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+                    exit(0)
+                }
+                return
+            }
             if !checking { store.keepSettings() }
             model = AppModel(store: store)
         } catch {
