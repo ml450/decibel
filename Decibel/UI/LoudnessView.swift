@@ -495,7 +495,7 @@ private struct TargetValue: View {
         editing = true
         focused = true
         // A blinking cursor after the number, not the whole number selected, so it reads as typing.
-        DispatchQueue.main.async {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {   // once the field editor has focus
             if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
                 editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
             }
