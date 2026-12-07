@@ -105,8 +105,6 @@ struct PanelTabs: View {
 /// LUFS meter in the style of a mixer's loudness panel: M, S and TP bars plus the key numbers.
 struct LoudnessTab: View {
     @Environment(AppModel.self) private var model
-    /// The custom target being created or edited in the inline row (nil = row hidden).
-    @State private var editing: CustomLoudnessTarget?
     /// Lets the big Start button glide into the Pause button.
     @Namespace private var controls
 
@@ -116,23 +114,10 @@ struct LoudnessTab: View {
         let goal = model.targetLUFS
 
         VStack(alignment: .leading, spacing: 10) {
-            if let draft = editing {
-                Card { CustomTargetEditor(draft: draft, editing: $editing) }
-                    .id(draft.id)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
             Card {
                 // Target and source live in the card they set.
                 HStack(spacing: 6) {
-                    TargetMenu(editing: $editing)
-                    if case .custom(let current) = target, editing == nil {
-                        Button { withAnimation(.smooth(duration: 0.2)) { editing = current } } label: {
-                            Image(systemName: "pencil")
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
-                    }
+                    TargetValue()
                     Spacer(minLength: 8)
                     if model.canPickLoudnessSource { SourceMenu() }
                 }
@@ -149,7 +134,7 @@ struct LoudnessTab: View {
                                 // Unaffected by the tab's own slide: that's an offset, not layout.
                                 if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
                             }
-                            Text("Start measuring").font(.system(size: 13, weight: .semibold))
+                            Text("Start measuring").font(.system(size: 15, weight: .semibold))
                         }
                         .transition(.opacity)
                     } else {
@@ -401,72 +386,102 @@ private struct RoundButton: View {
     }
 }
 
-/// A menu inside the card: a heading with pop-up arrows rather than a pill, greyed in on hover.
+/// A menu inside the card: a heading with pop-up arrows rather than a pill, with a row-like box on hover.
 private struct MenuLabel: View {
     let title: String
     var detail: String? = nil
     var symbol: String? = nil
+    var chevron = true
     @State private var hovering = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 5) {
             if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
             Text(title).fontWeight(.semibold)
             if let detail { Text(detail).foregroundStyle(.secondary) }
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 1)
+            if chevron {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 1)
+            }
         }
         .font(.system(size: 13))
         .lineLimit(1)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
-        .background(Color.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .padding(.horizontal, -7)   // the text, not the hover box, lines up with the card's edge
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .background {
+            // The same grey and corners as a hovered device row, growing in from just inside.
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                .scaleEffect(hovering ? 1 : 0.9)
+                .opacity(hovering ? 1 : 0)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, -9)   // the text, not the hover box, lines up with the card's edge
+        .padding(.vertical, -7)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(.smooth(duration: 0.2), value: hovering)
     }
 }
 
-/// Built-in and saved targets, plus "New Target…". Editing and deleting live in the inline editor.
-private struct TargetMenu: View {
+/// The target, just its value: "−14 LUFS". Double-click to type another; the arrow puts −14 back.
+private struct TargetValue: View {
     @Environment(AppModel.self) private var model
-    @Binding var editing: CustomLoudnessTarget?
-    @State private var frame: CGRect = .zero
+    @State private var editing = false
+    @State private var text = ""
+    @FocusState private var focused: Bool
 
-    /// An AppKit menu rather than SwiftUI's: only AppKit lines the LUFS values up on the right.
     var body: some View {
-        Button { show() } label: {
-            MenuLabel(title: model.loudnessTarget.title, detail: model.loudnessTarget.value)
+        HStack(spacing: 4) {
+            if editing {
+                TextField("−14", text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13, weight: .semibold))
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 44)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.vertical, -3)   // the field doesn't make the row taller
+                    .focused($focused)
+                    .onSubmit(commit)
+                    .onExitCommand { editing = false }
+                    .onChange(of: focused) { _, now in if !now { commit() } }
+                    .padding(.leading, -6)
+                Text("LUFS").font(.system(size: 13)).foregroundStyle(.secondary)
+            } else {
+                MenuLabel(title: LoudnessTarget.format(model.targetLUFS), detail: "LUFS", chevron: false)
+                    .onTapGesture(count: 2) {
+                        text = LoudnessTarget.format(model.targetLUFS)
+                        editing = true
+                        focused = true
+                    }
+                    .accessibilityLabel("Target \(model.loudnessTarget.value). Double-click to change.")
+            }
+            if !model.loudnessTarget.isDefault {
+                Button {
+                    withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = .social }
+                } label: {
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
+                        .frame(width: 24, height: 22)
+                }
+                .buttonStyle(IconButton())
+                .accessibilityLabel("Reset target to −14 LUFS")
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                .padding(.leading, 4)
+            }
         }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .background(GeometryReader { g in
-            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-        })
-        .accessibilityLabel("Target: \(model.loudnessTarget.label)")
+        .animation(.smooth(duration: 0.25), value: model.loudnessTarget.isDefault)
     }
 
-    private func show() {
-        let builtIn = LoudnessTarget.builtIn, custom = model.customTargets.map { LoudnessTarget.custom($0) }
-        let all = builtIn + custom
-        let titles = PanelMenu.columns(all.map { ($0.title, $0.value) })
-        let menu = NSMenu()
-        for (i, target) in all.enumerated() {
-            let item = ClosureMenuItem(target.label) {
-                withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = target }
-            }
-            item.attributedTitle = titles[i]
-            item.state = model.loudnessTarget == target ? .on : .off
-            menu.addItem(item)
+    private func commit() {
+        guard editing else { return }
+        editing = false
+        if let lufs = LoudnessTarget.parse(text) {
+            withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(lufs) }
         }
-        menu.addItem(ClosureMenuItem("Custom Target") {
-            withAnimation(.smooth(duration: 0.2)) { editing = CustomLoudnessTarget(name: "", lufs: -16) }
-        })
-        PanelMenu.popUp(menu, below: frame, width: frame.width)
     }
 }
 
@@ -500,84 +515,6 @@ private struct SourceMenu: View {
             item.state = model.loudnessSource == source ? .on : .off
             menu.addItem(item)
         }
-        PanelMenu.popUp(menu, below: frame, width: frame.width)
-    }
-}
-
-/// Inline editor for a custom target: name, value, and Delete (when it already exists) / Cancel / Save.
-private struct CustomTargetEditor: View {
-    @Environment(AppModel.self) private var model
-    @Binding var editing: CustomLoudnessTarget?
-    private let original: CustomLoudnessTarget
-    @State private var name: String
-    @State private var value: String
-    @FocusState private var focus: Field?
-
-    private enum Field { case name, value }
-
-    init(draft: CustomLoudnessTarget, editing: Binding<CustomLoudnessTarget?>) {
-        original = draft
-        _editing = editing
-        _name = State(initialValue: draft.name)
-        _value = State(initialValue: LoudnessTarget.format(draft.lufs))
-    }
-
-    private var exists: Bool { model.customTargets.contains { $0.id == original.id } }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                TextField("Name, e.g. Podcast", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($focus, equals: .name)
-                    .onSubmit(save)
-                TextField("−16", text: $value)
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 56)
-                    .focused($focus, equals: .value)
-                    .onSubmit(save)
-                Text("LUFS").foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                if exists {
-                    Button("Delete", role: .destructive) {
-                        model.deleteCustomTarget(original.id)
-                        close()
-                    }
-                    .buttonStyle(.pill(.destructive, wide: true))
-                }
-                Button("Cancel") { close() }.buttonStyle(.pill(wide: true))
-                Button(exists ? "Save" : "Add", action: save)
-                    .buttonStyle(.pill(.prominent, wide: true))
-                    .disabled(Self.parse(value) == nil)
-            }
-        }
-        .onAppear { focus = .name }
-        .onExitCommand(perform: close)
-    }
-
-    private func save() {
-        guard let lufs = Self.parse(value) else { return }
-        var target = original
-        target.name = name.trimmingCharacters(in: .whitespaces)
-        target.lufs = lufs
-        model.saveCustomTarget(target)
-        close()
-    }
-
-    private func close() {
-        withAnimation(.smooth(duration: 0.2)) { editing = nil }
-    }
-
-    /// Accepts "16", "−16", "-16,5" and "−16 LUFS"; positive numbers mean negative LUFS.
-    static func parse(_ text: String) -> Double? {
-        let cleaned = text
-            .replacingOccurrences(of: "−", with: "-")
-            .replacingOccurrences(of: ",", with: ".")
-            .replacingOccurrences(of: "LUFS", with: "", options: .caseInsensitive)
-            .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(cleaned), value != 0, abs(value) <= 40 else { return nil }
-        return -abs(value)
+        PanelMenu.popUp(menu, below: frame.insetBy(dx: -9, dy: -7), width: frame.width + 18)   // under the hover box
     }
 }

@@ -89,13 +89,13 @@ struct CalibratePage: View {
                     .background(Circle().fill(Theme.accent))
                 // Under the circle, like "Start measuring" under Loudness's; coloured like the player's title and artist.
                 Text("Connect two headsets")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                 Text("One that sounds right, and one to match it.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
                     .padding(.top, -6)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 240)
+                    .frame(maxWidth: 300)
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
             // place is known); centred until it is.

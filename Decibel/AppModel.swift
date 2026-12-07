@@ -159,6 +159,16 @@ final class AppModel {
     @ObservationIgnored private var sourceTapBusy = false
     private var activeLoudness: LoudnessFeed { loudnessSource == nil ? capture.loudness : appLoudness }
 
+    /// The target as a plain value: −14 and −23 keep their notes; anything else is one custom target, reused.
+    func setTargetLUFS(_ value: Double) {
+        let v = (min(0, max(-40, value)) * 10).rounded() / 10
+        if v == LoudnessTarget.social.lufs { loudnessTarget = .social; return }
+        if v == LoudnessTarget.broadcast.lufs { loudnessTarget = .broadcast; return }
+        let id: UUID
+        if case .custom(let t) = loudnessTarget { id = t.id } else { id = customTargets.first?.id ?? UUID() }
+        saveCustomTarget(CustomLoudnessTarget(id: id, name: "", lufs: v))
+    }
+
     /// Adds a new target or updates an existing one (same id), and selects it.
     func saveCustomTarget(_ target: CustomLoudnessTarget) {
         var t = target
