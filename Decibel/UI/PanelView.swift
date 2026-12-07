@@ -792,11 +792,13 @@ private struct DevicesCard: View {
                 if renaming == p.uid {
                     row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
                 } else {
-                    // Like the Sound menu: click a device to play through it. The one playing, and ones
-                    // not connected, open their page instead; so does the right side (dB, time, ›).
+                    // Like the Sound menu: click a device to play through it. Bluetooth ones also connect
+                    // (paired, not connected) and disconnect (the one playing). Anything else opens its
+                    // page; so does the right side (dB, time, ›).
                     Button {
                         if switchable(p) { useOutput(p) }
                         else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
+                        else if model.canDisconnect(p.uid) { model.disconnectBluetooth(p.uid) }
                         else { model.page = .device(p.uid) }
                     } label: {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
@@ -804,7 +806,7 @@ private struct DevicesCard: View {
                     .buttonStyle(.plain)
                     .background {
                         if menuRow == p.uid || hoveredRow == p.uid {
-                            highlight(divider: switchable(p) || model.canConnect(p.uid))
+                            highlight(divider: clickable(p))
                         }
                     }
                     .animation(.easeOut(duration: 0.12), value: hoveredRow)
@@ -907,7 +909,7 @@ private struct DevicesCard: View {
             // Coloured when a click goes to the page: over the right side, or anywhere on a row that is
             // only that (the one playing, ones not connected).
             // Keyed to the right part's own hover, so the row's hover flickering at the boundary can't blink it.
-            let toPage = renaming != p.uid && (infoRow == p.uid || (!switchable(p) && !model.canConnect(p.uid) && hoveredRow == p.uid))
+            let toPage = renaming != p.uid && (infoRow == p.uid || (!clickable(p) && hoveredRow == p.uid))
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                 .foregroundStyle(toPage ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
             }
@@ -931,6 +933,11 @@ private struct DevicesCard: View {
 
     /// Connected and not the one playing: a click plays through it.
     private func switchable(_ p: DeviceProfile) -> Bool { model.canSwitch(to: p.uid) }
+
+    /// The left part does something of its own: plays through it, or connects or disconnects it.
+    private func clickable(_ p: DeviceProfile) -> Bool {
+        switchable(p) || model.canConnect(p.uid) || model.canDisconnect(p.uid)
+    }
 
     private func useOutput(_ p: DeviceProfile) {
         // Connected, but not something Sound would offer: its page instead.

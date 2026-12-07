@@ -20,6 +20,19 @@ extension AppModel {
         return device.isPaired()
     }
 
+    /// The Bluetooth device playing now: a click disconnects it (macOS then plays through another).
+    func canDisconnect(_ uid: String) -> Bool {
+        guard !isSnapshot, uid == device?.uid, profiles[uid]?.transport == .bluetooth,
+              let address = Self.bluetoothAddress(uid),
+              let device = IOBluetoothDevice(addressString: address) else { return false }
+        return device.isConnected()
+    }
+
+    func disconnectBluetooth(_ uid: String) {
+        guard let address = Self.bluetoothAddress(uid) else { return }
+        Task.detached { _ = IOBluetoothDevice(addressString: address)?.closeConnection() }
+    }
+
     func connectBluetooth(_ uid: String) {
         guard bluetoothConnecting == nil, let address = Self.bluetoothAddress(uid) else { return }
         bluetoothConnecting = uid
