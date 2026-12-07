@@ -440,13 +440,27 @@ private struct EqualizerCard: View {
 private struct EQPresetMenu: View {
     let eq: Equalizer
     @State private var frame: CGRect = .zero
+    @State private var hovering = false
 
     var body: some View {
         let hub = eq
+        // Sized and coloured like the D W M 6M Y tabs it sits under: 11 pt semibold, grey, on the same track.
         Button { show() } label: {
-            PillLabel(title: hub.preset ?? "Manual", weight: .semibold)
+            HStack(spacing: 4) {
+                Text(hub.preset ?? "Manual")
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 7, weight: .bold))
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(hovering ? .primary : .secondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Color.secondary.opacity(0.12)))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .fixedSize()
         .background(GeometryReader { g in
             Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
