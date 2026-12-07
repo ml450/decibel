@@ -65,7 +65,7 @@ struct LiveLevel: View {
                 .transition(.opacity)
             } else {
                 Text(unmuting || (model.volume.isSilent && model.liveDBFS != nil) ? "Muted" : "Silent")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))   // as big as the number it stands for
                     .foregroundStyle(.tertiary)
                     .contentTransition(.opacity)
                     .transition(.opacity)
