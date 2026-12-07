@@ -99,24 +99,24 @@ struct CalibratePage: View {
                         .frame(maxWidth: 300)
                 }
                 Spacer(minLength: 24)
-                // Short enough to fit without making the panel taller.
-                VStack(alignment: .leading, spacing: 12) {
-                    StepRow(number: 1, step: Step("Connect both headsets", view: AnyView(
+                // Each step on its own soft card, like the device rows; short enough not to make the panel taller.
+                VStack(spacing: 6) {
+                    IntroStep(number: 1, title: "Connect both headsets") {
                         HStack(spacing: 0) {
                             Text("In ")
                             HoverLink(title: "Bluetooth settings",
                                       url: URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
                             Text(", or by cable.")
-                        })))
-                    StepRow(number: 2, step: Step("Pick the reference", "The one that sounds right."))
-                    StepRow(number: 3, step: Step("Match the other by ear", "Centre a soft noise between your ears."))
+                        }
+                    }
+                    IntroStep(number: 2, title: "Pick the reference") { Text("The one that sounds right.") }
+                    IntroStep(number: 3, title: "Match the other by ear") { Text("Centre a soft noise between your ears.") }
                 }
-                .fixedSize(horizontal: false, vertical: true)   // as wide as its longest line, centred under the circle
             }
             // The circle at the height of Loudness's Start button (both tabs are laid out at once, so its
             // place is known); centred until it is.
             .padding(.top, emptyTop.map { max(12, $0) } ?? 12)
-            .padding([.horizontal, .bottom], 12)
+            .padding([.horizontal, .bottom], 8)   // the step cards sit in the card like rows in a list
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: emptyTop == nil ? .center : .top)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelView.tabsSpace)).minY } action: { cardTop = $0 }
@@ -572,11 +572,8 @@ private struct Step {
     let title: String
     var detail: Text? = nil
     var ears: (left: String, right: String)? = nil
-    /// A detail that isn't plain text (one with a link in it).
-    var view: AnyView? = nil
 
     init(_ title: String, _ detail: String) { self.title = title; self.detail = Text(detail) }
-    init(_ title: String, view: AnyView) { self.title = title; self.view = view }
     init(_ title: String, text: Text) { self.title = title; self.detail = text }
     init(_ title: String, ears: (left: String, right: String)) { self.title = title; self.ears = ears }
 }
@@ -598,9 +595,6 @@ private struct StepRow: View {
                 if let detail = step.detail {
                     detail.font(.system(size: 13)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-                if let view = step.view {
-                    view.font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 if let ears = step.ears {
                     ear("r", ears.right, colour: Color(red: 0.86, green: 0.2, blue: 0.2))
@@ -643,5 +637,33 @@ private struct HoverLink: View {
             .onTapGesture { openURL(url) }
             .animation(.easeOut(duration: 0.12), value: hovering)
             .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// One of the intro's steps: the numbered circle, title and a line under it, on a soft grey card like the
+/// device page's header.
+private struct IntroStep<Detail: View>: View {
+    let number: Int
+    let title: String
+    @ViewBuilder var detail: Detail
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Theme.accent))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                detail.font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.05)))
     }
 }
