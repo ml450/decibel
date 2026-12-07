@@ -66,15 +66,10 @@ struct DeviceTile: View {
             }
             Spacer(minLength: 0)
             if model.volume.hasControl {
-                HStack(spacing: 4) {
-                    VolumeButton()
-                    ThinSlider(value: model.volume.muted ? 0 : model.volume.scalar,
-                               onChange: { model.setVolume($0) })
-                    Text(model.volume.muted ? "Off" : "\(Int((model.volume.scalar * 100).rounded()))%")
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                        .padding(.leading, 4)
-                }
-                .frame(height: Self.bottomRow)   // same row as the player's progress, so the bars line up
+                // Just the bar, as long as the player's progress bar beside it, on the same row.
+                ThinSlider(value: model.volume.muted ? 0 : model.volume.scalar,
+                           onChange: { model.setVolume($0) })
+                    .frame(height: Self.bottomRow)
             }
         }
         // Another device taking over mid-rename leaves the old name as it was.
