@@ -72,6 +72,7 @@ final class GameHub {
         state = .ready
         attenuation = 20
         everSeen = true
+        eq = [4, 3, 1.5, 0, -1, -1, 0, 1.5, 2.5, 2]
     }
 
     // MARK: Start
@@ -180,6 +181,70 @@ final class GameHub {
         log.info("GameHub level sent again: −\(attenuation) dB")
     }
 
+    // MARK: Equalizer
+
+    /// The box's own ten-band EQ on what it sends the headset (2.4 GHz), so it adds no delay: Decibel only
+    /// writes the curve, the box does the filtering. Written to the box's Custom slot as one 1036-byte
+    /// feature report, `01 1b 04 <short name 6> <name 61> <10 × band>`, each band
+    /// `<Hz u16 LE> <type 1 = peak> <gain int8, tenths of a dB> <Q × 1000 u16 LE>`. That layout was confirmed
+    /// by ear on an Omni (omarchy-arctis-headset, Hushdeck, Cisien/arctis-things). The box doesn't answer
+    /// or confirm, and may forget it when unplugged, so Decibel sends it again whenever the box answers.
+    nonisolated static let eqFrequencies = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+    nonisolated static let eqRange: ClosedRange<Double> = -10...10
+    nonisolated static let eqReportLength = 1036
+
+    /// dB per band, half-dB steps; nil until set here (the box keeps whatever it had).
+    private(set) var eq: [Double]? = UserDefaults.standard.array(forKey: "gameHubEQ") as? [Double]
+    @ObservationIgnored private var eqWork: DispatchWorkItem?
+
+    /// Remembers the curve and sends it a moment after the last change, so a drag is one write, not dozens.
+    func set(eq gains: [Double]) {
+        let gains = gains.map { min(Self.eqRange.upperBound, max(Self.eqRange.lowerBound, ($0 * 2).rounded() / 2)) }
+        guard gains.count == Self.eqFrequencies.count else { return }
+        eq = gains
+        UserDefaults.standard.set(gains, forKey: "gameHubEQ")
+        eqWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.pushEQ() }
+        eqWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    /// The feature report for a curve, or nil if it isn't one Decibel may send.
+    nonisolated static func eqReport(_ gains: [Double]) -> [UInt8]? {
+        guard gains.count == eqFrequencies.count, gains.allSatisfy(eqRange.contains) else { return nil }
+        func text(_ s: String, _ n: Int) -> [UInt8] { Array(s.utf8.prefix(n)) + [UInt8](repeating: 0, count: max(0, n - s.utf8.count)) }
+        var r: [UInt8] = [0x01, 0x1B, 0x04] + text("Decibl", 6) + text("Decibel", 61)
+        for (hz, db) in zip(eqFrequencies, gains) {
+            let tenths = Int8((db * 10).rounded()), q: UInt16 = 1414
+            r += [UInt8(hz & 0xFF), UInt8(hz >> 8), 0x01, UInt8(bitPattern: tenths), UInt8(q & 0xFF), UInt8(q >> 8)]
+        }
+        r += [UInt8](repeating: 0, count: eqReportLength - r.count)
+        return isSafeEQReport(r) ? r : nil
+    }
+
+    /// The last check before bytes leave: the same feature report channel carries firmware updates, so
+    /// only this exact shape goes out (the EQ opcode, the Custom slot, ten sane bands, the right length).
+    nonisolated static func isSafeEQReport(_ r: [UInt8]) -> Bool {
+        guard r.count == eqReportLength, r[0] == 0x01, r[1] == 0x1B, r[2] == 0x04 else { return false }
+        for i in 0..<eqFrequencies.count {
+            let b = 3 + 6 + 61 + i * 6
+            let hz = Int(r[b]) | Int(r[b + 1]) << 8, gain = Int(Int8(bitPattern: r[b + 3]))
+            let q = Int(r[b + 4]) | Int(r[b + 5]) << 8
+            guard hz == eqFrequencies[i], r[b + 2] == 0x01, (-100...100).contains(gain), q == 1414 else { return false }
+        }
+        return r[(3 + 6 + 61 + 60)...].allSatisfy { $0 == 0 }
+    }
+
+    private func pushEQ() {
+        guard let eq, let device, sendsLevel, let report = Self.eqReport(eq) else { return }
+        let result = IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, 0x01, report, report.count)
+        if result == kIOReturnSuccess {
+            log.info("GameHub EQ sent")
+        } else {
+            log.error("GameHub EQ failed: \(result)")
+        }
+    }
+
     // MARK: Reports
 
     enum Report: Equatable {
@@ -216,6 +281,8 @@ final class GameHub {
         guard state != .ready else { return }
         state = .ready
         if shouldPush { push() }
+        // The curve too, a little after the level (the box wants a pause between commands).
+        if eq != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.pushEQ() } }
         onChange?()
     }
 

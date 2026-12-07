@@ -144,6 +144,7 @@ struct DeviceEditPage: View {
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
                     GameHubCard()
+                    EqualizerCard()
                 }
             }
             .padding(12)
@@ -375,6 +376,114 @@ private struct VolumeCaption: View {
 }
 
 /// The Arctis Nova Pro Omni's base station: its state and the volume keys.
+/// The GameHub's own EQ: ten bands, ±10 dB in half-dB steps, filtered in the box (no delay).
+/// Drag a band; double-click it for 0 dB. Reset puts all ten back to flat.
+private struct EqualizerCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var gains: [Double] = []
+
+    var body: some View {
+        let hub = model.gameHub
+        let current = gains.isEmpty ? (hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count)) : gains
+        let flat = current.allSatisfy { $0 == 0 }
+        Card {
+            Text("Equalizer").font(Theme.cardHeading).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    if !flat {
+                        Button { update(Array(repeating: 0, count: current.count)) } label: {
+                            Image(systemName: "arrow.counterclockwise").font(.system(size: 17, weight: .semibold))
+                                .frame(width: 28, height: 26)
+                        }
+                        .buttonStyle(IconButton())
+                        .offset(x: 7)
+                        .accessibilityLabel("Flat")
+                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    }
+                }
+                .animation(.snappy(duration: 0.2), value: flat)
+            HStack(spacing: 0) {
+                ForEach(Array(GameHub.eqFrequencies.enumerated()), id: \.offset) { i, hz in
+                    EQBand(frequency: hz, gain: current[i]) { value in
+                        var next = current
+                        next[i] = value
+                        update(next)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 140)
+            .padding(.top, 4)
+        }
+        .disabled(hub.state == .absent)
+        .opacity(hub.state == .absent ? 0.5 : 1)
+        .onAppear { gains = hub.eq ?? Array(repeating: 0, count: GameHub.eqFrequencies.count) }
+    }
+
+    private func update(_ next: [Double]) {
+        gains = next
+        model.gameHub.set(eq: next)
+    }
+}
+
+/// One band: a thin track with 0 dB in the middle, the accent filling from there to the knob.
+private struct EQBand: View {
+    let frequency: Int
+    let gain: Double
+    let change: (Double) -> Void
+    @State private var hovering = false
+    @State private var dragging = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            // The value, while it's being looked at or moved.
+            Text(gain == 0 ? "0" : String(format: "%+.1f", gain).replacingOccurrences(of: ".0", with: ""))
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .opacity(hovering || dragging ? 1 : 0)
+            GeometryReader { geo in
+                let h = geo.size.height, mid = h / 2
+                let y = mid - CGFloat(gain / GameHub.eqRange.upperBound) * mid
+                ZStack(alignment: .top) {
+                    Capsule().fill(Color.secondary.opacity(0.25)).frame(width: 4)
+                    Rectangle().fill(Color.secondary.opacity(0.5)).frame(width: 10, height: 1).offset(y: mid - 0.5)
+                    Capsule().fill(Theme.accent)
+                        .frame(width: 4, height: max(4, abs(y - mid) + 2))
+                        .offset(y: min(y, mid) - 1)
+                    Circle()
+                        .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 0.5))
+                        .shadow(color: .black.opacity(0.35), radius: 1.5, y: 0.5)
+                        .frame(width: 13, height: 13)
+                        .scaleEffect(hovering || dragging ? 1.15 : 1)
+                        .offset(y: y - 6.5)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { g in
+                        dragging = true
+                        let raw = (mid - g.location.y) / mid * GameHub.eqRange.upperBound
+                        let value = min(GameHub.eqRange.upperBound, max(GameHub.eqRange.lowerBound, (raw * 2).rounded() / 2))
+                        if value != gain { change(value) }
+                    }
+                    .onEnded { _ in dragging = false })
+                .simultaneousGesture(TapGesture(count: 2).onEnded { change(0) })
+            }
+            Text(frequency >= 1000 ? "\(frequency / 1000)k" : "\(frequency)")
+                .font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.accent.opacity(0.75))
+        }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering || dragging)
+        .accessibilityElement()
+        .accessibilityLabel("\(frequency) Hz")
+        .accessibilityValue("\(gain) dB")
+        .accessibilityAdjustableAction { direction in
+            change(min(10, max(-10, gain + (direction == .increment ? 0.5 : -0.5))))
+        }
+    }
+}
+
 private struct GameHubCard: View {
     @Environment(AppModel.self) private var model
 

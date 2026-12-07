@@ -249,6 +249,20 @@ enum SelfTest {
                 && cal.component(.day, from: day.start) == 9 && day.duration == 86_400
             check("period scrolling", ok, "week −1 = Nov 2–8, day −2 = Nov 9")
         }
+        // GameHub EQ: the feature report matches the layout confirmed on a real Omni, and the gate
+        // refuses anything else (the same channel carries firmware).
+        var gains = [Double](repeating: 0, count: 10)
+        gains[5] = 2   // 1 kHz, +2 dB
+        let eq = GameHub.eqReport(gains) ?? []
+        let band6 = eq.count == 1036 ? Array(eq[(3 + 6 + 61 + 5 * 6)..<(3 + 6 + 61 + 6 * 6)]) : []
+        check("GameHub EQ report", eq.count == 1036 && Array(eq.prefix(3)) == [0x01, 0x1B, 0x04]
+              && band6 == [0xE8, 0x03, 0x01, 0x14, 0x86, 0x05], band6.map { String(format: "%02X", $0) }.joined(separator: " "))
+        var bad = eq
+        if !bad.isEmpty { bad[1] = 0x02 }
+        check("GameHub EQ gate", GameHub.eqReport([Double](repeating: 11, count: 10)) == nil
+              && GameHub.eqReport([0, 0]) == nil && !GameHub.isSafeEQReport(bad)
+              && !GameHub.isSafeEQReport(Array(eq.prefix(1035))), "refuses other opcodes, lengths and gains")
+
         check("update versions", Updater.isNewer("1.1", than: "1.0") && Updater.isNewer("1.0.1", than: "1.0")
               && Updater.isNewer("1.10", than: "1.9") && !Updater.isNewer("1.0", than: "1.0.0")
               && !Updater.isNewer("0.9", than: "1.0"), "1.1 > 1.0, 1.0.1 > 1.0, 1.10 > 1.9, 1.0 = 1.0.0")
