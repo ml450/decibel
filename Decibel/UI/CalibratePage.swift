@@ -73,8 +73,13 @@ struct CalibratePage: View {
         if Set(all.map { physical($0.uid) }).count < 2 {
             // Fills the tab like the two cards would, the message in the middle.
             VStack(spacing: 10) {
-                DeviceIcon(symbol: "headphones", size: 64)
-                    .padding(.bottom, 4)
+                // A flat circle like Loudness's Start button, the same size and at the same height, so
+                // switching tabs doesn't jump.
+                Image(systemName: "headphones")
+                    .font(.system(size: 72 * 0.36, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(Theme.accent))
                 Text("Connect two headsets")
                     .font(.system(size: 16, weight: .semibold))
                 Text("One that sounds right, and one to match it.")
@@ -83,6 +88,10 @@ struct CalibratePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 240)
             }
+            // Loudness's Start button sits above the middle (its meters fill the bottom of the card,
+            // its menus the top of the tab); this puts the circle at that height. The gap is the same
+            // whatever the panel's height, since both tabs grow from the same middle.
+            .offset(y: -64)
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
