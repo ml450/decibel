@@ -792,19 +792,18 @@ private struct DevicesCard: View {
                     row(p, usage: usage[p.uid], hovered: hovered, dimmed: false)
                 } else {
                     // Like the Sound menu: click a device to play through it. Bluetooth ones also connect
-                    // (paired, not connected) and disconnect (the one playing). Anything else opens its
-                    // page; so does the ⓘ on the right.
+                    // (paired, not connected) and disconnect (the one playing). Only the ⓘ opens its page;
+                    // a row that can't do any of that doesn't react at all.
                     Button {
                         if switchable(p) { useOutput(p) }
                         else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
                         else if model.canDisconnect(p.uid) { model.disconnectBluetooth(p.uid) }
-                        else { model.page = .device(p.uid) }
                     } label: {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)
                     }
                     .buttonStyle(.plain)
                     .background {
-                        if menuRow == p.uid || hoveredRow == p.uid {
+                        if menuRow == p.uid || (hoveredRow == p.uid && clickable(p)) {
                             highlight
                         }
                     }
@@ -935,8 +934,7 @@ private struct DevicesCard: View {
     }
 
     private func useOutput(_ p: DeviceProfile) {
-        // Connected, but not something Sound would offer: its page instead.
-        if !model.useOutput(p.uid) { model.page = .device(p.uid) }
+        _ = model.useOutput(p.uid)
     }
 
     /// The hover highlight: a soft grey like the tabs' hover pill, as tall as the row and 9 pt either side,
