@@ -173,7 +173,7 @@ private struct WheelDrum: View, Animatable {
                 ctx.fill(tick, with: .color(.primary.opacity((major ? 0.85 : 0.45) * pow(facing, 1.5))))
                 if major {
                     var label = ctx.resolve(Text(Format.wheelValue(v))
-                        .font(.system(size: 10, weight: .medium, design: .rounded)))
+                        .font(.system(size: 9, weight: .medium)))   // like the Equalizer's frequencies
                     label.shading = .color(.secondary.opacity(pow(facing, 2)))
                     ctx.draw(label, at: CGPoint(x: x, y: baseline + 4), anchor: .top)
                 }
