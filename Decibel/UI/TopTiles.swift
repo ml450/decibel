@@ -50,7 +50,8 @@ struct LiveLevel: View {
     }
 
     private var level: some View {
-        Group {
+        // The number and "Muted"/"Silent" fade into each other in place, like the volume bar drawing in.
+        ZStack(alignment: .leading) {
             if let spl = model.liveSPL {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Format.db(spl))
@@ -61,12 +62,16 @@ struct LiveLevel: View {
                     Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
                 .animation(.snappy, value: Int(spl))
+                .transition(.opacity)
             } else {
                 Text(unmuting || (model.volume.isSilent && model.liveDBFS != nil) ? "Muted" : "Silent")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
                     .foregroundStyle(.tertiary)
+                    .contentTransition(.opacity)
+                    .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: model.liveSPL == nil)
     }
 }
 
