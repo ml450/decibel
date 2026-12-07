@@ -73,6 +73,11 @@ struct DeviceEditPage: View {
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
                 }
+                // The box's own EQ, above the offset: what it sounds like before how it's measured.
+                if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
+                   model.gameHub.everSeen || model.gameHub.state != .absent {
+                    EqualizerCard()
+                }
                 Card {
                     // Laid out like Average: heading, the value big under it, then a caption line.
                     VStack(alignment: .leading, spacing: 0) {
@@ -144,7 +149,6 @@ struct DeviceEditPage: View {
                 if GameHub.isGameHubAudio(name: profile.name, transport: profile.transport),
                    model.gameHub.everSeen || model.gameHub.state != .absent {
                     GameHubCard()
-                    EqualizerCard()
                 }
             }
             .padding(12)
