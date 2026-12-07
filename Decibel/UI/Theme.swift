@@ -58,6 +58,27 @@ final class Appearance {
     }
 
     var customColor: Color { Color(hue: customHue, saturation: customSaturation, brightness: 0.96) }
+
+    /// The colour of a level under 80 dB (the menu bar number, the big level, "OK"): green unless picked
+    /// on the colour wheel, whatever the accent.
+    var safeHue: Double? = UserDefaults.standard.object(forKey: "safeHue") as? Double {
+        didSet {
+            if persists {
+                if let safeHue { UserDefaults.standard.set(safeHue, forKey: "safeHue") }
+                else { UserDefaults.standard.removeObject(forKey: "safeHue") }
+            }
+            onChange?()
+        }
+    }
+    var safeSaturation: Double = UserDefaults.standard.object(forKey: "safeSaturation") as? Double ?? 0.75 {
+        didSet { if persists { UserDefaults.standard.set(safeSaturation, forKey: "safeSaturation") }; onChange?() }
+    }
+    /// Where the wheel's knob sits for plain green.
+    static let greenHue = 0.37
+    var safeColor: Color { safeHue.map { Color(hue: $0, saturation: safeSaturation, brightness: 0.88) } ?? .green }
+    var safeNSColor: NSColor {
+        safeHue.map { NSColor(hue: $0, saturation: safeSaturation, brightness: 0.88, alpha: 1) } ?? .systemGreen
+    }
 }
 
 @MainActor
@@ -85,7 +106,7 @@ enum Theme {
     })
 
     /// "Fine" levels: classic green with the default Decibel blue, otherwise the chosen accent.
-    static var safe: Color { Appearance.shared.accent == .blue ? .green : accent }
+    static var safe: Color { Appearance.shared.safeColor }
 
     /// Under 80 dB the level is `safe`; 80–90 is a yellow warning; over 90 red
     /// (purple when the accent itself is red, so the two never blur).
@@ -94,7 +115,7 @@ enum Theme {
     }
 
     static func levelNSColor(_ db: Double) -> NSColor {
-        db < 80 ? (Appearance.shared.accent == .blue ? .systemGreen : NSColor(accent))
+        db < 80 ? Appearance.shared.safeNSColor
             : db <= 90 ? .systemYellow : (Appearance.shared.accent == .red ? .systemPurple : .systemRed)
     }
 }

@@ -15,6 +15,8 @@ struct SettingsPage: View {
                     Divider()
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
+                    Divider()
+                    SafeColorRow()
                 }
 
                 section("Appearance") {
@@ -72,6 +74,57 @@ struct SettingsPage: View {
         row(title) {
             Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
                 .tint(Theme.accent)   // only the switches take the accent; buttons and menus stay neutral
+        }
+    }
+}
+
+/// The colour of levels under 80 dB: a dot in that colour opens the colour wheel under it; reset (shown
+/// once it's been changed) brings back plain green.
+private struct SafeColorRow: View {
+    @State private var appearance = Appearance.shared
+    @State private var open = false
+    @State private var hovered = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text("Colour under 80 dB").font(.system(size: 13))
+                Spacer()
+                if appearance.safeHue != nil {
+                    Button {
+                        withAnimation(.smooth(duration: 0.25)) { appearance.safeHue = nil }
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Reset to green")
+                    .transition(.opacity)
+                }
+                Circle().fill(appearance.safeColor)
+                    .frame(width: 20, height: 20)
+                    .padding(3)
+                    .overlay(Circle().strokeBorder(open ? appearance.safeColor : .white.opacity(hovered ? 0.85 : 0),
+                                                   lineWidth: open ? 2 : 1.5))
+                    .contentShape(Circle())
+                    .onHover { hovered = $0 }
+                    .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("Colour under 80 dB")
+            }
+            .frame(minHeight: 26)
+            .animation(.easeOut(duration: 0.15), value: hovered)
+            if open {
+                ColorWheel(hue: Binding(get: { appearance.safeHue ?? Appearance.greenHue },
+                                        set: { appearance.safeHue = $0 }),
+                           saturation: $appearance.safeSaturation)
+                    .frame(width: 132, height: 132)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+            }
         }
     }
 }

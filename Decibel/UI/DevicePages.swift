@@ -77,7 +77,7 @@ struct DeviceEditPage: View {
                     if showInfo {
                         InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
                             .fixedSize(horizontal: false, vertical: true)
-                            .offset(y: headerHeight + 2)   // just under the card, the arrow up at the ⓘ
+                            .offset(y: headerHeight - 4)   // the arrow's tip just under the ⓘ
                             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
                     }
                 }
@@ -630,32 +630,63 @@ private struct DeviceInfoView: View {
 }
 
 
-/// A popover-like bubble that stays inside the panel: material, a soft shadow, and a small arrow at the
-/// top pointing up at the ⓘ (which sits 21 pt in from the card's right edge).
+/// A popover-like bubble that stays inside the panel: Liquid Glass (material before macOS 26) in one
+/// outline with its arrow, which points up at the ⓘ (21 pt in from the card's right edge).
 private struct InfoBubble<Content: View>: View {
     @ViewBuilder let content: Content
+    static var width: CGFloat { 270 }
+    static var arrow: CGFloat { 9 }
 
     var body: some View {
+        let shape = BubbleShape(arrowX: Self.width - 21, arrow: Self.arrow)
         content
             .padding(10)
-            .frame(width: 270)
-            .background {
-                BubbleShape(arrowX: 270 - 21)
-                    .fill(.regularMaterial)
-                    .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
-            }
-            .padding(.top, 7)   // room for the arrow
+            .padding(.top, Self.arrow)   // the arrow is part of the shape, above the content
+            .frame(width: Self.width)
+            .modifier(BubbleGlass(shape: shape))
+            .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
     }
 }
 
+private struct BubbleGlass: ViewModifier {
+    let shape: BubbleShape
+    @ViewBuilder func body(content: Content) -> some View {
+        // ImageRenderer (snapshots) can't draw glass, so those get the material.
+        if #available(macOS 26, *), !CommandLine.arguments.contains("--snapshot") {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(shape.fill(.regularMaterial))
+                .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+        }
+    }
+}
+
+/// A rounded rectangle with an arrow on its top edge, as one outline (so glass and borders follow both).
 private struct BubbleShape: Shape {
     let arrowX: CGFloat
+    let arrow: CGFloat
+
     func path(in rect: CGRect) -> Path {
-        var p = Path(roundedRect: rect, cornerRadius: 14, style: .continuous)
-        p.move(to: CGPoint(x: arrowX - 8, y: rect.minY + 0.5))
-        p.addQuadCurve(to: CGPoint(x: arrowX, y: rect.minY - 7), control: CGPoint(x: arrowX - 3, y: rect.minY - 1))
-        p.addQuadCurve(to: CGPoint(x: arrowX + 8, y: rect.minY + 0.5), control: CGPoint(x: arrowX + 3, y: rect.minY - 1))
-        p.closeSubpath()
-        return p
+        let r: CGFloat = 16, top = rect.minY + arrow, half: CGFloat = 11
+        return Path { p in
+            p.move(to: CGPoint(x: rect.minX + r, y: top))
+            p.addLine(to: CGPoint(x: arrowX - half - 3, y: top))
+            // Soft shoulders and a rounded tip, like a popover's.
+            p.addQuadCurve(to: CGPoint(x: arrowX - half + 4, y: top - 3), control: CGPoint(x: arrowX - half + 1, y: top))
+            p.addLine(to: CGPoint(x: arrowX - 2, y: rect.minY + 1))
+            p.addQuadCurve(to: CGPoint(x: arrowX + 2, y: rect.minY + 1), control: CGPoint(x: arrowX, y: rect.minY - 0.5))
+            p.addLine(to: CGPoint(x: arrowX + half - 4, y: top - 3))
+            p.addQuadCurve(to: CGPoint(x: arrowX + half + 3, y: top), control: CGPoint(x: arrowX + half - 1, y: top))
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: top))
+            p.addArc(center: CGPoint(x: rect.maxX - r, y: top + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+            p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+            p.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.minX, y: top + r))
+            p.addArc(center: CGPoint(x: rect.minX + r, y: top + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+            p.closeSubpath()
+        }
     }
 }

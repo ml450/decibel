@@ -942,16 +942,12 @@ private struct DevicesCard: View {
             .padding(.horizontal, -9)
     }
 
-    /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
+    /// Right-click a device: rename, hide, remove (in red), nothing else (a click already plays through it). The device in use can't be hidden or removed
     /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
     private func openMenu(_ event: NSEvent) -> Bool {
         guard let uid = hoveredRow, renaming == nil, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
         var items: [PopupMenu.Item] = []
-        // Connected and not the one playing: switch to it, as in the Sound menu.
-        if model.canSwitch(to: p.uid) {
-            items.append(.init("Use for Sound Output") { model.useOutput(p.uid) })
-        }
         items.append(.init("Rename") { startRename(p) })
         items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
             withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
