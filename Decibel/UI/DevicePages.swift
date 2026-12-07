@@ -76,17 +76,7 @@ struct DeviceEditPage: View {
                     }
                 }
                 // What it plays at right now, beside the card; a device that isn't playing shows nothing here.
-                // The device in use shows nothing here (its level is in the menu bar); another one
-                // isn't playing, and one that's off or out of reach says so.
-                if model.device?.uid != profile.uid {
-                    Text(model.connectedUIDs.contains(profile.uid) ? "Silent" : "Disconnected")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                        .contentTransition(.opacity)
-                        .padding(.trailing, 4)
                 }
-                }
-                .animation(.easeOut(duration: 0.2), value: model.connectedUIDs.contains(profile.uid))
                 // How loud it's been first; the setting behind the numbers below it.
                 if model.devicesEverUsed.contains(profile.uid) || model.device?.uid == profile.uid {
                     LevelsCard(summary: model.deviceSummary, device: profile.uid)
