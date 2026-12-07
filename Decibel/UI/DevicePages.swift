@@ -30,13 +30,6 @@ struct DeviceEditPage: View {
     @Environment(AppModel.self) private var model
     @State private var profile: DeviceProfile
     @State private var saveTask: Task<Void, Never>?
-    @State private var editingName = false
-    @State private var nameDraft = ""
-    @FocusState private var nameFocused: Bool
-    /// A click outside the name field ends the rename: clicking empty space in the panel doesn't take the
-    /// focus away from a text field on macOS, so the cursor would otherwise stay.
-    @State private var nameHovered = false
-    @State private var clickAway = EventWatcher()
     @State private var headerHovered = false
     @State private var showInfo = false
     @State private var infoHovered = false
@@ -52,7 +45,7 @@ struct DeviceEditPage: View {
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 // The device itself, on a card that is its switch: a click connects or disconnects it
-                // (Bluetooth) or plays through it; a right-click renames it. The level sits on the right.
+                // (Bluetooth) or plays through it. The ⓘ on the right shows its details.
                 // Like a row in the Bluetooth menu: the round icon, the name in 13 pt, on a soft grey pill.
                 VStack(spacing: 8) {
                 HStack(spacing: 10) {
@@ -72,13 +65,7 @@ struct DeviceEditPage: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .onHover { headerHovered = $0 }
                 .animation(.easeOut(duration: 0.12), value: headerHovered)
-                .onTapGesture { if !editingName { toggle() } }
-                .contextMenu {
-                    Button("Rename") { startRename() }
-                    if profile.customName != nil {
-                        Button("Use “\(profile.name)”") { profile.customName = nil }
-                    }
-                }
+                .onTapGesture { toggle() }
                 // The ⓘ's details unfold right under the card, inside the page.
                 if showInfo {
                     DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn)
@@ -185,34 +172,15 @@ struct DeviceEditPage: View {
         .onChange(of: profile) { scheduleSave() }
         .onAppear { model.statsDevice = profile.uid }
         .onDisappear {
-            if editingName { commitName() }
             save()
             if model.statsDevice == profile.uid { model.statsDevice = nil }
         }
     }
 
-    /// Double-click the name to rename it (here in Decibel; Return keeps it, Esc cancels, empty restores it).
-    @ViewBuilder
     private var name: some View {
-        if editingName {
-            TextField(profile.name, text: $nameDraft)
-                .textFieldStyle(.plain)
-                .font(.system(size: 13))
-                .modifier(RenameField())
-                .focused($nameFocused)
-                .onSubmit { commitName() }
-                .onExitCommand { clickAway.stop(); editingName = false }
-                .onChange(of: nameFocused) { _, focused in
-                    if !focused, editingName { commitName() }   // clicking elsewhere keeps the name
-                }
-                .onHover { nameHovered = $0 }
-                .onDisappear { clickAway.stop() }
-        } else {
-            Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
-        }
+        Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
     }
 
-    /// Does a click on the card do something? (Bluetooth: connect or disconnect; else: play through it.)
     private var infoButton: some View {
         Button { showInfo.toggle() } label: {
             Image(systemName: "info.circle").font(.system(size: 15))
@@ -226,6 +194,7 @@ struct DeviceEditPage: View {
         .accessibilityLabel("Details")
     }
 
+    /// Does a click on the card do something? (Bluetooth: connect or disconnect; else: play through it.)
     private var toggles: Bool {
         model.canConnect(profile.uid) || model.canDisconnect(profile.uid) || model.canSwitch(to: profile.uid)
     }
@@ -235,23 +204,6 @@ struct DeviceEditPage: View {
         if model.canConnect(uid) { model.connectBluetooth(uid) }
         else if model.canDisconnect(uid) { model.disconnectBluetooth(uid) }
         else if model.canSwitch(to: uid) { model.useOutput(uid) }
-    }
-
-    private func startRename() {
-        nameDraft = profile.displayName
-        editingName = true
-        DispatchQueue.main.async { nameFocused = true }
-        clickAway.start([.leftMouseDown, .rightMouseDown]) { event in
-            if !nameHovered { DispatchQueue.main.async { if editingName { commitName() } } }
-            return event
-        }
-    }
-
-    private func commitName() {
-        clickAway.stop()
-        editingName = false
-        let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        profile.customName = trimmed.isEmpty || trimmed == profile.name ? nil : trimmed
     }
 
     private var atDefault: Bool { profile.offset == profile.defaultOffset }
