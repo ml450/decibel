@@ -34,8 +34,8 @@ struct ValueWheel: View {
                 // Flat accent, like the bars and pills elsewhere: no gradient or glow.
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: Theme.line, height: 15)
-                    .padding(.top, 15)   // under the default's dot, with a little gap, like the dot on an i
+                    .frame(width: Theme.line, height: 18)
+                    .padding(.top, 12)   // level with the tallest tick, so it covers it; under the default's dot, with a little gap, like the dot on an i
             }
             .frame(height: 43)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -77,7 +77,7 @@ struct ValueWheel: View {
         if dragStart != nil || live != nil { return true }
         guard let p = pointer else { return false }
         let mid = width / 2
-        if abs(p.x - mid) <= 7 && p.y >= 13 && p.y <= 31 { return true }   // the marker line
+        if abs(p.x - mid) <= 7 && p.y >= 10 && p.y <= 31 { return true }   // the marker line
         guard let marker, width > 0 else { return false }
         let radius = Double(width) / 2
         let theta = (marker - value) / step * Double(Self.spacing) / radius
