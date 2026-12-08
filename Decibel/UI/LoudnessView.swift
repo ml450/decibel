@@ -236,14 +236,19 @@ struct LoudnessTab: View {
                                 .accessibilityLabel(model.loudnessIsSaved ? "Saved" : "Save to History")
                             }
                             .padding(.top, 14)
-                            // Where it got loud: the whole measurement so far, the loudest moment marked.
-                            if let curve = r?.curve, curve.values.count >= 2 {
-                                LoudnessTimeline(curve: curve, target: goal, height: 34, expanded: false) {
-                                    toggleFullGraph()
-                                }
-                                    .padding(.top, 18)
+                            // Where it got loud: the whole measurement so far, the loudest moment marked. Its room
+                            // is kept from the start, so nothing moves when it arrives; it fades in like the rest.
+                            ZStack {
+                                if let curve = r?.curve, curve.values.count >= 2 {
+                                    LoudnessTimeline(curve: curve, target: goal, height: 34, expanded: false) {
+                                        toggleFullGraph()
+                                    }
                                     .transition(.opacity)
+                                }
                             }
+                            .frame(height: Self.timelineHeight, alignment: .top)
+                            .padding(.top, 18)
+                            .animation(.easeInOut(duration: 0.4), value: (r?.curve?.values.count ?? 0) >= 2)
                         }
                         .transition(.opacity)
                     }
@@ -315,6 +320,9 @@ struct LoudnessTab: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// The small timeline with its zoom row (16 + 4 + 34).
+    private static let timelineHeight: CGFloat = 54
 
     static let help = "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Press play and play your video or song from start to end, or drop an audio or video file on the card to measure all of it at once, and see if it lands on the target. Drag the target up or down to change it."
 
