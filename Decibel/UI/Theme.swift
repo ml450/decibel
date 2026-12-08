@@ -87,6 +87,11 @@ final class Appearance {
     var safeSaturation: Double = UserDefaults.standard.object(forKey: "safeSaturation") as? Double ?? 0.75 {
         didSet { if persists { UserDefaults.standard.set(safeSaturation, forKey: "safeSaturation") }; onChange?() }
     }
+    /// The wheel's pick for levels under 80 dB, kept while plain green is chosen so the rainbow dot
+    /// brings it back.
+    var safePickHue: Double = UserDefaults.standard.object(forKey: "safePickHue") as? Double ?? Appearance.greenHue {
+        didSet { if persists { UserDefaults.standard.set(safePickHue, forKey: "safePickHue") } }
+    }
     /// Where the wheel's knob sits for plain green.
     static let greenHue = 0.37
     var safeColor: Color { safeHue.map { Color(hue: $0, saturation: safeSaturation, brightness: 0.88) } ?? .green }

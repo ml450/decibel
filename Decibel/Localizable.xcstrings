@@ -1502,6 +1502,16 @@
         }
       }
     },
+    "Reset color under 80 dB": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilbakestill farge under 80 dB"
+          }
+        }
+      }
+    },
     "Reset offset": {
       "localizations": {
         "nb": {
@@ -1518,16 +1528,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sett målet tilbake til −14 LUFS"
-          }
-        }
-      }
-    },
-    "Reset to green": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilbake til grønn"
           }
         }
       }

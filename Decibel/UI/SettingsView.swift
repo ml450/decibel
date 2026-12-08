@@ -97,64 +97,90 @@ struct SettingsPage: View {
     }
 }
 
-/// The colour of levels under 80 dB: a dot in that colour opens the colour wheel under it; reset (by the wheel, shown
-/// once it's been changed) brings back plain green.
+/// The colour of levels under 80 dB, picked like the accent: plain green, or the rainbow dot, which opens
+/// a colour wheel under it (its reset puts the knob in the white middle).
 private struct SafeColorRow: View {
     @State private var appearance = Appearance.shared
-    @State private var open = false
-    @State private var hovered = false
+    @State private var hovered: Int?
+
+    private var custom: Bool { appearance.safeHue != nil }
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack {
+            // The two dots right under the accent row's last two, laid out the same way (eight slots).
+            ZStack(alignment: .leading) {
                 Text("Color under 80 dB").font(.system(size: 13))
-                Spacer()
-                // Drawn like the picked accent swatch above: a check on it and a ring in its own colour.
-                Circle().fill(appearance.safeColor)
-                    .frame(width: 20, height: 20)
-                    .overlay {
-                        Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Theme.on(appearance.safeColor))
+                HStack(spacing: 0) {
+                    ForEach(0..<AccentChoice.allCases.count, id: \.self) { i in
+                        if i > 0 { Spacer(minLength: 0) }
+                        let slot = i - (AccentChoice.allCases.count - 2)
+                        if slot < 0 {
+                            Color.clear.frame(width: 26, height: 26)
+                        } else {
+                            dot(slot)
+                        }
                     }
-                    .padding(3)
-                    .overlay(Circle().strokeBorder(appearance.safeColor, lineWidth: 2))
-                    .brightness(hovered ? 0.06 : 0)
-                    .contentShape(Circle())
-                    .onHover { hovered = $0 }
-                    .animation(.smooth(duration: 0.3), value: hovered)
-                    .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Color under 80 dB")
-                    // Right under the rainbow dot above, which ends at the row's edge.
-                    .padding(.trailing, -3)
+                }
+                .padding(.horizontal, -3)
             }
             .frame(minHeight: 26)
-            .animation(.smooth(duration: 0.3), value: hovered)
-            if open {
-                ColorWheel(hue: Binding(get: { appearance.safeHue ?? Appearance.greenHue },
-                                        set: { appearance.safeHue = $0 }),
+            if custom {
+                ColorWheel(hue: Binding(get: { appearance.safeHue ?? appearance.safePickHue },
+                                        set: { appearance.safeHue = $0; appearance.safePickHue = $0 }),
                            saturation: $appearance.safeSaturation)
                     .frame(width: 132, height: 132)
                     .frame(maxWidth: .infinity)
-                    // Like the accent wheel's: under the dot, as big as it; back to plain green.
+                    // Like the accent wheel's: under the rainbow dot, as big as it; the knob back to white.
                     .overlay(alignment: .topTrailing) {
-                        if appearance.safeHue != nil {
-                            Button {
-                                withAnimation(.smooth(duration: 0.25)) { appearance.safeHue = nil }
-                            } label: {
-                                Image(systemName: "arrow.counterclockwise").font(.system(size: 19, weight: .semibold))
-                                    .frame(width: 20, height: 20)
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(IconButton())
-                            .accessibilityLabel("Reset to green")
-                            .transition(.opacity)
+                        Button {
+                            withAnimation(.smooth(duration: 0.25)) { appearance.safeSaturation = 0 }
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise").font(.system(size: 19, weight: .semibold))
+                                .frame(width: 20, height: 20)
+                                .contentShape(Circle())
                         }
+                        .buttonStyle(IconButton())
+                        .accessibilityLabel("Reset color under 80 dB")
                     }
                     .padding(.bottom, 4)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }
         }
+    }
+
+    /// 0: plain green. 1: the rainbow, for a colour of your own. Picked: a check and a ring in its colour.
+    private func dot(_ slot: Int) -> some View {
+        let selected = (slot == 1) == custom
+        let ring: Color = slot == 0 ? .green : appearance.safeColor
+        return Group {
+            if slot == 0 {
+                Circle().fill(Color.green)
+            } else {
+                Circle().fill(AngularGradient(colors: ColorWheel.hues, center: .center))
+            }
+        }
+        .frame(width: 20, height: 20)
+        .overlay {
+            if selected {
+                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(slot == 0 ? Theme.on(.green) : Color.white)
+            }
+        }
+        .padding(3)
+        .overlay(Circle().strokeBorder(selected ? ring : .white.opacity(hovered == slot ? 0.85 : 0),
+                                       lineWidth: selected ? 2 : 1.5))
+        .animation(.smooth(duration: 0.3), value: hovered)
+        .contentShape(Circle())
+        .onHover { inside in
+            if inside { hovered = slot } else if hovered == slot { hovered = nil }
+        }
+        .onTapGesture {
+            withAnimation(.smooth(duration: 0.25)) {
+                appearance.safeHue = slot == 0 ? nil : appearance.safePickHue
+            }
+        }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(slot == 0 ? "Green" : "Custom")
     }
 }
 
