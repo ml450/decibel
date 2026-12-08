@@ -146,8 +146,8 @@ final class StatusItemController {
     /// Right-aligned against the ear; `offset` > 0 tucks it towards (behind) the ear.
     private func layoutLabel(offset: CGFloat) {
         guard let button = item.button else { return }
-        // From the item's own width: the button only catches up with it a moment later.
-        let width = max(item.length, iconWidth)
+        // The button's width: the labels follow it as it resizes (they're pinned to its right edge).
+        let width = button.bounds.width
         let size = label.intrinsicContentSize
         let labelWidth = ceil(size.width) + 2
         label.frame = NSRect(x: snap(width - iconWidth + 2 - labelWidth + offset),
