@@ -615,7 +615,9 @@ private struct TargetValue: View {
     /// Smaller, for the top row of the start card (between History and ?).
     var compact = false
     private var size: CGFloat { compact ? 12 : 15 }
-    private var locked: Bool { model.loudness != nil }
+    /// Never locked: the target only colours the readings (and is saved with them), so it can change
+    /// mid-measurement.
+    private let locked = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -630,11 +632,11 @@ private struct TargetValue: View {
             .lineLimit(1)
             .padding(.horizontal, compact ? 8 : 14)
             .frame(maxWidth: .infinity, minHeight: compact ? 20 : LoudnessBox.height)
-            // An outline, no fill: grey like the History and ? icons, white under the pointer, the accent while dragging.
+            // No outline at rest; white under the pointer, the accent while dragging.
             .background {
                 RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous)
                     .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
-                                  : hovering && !locked ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.secondary),
+                                  : hovering ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.clear),
                                   // As thin as the icons' strokes: thicker, the same grey read brighter.
                                   lineWidth: compact ? 1.1 : 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
