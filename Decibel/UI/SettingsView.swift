@@ -109,12 +109,16 @@ private struct SafeColorRow: View {
             HStack {
                 Text("Color under 80 dB").font(.system(size: 13))
                 Spacer()
+                // Drawn like the picked accent swatch above: a check on it and a ring in its own colour.
                 Circle().fill(appearance.safeColor)
                     .frame(width: 20, height: 20)
+                    .overlay {
+                        Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Theme.on(appearance.safeColor))
+                    }
                     .padding(3)
-                    // Open: a white ring, like the picked accent's. Under the pointer: a thin one fades in.
-                    .overlay(Circle().strokeBorder(.white.opacity(open ? 1 : hovered ? 0.85 : 0),
-                                                   lineWidth: open ? 2 : 1.5))
+                    .overlay(Circle().strokeBorder(appearance.safeColor, lineWidth: 2))
+                    .brightness(hovered ? 0.06 : 0)
                     .contentShape(Circle())
                     .onHover { hovered = $0 }
                     .animation(.smooth(duration: 0.3), value: hovered)
@@ -172,8 +176,8 @@ private struct AccentPicker: View {
                         .frame(width: 20, height: 20)
                         .overlay {
                             if selected {
-                                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                                    .shadow(radius: 1)
+                                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(choice == .custom ? Color.white : Theme.onAccent)
                             }
                         }
                         .padding(3)
@@ -217,7 +221,7 @@ private struct AccentPicker: View {
         if choice == .custom {
             Circle().fill(AngularGradient(colors: ColorWheel.hues, center: .center))
         } else {
-            Circle().fill(choice.color.gradient)
+            Circle().fill(choice.color)   // flat, no lit-from-above gradient
         }
     }
 }

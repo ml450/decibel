@@ -112,8 +112,11 @@ enum Theme {
     static var accent: Color { Appearance.shared.accent.color }
     /// Text and icons on the accent: white, or near-black once the accent is so light (a custom pick near
     /// the wheel's white middle) that white would vanish on it.
-    static var onAccent: Color {
-        guard let c = NSColor(accent).usingColorSpace(.sRGB) else { return .white }
+    static var onAccent: Color { on(accent) }
+
+    /// White on `color`, or near-black if it's too light for white.
+    static func on(_ color: Color) -> Color {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return .white }
         let luminance = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
         return luminance > 0.72 ? Color(white: 0.12) : .white
     }
