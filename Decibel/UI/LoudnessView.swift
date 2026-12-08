@@ -113,12 +113,22 @@ struct LoudnessTab: View {
     @State private var fullGraph = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("fullgraph")
     /// How tall the card is with everything in it, so the graph can take all of that.
     @State private var cardHeight: CGFloat = 495
+    /// The parts that change when the graph goes full screen or back, fading in.
+    @State private var changing: Double = 1
     /// Where the number starts on the card, so it stays put in full screen.
     @State private var readoutTop: CGFloat = 55
     private static let cardSpace = "loudnessCard"
 
+    /// Switched at once, so the number and buttons (in the same place either way) don't flicker; only what
+    /// changes (the graph, the bars) fades in.
     private func toggleFullGraph() {
-        withAnimation(.smooth(duration: 0.35)) { fullGraph.toggle() }
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            changing = 0
+            fullGraph.toggle()
+        }
+        DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.3)) { changing = 1 } }
     }
 
     var body: some View {
@@ -139,9 +149,9 @@ struct LoudnessTab: View {
                         LoudnessTimeline(curve: curve, target: goal, height: max(80, geo.size.height - 40),
                                          showsTimes: true, expanded: true) { toggleFullGraph() }
                     }
+                    .opacity(changing)
                 }
                 .frame(height: max(260, cardHeight - 24))
-                .transition(.opacity)
               } else {
                 // The top row is the ?'s (top right); top left is kept for a history button.
                 Spacer(minLength: 8)
@@ -207,6 +217,7 @@ struct LoudnessTab: View {
                             }
                             .frame(height: Self.timelineHeight, alignment: .top)
                             .padding(.top, 18)
+                            .opacity(changing)
                             .animation(.easeInOut(duration: 0.4), value: (r?.curve?.values.count ?? 0) >= 2)
                         }
                         .transition(.opacity)
@@ -222,13 +233,15 @@ struct LoudnessTab: View {
                     LiveBar(title: "Short Max", value: r?.shortTermMax, target: goal)
                     LiveBar(title: "Integrated", value: r?.integrated, target: goal)
                 }
+                .opacity(changing)
 
-                Divider().padding(.vertical, 4)
+                Divider().padding(.vertical, 4).opacity(changing)
 
                 HStack(alignment: .top, spacing: 0) {
                     stat("Range (LU)", r?.range, unit: "LU")
                     stat("True Peak", r?.truePeak, unit: "dBTP", warn: (r?.truePeak ?? -100) > -1)
                 }
+                .opacity(changing)
               }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !fullGraph { cardHeight = $0 } }
