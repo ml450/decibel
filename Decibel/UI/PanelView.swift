@@ -217,6 +217,8 @@ private struct HomePage: View {
             ForEach(order, id: \.self) { card in
                 let lifted = dragging == card
                 view(for: card)
+                    // While a card is moving, nothing on any card answers the pointer, not even with a hover.
+                    .allowsHitTesting(dragging == nil)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { drag.frames[card] = $0 }
                     .scaleEffect(lifted ? 1.03 : 1)
                     // One shadow for the card as a whole, not one per thing on it.
@@ -309,6 +311,7 @@ private struct HomePage: View {
         drag.y = drag.lastY
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.2)) { dragging = card }
+        if model.hoveredBucket != nil { model.hoveredBucket = nil }
     }
 
     /// Within 14 pt of the card's edge (or, for the tiles, of the gap between them).
