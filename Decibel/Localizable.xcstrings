@@ -512,6 +512,16 @@
         }
       }
     },
+    "Controls": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontroller"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "nb": {

@@ -49,8 +49,16 @@ struct SettingsPage: View {
                     SafeColorRow()
                 }
 
-                // Opening the panel, and what it speaks and plays.
+                // What the panel speaks and plays.
                 section("Preferences") {
+                    row("Language") { LanguagePicker() }
+                    Divider()
+                    // What a click on "Not playing" opens.
+                    row("Music app") { MusicAppPicker() }
+                }
+
+                // The keys that open the panel and keep it open.
+                section("Controls") {
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
                             if let combo { model.openCombo = combo }
@@ -66,11 +74,6 @@ struct SettingsPage: View {
                     row("Hold to keep open") {
                         ShortcutField(combo: model.pinCombo, tapped: false) { model.pinCombo = $0 }
                     }
-                    Divider()
-                    row("Language") { LanguagePicker() }
-                    Divider()
-                    // What a click on "Not playing" opens.
-                    row("Music app") { MusicAppPicker() }
                 }
 
                 // Three equal buttons. The version and what a check found sit in the footer, as on the
