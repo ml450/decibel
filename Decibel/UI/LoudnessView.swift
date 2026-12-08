@@ -622,13 +622,14 @@ private struct TargetValue: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                // In the top row: both words alike, grey and regular, like the icons beside it.
+                // In the top row: both words alike, grey and regular like the icons beside it, white under the
+                // pointer and while dragging.
                 Text(LoudnessTarget.format(dragged ?? model.targetLUFS))
                     .font(.system(size: size, weight: compact ? .regular : .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(refusal.greyed || compact ? .secondary : .primary)
-                Text("LUFS").font(.system(size: size)).foregroundStyle(.secondary)
+                    .foregroundStyle(lit ? .primary : .secondary)
+                Text("LUFS").font(.system(size: size)).foregroundStyle(compact && lit ? .primary : .secondary)
             }
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
@@ -653,6 +654,7 @@ private struct TargetValue: View {
             .gesture(drag)
             .simultaneousGesture(TapGesture().onEnded { if locked { refusal.play() } })
             .animation(.smooth(duration: 0.2), value: active)
+            .animation(.easeOut(duration: 0.12), value: lit)
             .accessibilityElement()
             .accessibilityLabel("Target")
             .accessibilityValue(model.loudnessTarget.value)
@@ -680,6 +682,8 @@ private struct TargetValue: View {
     }
 
     private var active: Bool { hovering || dragged != nil }
+    /// White text: always on the big one; in the top row, under the pointer or while dragging.
+    private var lit: Bool { compact ? active : !refusal.greyed }
 
     /// One LU per 8 points, between −40 and −1, with a detent on Force Touch trackpads at each.
     private var drag: some Gesture {
