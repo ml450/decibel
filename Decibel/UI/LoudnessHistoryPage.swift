@@ -180,10 +180,10 @@ private struct HistoryRow: View {
         ZStack {
             // Behind the row, as wide as it has slid: the red Delete on the right, the grey Hide on the left.
             if offset < 0 {
-                action(L("Delete"), color: .red, width: -offset) { delete() }
+                action(L("Delete"), symbol: "trash.fill", color: .red, width: -offset) { delete() }
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else if offset > 0 {
-                action(entry.hidden ? L("Unhide") : L("Hide"), color: Color(nsColor: .systemGray), width: offset) {
+                action(entry.hidden ? L("Unhide") : L("Hide"), symbol: entry.hidden ? "eye.fill" : "eye.slash.fill", color: Color(nsColor: .systemGray), width: offset) {
                     toggleHidden()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,13 +223,13 @@ private struct HistoryRow: View {
         .accessibilityAction(named: L("Delete")) { delete() }
     }
 
-    private func action(_ title: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
+    private func action(_ title: String, symbol: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color)
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    .lineLimit(1).fixedSize()
-                    .opacity(width > 44 ? 1 : 0)
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    .fixedSize()
+                    .opacity(width > 36 ? 1 : 0)
             }
             .frame(width: max(width - 4, 0))
             .padding(.vertical, 6)
