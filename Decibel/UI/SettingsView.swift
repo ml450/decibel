@@ -100,8 +100,11 @@ struct SettingsPage: View {
 /// The colour of levels under 80 dB, picked like the accent: plain green, or the rainbow dot, which opens
 /// a colour wheel under it (its reset puts the knob in the white middle).
 private struct SafeColorRow: View {
+    @Environment(AppModel.self) private var model
     @State private var appearance = Appearance.shared
     @State private var hovered: Int?
+    /// Like the accent's: open on a click on the rainbow, folded each time the panel closes.
+    @State private var wheelOpen = false
 
     private var custom: Bool { appearance.safeHue != nil }
 
@@ -124,7 +127,7 @@ private struct SafeColorRow: View {
                 .padding(.horizontal, -3)
             }
             .frame(minHeight: 26)
-            if custom {
+            if custom && wheelOpen {
                 ColorWheel(hue: Binding(get: { appearance.safeHue ?? appearance.safePickHue },
                                         set: { appearance.safeHue = $0; appearance.safePickHue = $0 }),
                            saturation: $appearance.safeSaturation)
@@ -146,6 +149,7 @@ private struct SafeColorRow: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }
         }
+        .onChange(of: model.panelCloses) { wheelOpen = false }
     }
 
     /// 0: plain green. 1: the rainbow, for a colour of your own. Picked: a check and a ring in its colour.
@@ -176,7 +180,8 @@ private struct SafeColorRow: View {
         }
         .onTapGesture {
             withAnimation(.smooth(duration: 0.25)) {
-                appearance.safeHue = slot == 0 ? nil : appearance.safePickHue
+                if slot == 1 { wheelOpen = custom ? !wheelOpen : true }
+                appearance.safeHue = slot == 0 ? nil : (appearance.safeHue ?? appearance.safePickHue)
             }
         }
         .accessibilityAddTraits(.isButton)
@@ -186,8 +191,11 @@ private struct SafeColorRow: View {
 
 /// A row of colour dots, the last one a rainbow that opens a colour wheel; the panel recolours as you pick.
 private struct AccentPicker: View {
+    @Environment(AppModel.self) private var model
     @State private var appearance = Appearance.shared
     @State private var hovered: AccentChoice?
+    /// The wheel shows once the rainbow is clicked (again to fold it), and is folded each time the panel closes.
+    @State private var wheelOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -215,11 +223,16 @@ private struct AccentPicker: View {
                         .onHover { inside in
                             if inside { hovered = choice } else if hovered == choice { hovered = nil }
                         }
-                        .onTapGesture { withAnimation(.smooth(duration: 0.25)) { appearance.accent = choice } }
+                        .onTapGesture {
+                            withAnimation(.smooth(duration: 0.25)) {
+                                if choice == .custom { wheelOpen = appearance.accent == .custom ? !wheelOpen : true }
+                                appearance.accent = choice
+                            }
+                        }
                 }
             }
             .padding(.horizontal, -3)
-            if appearance.accent == .custom {
+            if appearance.accent == .custom && wheelOpen {
                 ColorWheel(hue: $appearance.customHue, saturation: $appearance.customSaturation)
                     .frame(width: 132, height: 132)
                     .frame(maxWidth: .infinity)
@@ -240,6 +253,7 @@ private struct AccentPicker: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }
         }
+        .onChange(of: model.panelCloses) { wheelOpen = false }
     }
 
     @ViewBuilder
@@ -274,7 +288,7 @@ struct ColorWheel: View {
                                              startRadius: 0, endRadius: radius))
                 Circle().strokeBorder(.white.opacity(0.15), lineWidth: 1)
                 Circle()
-                    .fill(Color(hue: hue, saturation: saturation, brightness: 0.96))
+                    .fill(Color(hue: hue, saturation: saturation, brightness: Appearance.wheelBrightness(saturation, full: 0.96)))
                     .frame(width: 16, height: 16)
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                     .shadow(color: .black.opacity(0.4), radius: 2, y: 1)

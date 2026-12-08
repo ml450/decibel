@@ -68,10 +68,14 @@ final class Appearance {
         didSet { if persists { UserDefaults.standard.set(customSaturation, forKey: "customSaturation") }; onChange?() }
     }
 
+    /// A wheel pick's brightness: pure white (#FFFFFF) in the middle, easing to `full` at the rim, where a
+    /// slightly dimmer colour reads better on the dark glass.
+    static func wheelBrightness(_ saturation: Double, full: Double) -> Double { 1 - (1 - full) * saturation }
+
     static let defaultCustomHue = 0.92
     static let defaultCustomSaturation = 0.65
 
-    var customColor: Color { Color(hue: customHue, saturation: customSaturation, brightness: 0.96) }
+    var customColor: Color { Color(hue: customHue, saturation: customSaturation, brightness: Self.wheelBrightness(customSaturation, full: 0.96)) }
 
     /// The colour of a level under 80 dB (the menu bar number, the big level, "OK"): green unless picked
     /// on the colour wheel, whatever the accent.
@@ -94,9 +98,9 @@ final class Appearance {
     }
     /// Where the wheel's knob sits for plain green.
     static let greenHue = 0.37
-    var safeColor: Color { safeHue.map { Color(hue: $0, saturation: safeSaturation, brightness: 0.88) } ?? .green }
+    var safeColor: Color { safeHue.map { Color(hue: $0, saturation: safeSaturation, brightness: Self.wheelBrightness(safeSaturation, full: 0.88)) } ?? .green }
     var safeNSColor: NSColor {
-        safeHue.map { NSColor(hue: $0, saturation: safeSaturation, brightness: 0.88, alpha: 1) } ?? .systemGreen
+        safeHue.map { NSColor(hue: $0, saturation: safeSaturation, brightness: Self.wheelBrightness(safeSaturation, full: 0.88), alpha: 1) } ?? .systemGreen
     }
 }
 
