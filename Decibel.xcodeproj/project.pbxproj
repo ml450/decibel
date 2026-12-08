@@ -166,7 +166,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 545;
+				CURRENT_PROJECT_VERSION = 547;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -179,7 +179,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = "5.0.1";
+				MARKETING_VERSION = "5.0.2";
 				OTHER_CODE_SIGN_FLAGS = "--requirements \"$(SRCROOT)/Signing/designated.req\"";
 				PRODUCT_BUNDLE_IDENTIFIER = local.hearing.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -195,7 +195,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 545;
+				CURRENT_PROJECT_VERSION = 547;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -208,7 +208,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = "5.0.1";
+				MARKETING_VERSION = "5.0.2";
 				OTHER_CODE_SIGN_FLAGS = "--requirements \"$(SRCROOT)/Signing/designated.req\"";
 				PRODUCT_BUNDLE_IDENTIFIER = local.hearing.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
