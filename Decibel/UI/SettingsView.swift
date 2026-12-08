@@ -16,7 +16,7 @@ struct SettingsPage: View {
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
-                    toggleRow("Press Control twice to open",
+                    toggleRow("Press Control (⌃) twice to open",
                               isOn: Binding(get: { model.controlTwice }, set: { model.controlTwice = $0 }))
                     if model.controlTwiceNeedsAccess {
                         row("Needs Accessibility access") {

@@ -115,11 +115,7 @@ struct LoudnessTab: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Card {
-                // Target and source live in the card they set; the ? is in its corner.
-                VStack(alignment: .leading, spacing: 0) {
-                    if model.canPickLoudnessSource { SourceMenu() }
-                    TargetValue()
-                }
+                // The top row is the ?'s (top right); top left is kept for a history button.
                 Spacer(minLength: 8)
                 Group {
                     if r == nil {
@@ -190,6 +186,13 @@ struct LoudnessTab: View {
                 }
                 .frame(maxWidth: .infinity)
                 Spacer(minLength: 12)
+
+                // What is measured and against what: two boxes over the bars they set.
+                HStack(spacing: 8) {
+                    if model.canPickLoudnessSource { SourceMenu() }
+                    TargetValue()
+                }
+                .padding(.bottom, 6)
 
                 // The same readings as DaVinci Resolve's loudness meter.
                 VStack(spacing: 12) {
@@ -416,17 +419,23 @@ private struct MenuLabel: View {
         .font(.system(size: 15))
         .lineLimit(1)
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background {
-            // The same grey and corners as a hovered device row, growing in from just inside.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                .scaleEffect(hovering ? 1 : 0.9)
-                .opacity(hovering ? 1 : 0)
-        }
+        .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
+        .background { LoudnessBox(active: hovering) }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { hovering = $0 }
         .animation(.smooth(duration: 0.2), value: hovering)
+    }
+}
+
+/// The box behind the source and the target: always there, a step lighter under the pointer.
+private struct LoudnessBox: View {
+    static let height: CGFloat = 34
+    let active: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.primary.opacity(scheme == .dark ? (active ? 0.14 : 0.08) : (active ? 0.09 : 0.05)))
     }
 }
 
@@ -453,13 +462,8 @@ private struct TargetValue: View {
             }
             .lineLimit(1)
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                    .scaleEffect(active ? 1 : 0.9)
-                    .opacity(active ? 1 : 0)
-            }
+            .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
+            .background { LoudnessBox(active: active) }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { inside in
                 hovering = inside
@@ -532,7 +536,6 @@ private struct SourceMenu: View {
             MenuLabel(title: model.loudnessSource ?? "All apps", dimmed: model.loudnessSource == nil)   // grey until an app is picked
         }
         .buttonStyle(.plain)
-        .fixedSize()
         .background(GeometryReader { g in
             Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
                 .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
