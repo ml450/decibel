@@ -159,16 +159,7 @@ private struct HistoryRow: View {
     /// Snapshots: −1 opens it to Delete, 1 to Hide.
     var snapshotOpen: CGFloat = 0
 
-    /// How far the row slides to show its button; past `fullSwipe` of the row's width it just goes.
-    private static let reveal: CGFloat = 76
-    private static let fullSwipe: CGFloat = 0.6
-
-    @State private var offset: CGFloat = 0
-    @State private var base: CGFloat = 0
-    @State private var width: CGFloat = 300
     @State private var hovering = false
-    @State private var swiping = false
-    @State private var monitor: Any?
     @State private var rightClicks = RightClickWatcher()
     @State private var menuOpen = false
     @State private var draft = ""
@@ -177,57 +168,38 @@ private struct HistoryRow: View {
     private var isRenaming: Bool { renaming == entry.id && entry.id != nil }
 
     var body: some View {
-        ZStack {
-            // Behind the row, as wide as it has slid: the red Delete on the right, the grey Hide on the left.
-            if offset < 0 {
-                action(L("Delete"), symbol: "trash.fill", color: .red, width: -offset) { delete() }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            } else if offset > 0 {
-                action(entry.hidden ? L("Unhide") : L("Hide"), symbol: entry.hidden ? "eye.fill" : "eye.slash.fill", color: Color(nsColor: .systemGray), width: offset) {
-                    toggleHidden()
+        content
+            .background {
+                if menuOpen || (hovering && openRow != entry.id && !isRenaming) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                        .padding(.horizontal, -6)
+                        .padding(.vertical, 4)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            content
-                .background {
-                    if menuOpen || (hovering && offset == 0 && !swiping && !isRenaming) {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                            .padding(.horizontal, -6)
-                            .padding(.vertical, 4)
-                    }
-                }
-                .offset(x: offset)
-        }
-        .clipped()
-        .contentShape(Rectangle())
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(drag, including: isRenaming ? .subviews : .all)
-        .onTapGesture {
-            if offset != 0 { close() } else if !isRenaming, let id = entry.id { model.page = .loudnessEntry(id) }
-        }
-        .onHover { inside in
-            hovering = inside
-            if inside {
-                watchScroll()
-                rightClicks.start { openMenu($0) }
-            } else {
-                if !swiping { unwatchScroll() }
-                rightClicks.stop()
+            .contentShape(Rectangle())
+            .onTapGesture { if !isRenaming, let id = entry.id { model.page = .loudnessEntry(id) } }
+            // Left: hide (or unhide). Right, in red: delete.
+            .modifier(Swipeable(
+                id: entry.id ?? -2, open: $openRow,
+                leading: SwipeButton(title: entry.hidden ? L("Unhide") : L("Hide"),
+                                     symbol: entry.hidden ? "eye.fill" : "eye.slash.fill",
+                                     color: Color(nsColor: .systemGray), slidesAway: !entry.hidden && !showsHidden) {
+                    model.setLoudnessEntryHidden(entry, !entry.hidden)
+                },
+                trailing: SwipeButton(title: L("Delete"), symbol: "trash.fill", color: .red, slidesAway: true) {
+                    model.deleteLoudnessEntry(entry)
+                },
+                enabled: !isRenaming, bleed: 6, snapshotOpen: snapshotOpen))
+            .onHover { inside in
+                hovering = inside
+                if inside { rightClicks.start { openMenu($0) } } else { rightClicks.stop() }
             }
-        }
-        .onChange(of: openRow) { _, row in if row != entry.id, offset != 0, !swiping { close() } }
-        .onDisappear { unwatchScroll(); rightClicks.stop() }
-        .onAppear { if snapshotOpen != 0 { offset = snapshotOpen * Self.reveal } }
-        .accessibilityElement(children: .combine)
-        .accessibilityAction(named: L("Rename")) { startRename() }
-        .accessibilityAction(named: entry.hidden ? L("Unhide") : L("Hide")) { toggleHidden() }
-        .accessibilityAction(named: L("Delete")) { delete() }
-    }
-
-    private func action(_ title: String, symbol: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
-        SwipeAction(title: title, symbol: symbol, color: color, width: width,
-                    armed: width > Self.reveal / 2, interactive: !swiping, perform: perform)
+            .onDisappear { rightClicks.stop() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: L("Rename")) { startRename() }
+            .accessibilityAction(named: entry.hidden ? L("Unhide") : L("Hide")) { toggleHidden() }
+            .accessibilityAction(named: L("Delete")) { delete() }
     }
 
     private var content: some View {
@@ -279,7 +251,7 @@ private struct HistoryRow: View {
     }
 
     private func startRename() {
-        close()
+        if openRow == entry.id { openRow = nil }
         draft = entry.title
         renaming = entry.id
         NSApp.activate(ignoringOtherApps: true)
@@ -292,109 +264,12 @@ private struct HistoryRow: View {
         renaming = nil
     }
 
-    // MARK: Swiping
-
-    /// Click and drag sideways.
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { g in
-                guard abs(g.translation.width) > abs(g.translation.height) || swiping else { return }
-                if !swiping { begin() }
-                move(to: base + g.translation.width)
-            }
-            .onEnded { _ in if swiping { settle() } }
-    }
-
-    /// Two fingers on the trackpad (what Mail answers to). Only sideways scrolls are taken; up and down
-    /// still scroll the list.
-    private func watchScroll() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-            let take = MainActor.assumeIsolated { () -> Bool in
-                handleScroll(phase: event.phase, momentum: event.momentumPhase,
-                             dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
-                             inverted: event.isDirectionInvertedFromDevice)
-            }
-            return take ? nil : event
-        }
-    }
-
-    private func unwatchScroll() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-    }
-
-    private func handleScroll(phase: NSEvent.Phase, momentum: NSEvent.Phase, dx: CGFloat, dy: CGFloat, inverted: Bool) -> Bool {
-        if !momentum.isEmpty { return swiping || offset != 0 }   // the glide after lifting: ours to swallow
-        if phase.contains(.began) {
-            guard hovering, !isRenaming, abs(dx) > abs(dy) else { return false }
-            begin()
-            return true
-        }
-        guard swiping else { return false }
-        if phase.contains(.ended) || phase.contains(.cancelled) {
-            settle()
-            if !hovering { unwatchScroll() }
-            return true
-        }
-        // Finger movement, whichever way "natural scrolling" is set: left is negative.
-        move(to: offset + (inverted ? dx : -dx))
-        return true
-    }
-
-    private func begin() {
-        swiping = true
-        base = offset
-        openRow = entry.id
-    }
-
-    /// Follows the hand; past the full width either way it gives a little, as a rubber band.
-    private func move(to x: CGFloat) {
-        offset = x < -width ? -width + (x + width) / 4 : x > width ? width + (x - width) / 4 : x
-    }
-
-    private func settle() {
-        swiping = false
-        if abs(offset) > width * Self.fullSwipe {
-            if offset < 0 { delete() } else { toggleHidden() }
-        } else if abs(offset) > Self.reveal / 2 {
-            withAnimation(.smooth(duration: 0.25)) { offset = offset < 0 ? -Self.reveal : Self.reveal }
-            openRow = entry.id
-        } else {
-            close()
-        }
-    }
-
-    private func close() {
-        withAnimation(.smooth(duration: 0.25)) { offset = 0 }
-        if openRow == entry.id { openRow = nil }
-    }
-
     private func delete() {
-        withAnimation(.smooth(duration: 0.2)) { offset = -width }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            withAnimation(.smooth(duration: 0.25)) { model.deleteLoudnessEntry(entry) }
-        }
+        withAnimation(.smooth(duration: 0.25)) { model.deleteLoudnessEntry(entry) }
     }
 
-    /// Hiding slides the row off to the right and away (unless hidden rows are on show; then it stays, dimmed).
     private func toggleHidden() {
-        let hide = !entry.hidden
-        if openRow == entry.id { openRow = nil }
-        if hide, !showsHidden {
-            withAnimation(.smooth(duration: 0.2)) { offset = width }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                withAnimation(.smooth(duration: 0.25)) {
-                    model.setLoudnessEntryHidden(entry, true)
-                    offset = 0
-                }
-            }
-        } else {
-            withAnimation(.smooth(duration: 0.25)) {
-                offset = 0
-                model.setLoudnessEntryHidden(entry, hide)
-            }
-        }
+        withAnimation(.smooth(duration: 0.25)) { model.setLoudnessEntryHidden(entry, !entry.hidden) }
     }
 
     /// "Today 14:32 · 3:41", led by "Hidden" for a hidden one.
@@ -406,43 +281,6 @@ private struct HistoryRow: View {
             : entry.started.formatted(.dateTime.day().month(.abbreviated))
         let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds))"
         return entry.hidden ? "\(L("Hidden")) · \(line)" : line
-    }
-}
-
-/// The button a swipe uncovers. Grey while the swipe has only just begun; its colour once letting go would
-/// keep it open, as Spotify does. Lit up under the pointer once it's standing still.
-private struct SwipeAction: View {
-    let title: String
-    let symbol: String
-    let color: Color
-    let width: CGFloat
-    let armed: Bool
-    let interactive: Bool
-    let perform: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        let lit = hovering && interactive && armed
-        Button(action: perform) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(armed ? color : Color.primary.opacity(0.12))
-                    .brightness(lit ? 0.08 : 0)
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(armed ? Color.white : Color.secondary)
-                    .scaleEffect(lit ? 1.1 : 1)
-                    .fixedSize()
-                    .opacity(width > 36 ? 1 : 0)
-            }
-            .animation(.easeOut(duration: 0.15), value: armed)
-            .animation(.easeOut(duration: 0.15), value: lit)
-            .frame(width: max(width - 4, 0))
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(title)
     }
 }
 

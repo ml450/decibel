@@ -760,6 +760,9 @@ private struct DevicesCard: View {
     /// The row whose right side is under the pointer: its › takes the accent colour, the way to its page.
     @State private var infoRow: String?
     @State private var rightClicks = RightClickWatcher()
+    /// The row swiped open, if any.
+    @State private var openRow: String? =
+        CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("swiped") ? "" : nil
 
     var body: some View {
         let periodUsage = model.summary.devices
@@ -809,7 +812,7 @@ private struct DevicesCard: View {
                     }
                     .buttonStyle(.plain)
                     .background {
-                        if menuRow == p.uid || hoveredRow == p.uid {
+                        if menuRow == p.uid || (hoveredRow == p.uid && openRow != p.uid) {
                             highlight
                         }
                     }
@@ -820,6 +823,19 @@ private struct DevicesCard: View {
                     .accessibilityAction(named: p.hidden ? L("Unhide") : L("Hide")) { model.setHidden(p.uid, !p.hidden) }
                     .accessibilityAction(named: L("Remove")) { confirmRemove(p) }
                 }
+                // As in Mail: swipe right to hide (or unhide), left to remove. Not the device in use.
+                .modifier(Swipeable(
+                    id: p.uid, open: $openRow,
+                    leading: inUse(p) && !p.hidden ? nil : SwipeButton(
+                        title: p.hidden ? L("Unhide") : L("Hide"), symbol: p.hidden ? "eye.fill" : "eye.slash.fill",
+                        color: Color(nsColor: .systemGray), slidesAway: !p.hidden && !showHidden) {
+                            model.setHidden(p.uid, !p.hidden)
+                        },
+                    trailing: inUse(p) ? nil : SwipeButton(title: L("Remove"), symbol: "trash.fill", color: .red) {
+                        confirmRemove(p)
+                    },
+                    bleed: 9,
+                    snapshotOpen: openRow == "" && index == 1 ? -1 : 0))
                 .opacity(fades ? hiddenFade : 1)
             }
             }
@@ -913,6 +929,8 @@ private struct DevicesCard: View {
         .opacity(dimmed && model.bluetoothConnecting != p.uid ? 0.45 : 1)
         .animation(.easeOut(duration: 0.2), value: model.bluetoothConnecting)
     }
+
+    private func inUse(_ p: DeviceProfile) -> Bool { p.uid == model.device?.uid }
 
     /// Connected and not the one playing: a click plays through it.
     private func switchable(_ p: DeviceProfile) -> Bool { model.canSwitch(to: p.uid) }

@@ -1,0 +1,206 @@
+import AppKit
+import SwiftUI
+
+/// What a swipe uncovers: a button on the row's left (swipe right) or right (swipe left).
+struct SwipeButton {
+    let title: String
+    let symbol: String
+    let color: Color
+    /// The row goes with it (deleted, or hidden from view): it slides all the way off before `perform`.
+    var slidesAway = false
+    let perform: () -> Void
+}
+
+/// Swipe a row sideways, as in Mail: two fingers on the trackpad, or click and drag. Let go past halfway
+/// to keep its button showing; swipe most of the way across to do it at once. Opening one row closes the
+/// one open before (`open`).
+struct Swipeable<ID: Hashable>: ViewModifier {
+    let id: ID
+    @Binding var open: ID?
+    var leading: SwipeButton?
+    var trailing: SwipeButton?
+    var enabled = true
+    /// How far past the row's edges its highlight reaches, so clipping the slide doesn't cut it off.
+    var bleed: CGFloat = 0
+    /// Snapshots: −1 opens it to the right-hand button, 1 to the left-hand one.
+    var snapshotOpen: CGFloat = 0
+
+    static var reveal: CGFloat { 76 }
+    private static var fullSwipe: CGFloat { 0.6 }
+
+    @State private var offset: CGFloat = 0
+    @State private var base: CGFloat = 0
+    @State private var width: CGFloat = 300
+    @State private var hovering = false
+    @State private var swiping = false
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        ZStack {
+            if offset < 0, let trailing {
+                button(trailing, width: -offset).frame(maxWidth: .infinity, alignment: .trailing)
+            } else if offset > 0, let leading {
+                button(leading, width: offset).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            content
+                .padding(.horizontal, bleed)
+                .offset(x: offset)
+            // While open, a click on the row closes it rather than doing what the row does.
+            if offset != 0, !swiping {
+                Color.clear.contentShape(Rectangle())
+                    .offset(x: offset)
+                    .onTapGesture { close() }
+            }
+        }
+        .clipped()
+        .padding(.horizontal, -bleed)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .simultaneousGesture(drag, including: enabled ? .all : .subviews)
+        .onHover { inside in
+            hovering = inside
+            if inside { watchScroll() } else if !swiping { unwatchScroll() }
+        }
+        .onChange(of: open) { _, row in if row != id, offset != 0, !swiping { close() } }
+        .onChange(of: enabled) { _, on in if !on, offset != 0 { close() } }
+        .onDisappear { unwatchScroll() }
+        .onAppear { if snapshotOpen != 0 { offset = snapshotOpen * Self.reveal } }
+    }
+
+    private func button(_ b: SwipeButton, width: CGFloat) -> some View {
+        SwipeActionButton(title: b.title, symbol: b.symbol, color: b.color, width: width,
+                          armed: width > Self.reveal / 2, interactive: !swiping) { run(b) }
+            .padding(.horizontal, bleed)
+    }
+
+    private func run(_ b: SwipeButton) {
+        if open == id { open = nil }
+        if b.slidesAway {
+            withAnimation(.smooth(duration: 0.2)) { offset = offset < 0 ? -width : width }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                withAnimation(.smooth(duration: 0.25)) {
+                    b.perform()
+                    offset = 0
+                }
+            }
+        } else {
+            withAnimation(.smooth(duration: 0.25)) { offset = 0 }
+            b.perform()
+        }
+    }
+
+    // MARK: Following the hand
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { g in
+                guard abs(g.translation.width) > abs(g.translation.height) || swiping else { return }
+                if !swiping { begin() }
+                move(to: base + g.translation.width)
+            }
+            .onEnded { _ in if swiping { settle() } }
+    }
+
+    /// Two fingers on the trackpad. Only sideways scrolls are taken; up and down still scroll.
+    private func watchScroll() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let take = MainActor.assumeIsolated { () -> Bool in
+                handleScroll(phase: event.phase, momentum: event.momentumPhase,
+                             dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                             inverted: event.isDirectionInvertedFromDevice)
+            }
+            return take ? nil : event
+        }
+    }
+
+    private func unwatchScroll() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handleScroll(phase: NSEvent.Phase, momentum: NSEvent.Phase, dx: CGFloat, dy: CGFloat, inverted: Bool) -> Bool {
+        if !momentum.isEmpty { return swiping || offset != 0 }   // the glide after lifting: ours to swallow
+        if phase.contains(.began) {
+            guard hovering, enabled, leading != nil || trailing != nil, abs(dx) > abs(dy) else { return false }
+            begin()
+            return true
+        }
+        guard swiping else { return false }
+        if phase.contains(.ended) || phase.contains(.cancelled) {
+            settle()
+            if !hovering { unwatchScroll() }
+            return true
+        }
+        // Finger movement, whichever way "natural scrolling" is set: left is negative.
+        move(to: offset + (inverted ? dx : -dx))
+        return true
+    }
+
+    private func begin() {
+        swiping = true
+        base = offset
+        open = id
+    }
+
+    /// Only towards a side with a button; past the full width it gives a little, as a rubber band.
+    private func move(to x: CGFloat) {
+        let low: CGFloat = trailing == nil ? 0 : -width, high: CGFloat = leading == nil ? 0 : width
+        offset = x < low ? low + (x - low) / 4 : x > high ? high + (x - high) / 4 : x
+        if trailing == nil, offset < 0 { offset = 0 }
+        if leading == nil, offset > 0 { offset = 0 }
+    }
+
+    private func settle() {
+        swiping = false
+        if abs(offset) > width * Self.fullSwipe, let b = offset < 0 ? trailing : leading {
+            run(b)
+        } else if abs(offset) > Self.reveal / 2 {
+            withAnimation(.smooth(duration: 0.25)) { offset = offset < 0 ? -Self.reveal : Self.reveal }
+            open = id
+        } else {
+            close()
+        }
+    }
+
+    private func close() {
+        withAnimation(.smooth(duration: 0.25)) { offset = 0 }
+        if open == id { open = nil }
+    }
+}
+
+/// The button a swipe uncovers. Grey while the swipe has only just begun; its colour once letting go would
+/// keep it open, as Spotify does. Lit up under the pointer once it's standing still.
+private struct SwipeActionButton: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let width: CGFloat
+    let armed: Bool
+    let interactive: Bool
+    let perform: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let lit = hovering && interactive && armed
+        Button(action: perform) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(armed ? color : Color.primary.opacity(0.12))
+                    .brightness(lit ? 0.08 : 0)
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(armed ? Color.white : Color.secondary)
+                    .scaleEffect(lit ? 1.1 : 1)
+                    .fixedSize()
+                    .opacity(width > 36 ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.15), value: armed)
+            .animation(.easeOut(duration: 0.15), value: lit)
+            .frame(width: max(width - 4, 0))
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(title)
+    }
+}
