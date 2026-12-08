@@ -281,7 +281,7 @@ struct LoudnessTab: View {
             .overlay(alignment: .top) {
                 if r == nil, model.fileProgress == nil {
                     TargetValue(compact: true).fixedSize()
-                        .padding(.top, 8)
+                        .padding(.top, 12)   // centred on the History and ? icons, no taller than them
                         .transition(.opacity)
                 }
             }
@@ -582,7 +582,7 @@ private struct TargetValue: View {
 
     /// Smaller, for the top row of the start card (between History and ?).
     var compact = false
-    private var size: CGFloat { compact ? 13 : 15 }
+    private var size: CGFloat { compact ? 11 : 15 }
     private var locked: Bool { model.loudness != nil }
 
     var body: some View {
@@ -596,17 +596,17 @@ private struct TargetValue: View {
             }
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
-            .padding(.horizontal, compact ? 10 : 14)
-            .frame(maxWidth: .infinity, minHeight: compact ? 26 : LoudnessBox.height)
+            .padding(.horizontal, compact ? 7 : 14)
+            .frame(maxWidth: .infinity, minHeight: compact ? 18 : LoudnessBox.height)
             // A light grey outline, no fill (a touch brighter under the pointer); the accent while dragging.
             .background {
-                RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
+                RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous)
                     .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
                                   : AnyShapeStyle(Color.primary.opacity(hovering && !locked ? 0.4 : 0.25)),
                                   lineWidth: 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
             }
-            .contentShape(RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous))
             .onHover { inside in
                 hovering = inside
                 setCursor((inside && !locked) || dragged != nil)
