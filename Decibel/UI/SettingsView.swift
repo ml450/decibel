@@ -13,6 +13,12 @@ struct SettingsPage: View {
             PageHeader(title: "Settings")
             Divider()
             VStack(spacing: 8) {
+                section("Appearance") {
+                    AccentPicker()
+                    Divider()
+                    SafeColorRow()
+                }
+
                 section("General") {
                     toggleRow("Launch at login",
                               isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
@@ -41,12 +47,6 @@ struct SettingsPage: View {
                     row("Listening history") {
                         OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
                     }
-                }
-
-                section("Appearance") {
-                    AccentPicker()
-                    Divider()
-                    SafeColorRow()
                 }
 
                 // What the panel speaks and plays.
