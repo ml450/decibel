@@ -26,7 +26,7 @@ struct Swipeable<ID: Hashable>: ViewModifier {
     /// Snapshots: −1 opens it to the right-hand button, 1 to the left-hand one.
     var snapshotOpen: CGFloat = 0
 
-    static var reveal: CGFloat { 76 }
+    static var reveal: CGFloat { 52 }
     private static var fullSwipe: CGFloat { 0.6 }
 
     @State private var offset: CGFloat = 0
@@ -183,7 +183,7 @@ private struct SwipeActionButton: View {
     @State private var hovering = false
 
     /// 0 to 1 over the first stretch of the swipe.
-    private var appear: Double { min(max(Double(width - 14) / 36, 0), 1) }
+    private var appear: Double { min(max(Double(width - 10) / 30, 0), 1) }
 
     var body: some View {
         // Only once it has come to rest open, so passing under the pointer mid-swipe doesn't light it.
