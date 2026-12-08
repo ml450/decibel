@@ -45,22 +45,40 @@ extension AppModel {
         Task.detached { _ = IOBluetoothDevice(addressString: address)?.closeConnection() }
     }
 
+    /// Starts connecting; clicking the same device again while it's trying stops, and another device
+    /// takes over from it.
     func connectBluetooth(_ uid: String) {
-        guard bluetoothConnecting == nil, let address = Self.bluetoothAddress(uid) else { return }
+        if bluetoothConnecting == uid { return cancelBluetoothConnect() }
+        if bluetoothConnecting != nil { cancelBluetoothConnect() }
+        guard let address = Self.bluetoothAddress(uid), let device = IOBluetoothDevice(addressString: address) else { return }
+        bluetoothAttempt += 1
+        let attempt = bluetoothAttempt
         bluetoothConnecting = uid
         bluetoothFailed = nil
-        Task.detached {
-            // Blocks until the headphones answer or give up (a few seconds when they're off or away).
-            let result = IOBluetoothDevice(addressString: address)?.openConnection() ?? kIOReturnNotFound
-            await MainActor.run { self.connected(uid, ok: result == kIOReturnSuccess) }
+        let connector = BluetoothConnector(device: device) { [weak self] ok in
+            guard let self, self.bluetoothAttempt == attempt else { return }
+            self.bluetoothConnector = nil
+            self.connected(uid, ok: ok, attempt: attempt)
         }
+        bluetoothConnector = connector
+        if !connector.start() { bluetoothConnector = nil; failed(uid) }
     }
 
-    private func connected(_ uid: String, ok: Bool) {
+    /// Gives up on the connection being made, at once (macOS stops paging the device).
+    func cancelBluetoothConnect() {
+        guard bluetoothConnecting != nil else { return }
+        bluetoothAttempt += 1
+        bluetoothConnector?.cancel()
+        bluetoothConnector = nil
+        bluetoothConnecting = nil
+    }
+
+    private func connected(_ uid: String, ok: Bool, attempt: Int) {
         guard ok else { return failed(uid) }
         // The audio device turns up a moment after the link does.
         Task {
             for _ in 0..<40 {
+                guard bluetoothAttempt == attempt else { return }
                 refreshConnected()
                 if connectedUIDs.contains(uid) {
                     useOutput(uid)
@@ -69,7 +87,7 @@ extension AppModel {
                 }
                 try? await Task.sleep(for: .milliseconds(250))
             }
-            failed(uid)
+            if bluetoothAttempt == attempt { failed(uid) }
         }
     }
 
@@ -79,6 +97,36 @@ extension AppModel {
         Task {
             try? await Task.sleep(for: .seconds(3))
             if bluetoothFailed == uid { bluetoothFailed = nil }
+        }
+    }
+}
+
+/// Opens a Bluetooth link without blocking, so it can be stopped half way (IOBluetooth answers on the main
+/// run loop).
+final class BluetoothConnector: NSObject {
+    private let device: IOBluetoothDevice
+    private let done: @MainActor (Bool) -> Void
+    private var finished = false
+
+    init(device: IOBluetoothDevice, done: @escaping @MainActor (Bool) -> Void) {
+        self.device = device
+        self.done = done
+    }
+
+    @MainActor func start() -> Bool {
+        device.openConnection(self) == kIOReturnSuccess
+    }
+
+    @MainActor func cancel() {
+        finished = true
+        device.closeConnection()
+    }
+
+    @objc func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        MainActor.assumeIsolated {
+            guard !finished else { return }
+            finished = true
+            done(status == kIOReturnSuccess)
         }
     }
 }

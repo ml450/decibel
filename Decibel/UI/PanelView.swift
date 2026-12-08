@@ -821,8 +821,10 @@ private struct DevicesCard: View {
                     // (paired, not connected) and disconnect (the one playing). Only the ⓘ opens its page;
                     // a row that can't do any of that still lights up under the pointer, like the rest.
                     Button {
+                        // Any other row stops a connection still being tried (clicked the wrong one).
+                        if let trying = model.bluetoothConnecting, trying != p.uid { model.cancelBluetoothConnect() }
                         if switchable(p) { useOutput(p) }
-                        else if model.canConnect(p.uid) { model.connectBluetooth(p.uid) }
+                        else if model.canConnect(p.uid) || model.bluetoothConnecting == p.uid { model.connectBluetooth(p.uid) }
                         else if model.canDisconnect(p.uid) { model.disconnectBluetooth(p.uid) }
                     } label: {
                         row(p, usage: usage[p.uid], hovered: hovered, dimmed: rank(p) == 2 || p.hidden)

@@ -41,6 +41,10 @@ final class AppModel {
     /// A Bluetooth device being connected from its row, and one that just wouldn't.
     var bluetoothConnecting: String?
     var bluetoothFailed: String?
+    /// The connection being made; cancelling closes it. Each attempt has its own number, so a late answer
+    /// to one given up on is ignored.
+    @ObservationIgnored var bluetoothConnector: BluetoothConnector?
+    @ObservationIgnored var bluetoothAttempt = 0
 
     // Headphone jack
     /// macOS calls everything in the headphone jack "External Headphones": one device, whatever it is.
