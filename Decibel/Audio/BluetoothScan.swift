@@ -21,6 +21,19 @@ extension AppModel {
             bluetoothScanning = false
             return
         }
+        // Bluetooth off: turn it on first (the switch on the device tile lights with it), then look once
+        // the radio is up. Looking with it off would find nothing.
+        if !BluetoothPower.isOn {
+            guard BluetoothPower.set(true) else { BluetoothPower.openSettings(); return }
+            bluetoothScanning = true
+            Task { @MainActor [weak self] in
+                for _ in 0..<40 where !BluetoothPower.isOn { try? await Task.sleep(for: .milliseconds(100)) }
+                guard let self, self.bluetoothScanning, self.bluetoothScanner == nil else { return }
+                self.bluetoothScanning = false
+                if BluetoothPower.isOn { self.scanBluetooth() }
+            }
+            return
+        }
         let scanner = BluetoothScanner { [weak self] found in
             guard let self else { return }
             let known = Set(self.profiles.keys).union(self.hiddenNearby)

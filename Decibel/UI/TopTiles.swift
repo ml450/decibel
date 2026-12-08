@@ -129,6 +129,13 @@ struct BluetoothSwitch: View {
         }
         .buttonStyle(IconButton(active: on))
         .onHover { hovering = $0 }
+        // The Devices card's + turns Bluetooth on to look: light up with it rather than a second later.
+        .onChange(of: model.bluetoothScanning) { _, scanning in
+            if scanning && !on {
+                withAnimation(.smooth(duration: 0.3)) { on = true }
+                settling = Date()
+            }
+        }
         .accessibilityLabel("Bluetooth")
         .accessibilityValue(on ? L("On") : L("Off"))
         // Follows it being switched elsewhere too (Control Centre, Settings).
