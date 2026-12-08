@@ -95,23 +95,49 @@ struct DeviceTile: View {
                     .animation(.smooth(duration: 0.35), value: model.volume.muted)   // muting draws it in, unmuting slides it back out
             }
         }
-        // Top right, level with the number: straight to Bluetooth, to connect a headset.
-        .overlay(alignment: .topTrailing) {
-            Button {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
-                    NSWorkspace.shared.open(url)
+        // Top right, level with the number: Bluetooth on (in the accent) or off (grey).
+        // On the player's centre line (its cover and buttons), and in line with the left side's inset.
+        .overlay(alignment: .topTrailing) { BluetoothSwitch().padding(.top, 12).padding(.trailing, 14) }
+    }
+}
+
+/// Turns Bluetooth on and off, and shows which it is.
+struct BluetoothSwitch: View {
+    @Environment(AppModel.self) private var model
+    @State private var on = false
+    /// Just switched: what it was set to, until the radio has caught up (it takes a moment).
+    @State private var settling: Date?
+
+    var body: some View {
+        Button {
+            let want = !on
+            if model.isSnapshot { return }
+            guard BluetoothPower.set(want) else { BluetoothPower.openSettings(); return }
+            withAnimation(.smooth(duration: 0.3)) { on = want }
+            settling = Date()
+        } label: {
+            BluetoothGlyph()
+                .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                .frame(width: 9, height: 15)
+                .frame(width: 22, height: NowPlayingTile.topRow, alignment: .trailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(IconButton(active: on))
+        .accessibilityLabel("Bluetooth")
+        .accessibilityValue(on ? L("On") : L("Off"))
+        // Follows it being switched elsewhere too (Control Centre, Settings).
+        .task {
+            guard !model.isSnapshot else { return }
+            while !Task.isCancelled {
+                let now = BluetoothPower.isOn
+                if let settling, Date().timeIntervalSince(settling) < 4, now != on {
+                    // Still on its way: keep showing what was asked for.
+                } else {
+                    settling = nil
+                    if now != on { withAnimation(.smooth(duration: 0.3)) { on = now } }
                 }
-            } label: {
-                BluetoothGlyph()
-                    .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    .frame(width: 9, height: 15)
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle())
+                try? await Task.sleep(for: .seconds(1))
             }
-            .buttonStyle(IconButton())
-            .accessibilityLabel("Bluetooth Settings")
-            .padding(.top, 10)
-            .padding(.trailing, 8)
         }
     }
 }
