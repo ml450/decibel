@@ -262,26 +262,6 @@
         }
       }
     },
-    "Average, the charts and the dose start over on all your Macs. Measurements, devices and settings stay.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Average, grafene og dosen starter på nytt på alle Mac-ene dine. Målinger, enheter og innstillinger blir værende."
-          }
-        }
-      }
-    },
-    "Average, the charts and the dose start over. Measurements, devices and settings stay.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Average, grafene og dosen starter på nytt. Målinger, enheter og innstillinger blir værende."
-          }
-        }
-      }
-    },
     "Back": {
       "localizations": {
         "nb": {
@@ -1082,16 +1062,6 @@
         }
       }
     },
-    "Listening history": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lyttehistorikk"
-          }
-        }
-      }
-    },
     "Listening…": {
       "localizations": {
         "nb": {
@@ -1838,16 +1808,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tilbakestill farge under 80 dB"
-          }
-        }
-      }
-    },
-    "Reset listening history?": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nullstille lyttehistorikken?"
           }
         }
       }

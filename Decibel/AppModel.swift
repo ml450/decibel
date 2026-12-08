@@ -1284,12 +1284,6 @@ final class AppModel {
     /// This Mac starts from another's settings, devices and calibration.
     func syncAdopt(from mac: String) { sync?.adopt(from: mac) }
 
-    /// Forgets all the listening behind Hearing (on every Mac, when syncing). Measurements stay.
-    func resetAllListening() {
-        resetListening(in: DateInterval(start: Date(timeIntervalSince1970: 0), end: Date().addingTimeInterval(60)), device: nil)
-        sync?.sync()
-    }
-
     func updateSync() {
         guard !isSnapshot, syncEnabled else {
             sync?.stop()

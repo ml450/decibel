@@ -43,10 +43,6 @@ struct SettingsPage: View {
                             .labelsHidden().toggleStyle(PanelSwitchStyle())
                         }
                     }
-                    Divider()
-                    row("Listening history") {
-                        OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
-                    }
                 }
 
                 // What the panel speaks and plays.
@@ -111,20 +107,6 @@ struct SettingsPage: View {
         alert.addButton(withTitle: L("Turn Off"))
         alert.addButton(withTitle: L("Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
-    }
-
-    /// Hearing's charts, Average and the dose start over. Measurements, devices and settings stay.
-    private func confirmReset() {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = L("Reset listening history?")
-        alert.informativeText = model.syncEnabled
-            ? L("Average, the charts and the dose start over on all your Macs. Measurements, devices and settings stay.")
-            : L("Average, the charts and the dose start over. Measurements, devices and settings stay.")
-        alert.addButton(withTitle: L("Reset")).hasDestructiveAction = true
-        alert.addButton(withTitle: L("Cancel"))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        withAnimation(.smooth(duration: 0.3)) { model.resetAllListening() }
     }
 
     // MARK: Building blocks
@@ -567,33 +549,6 @@ private struct SyncOpenButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L("Sync"))
-    }
-}
-
-/// A word in a thin box, the size of the shortcut and language boxes: white outline under the pointer.
-private struct OutlineButton: View {
-    let title: String
-    var destructive = false
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
-                .padding(.horizontal, 10)
-                .frame(minHeight: 22)
-                .background {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .onHover { hovering = $0 }
-                .animation(.smooth(duration: 0.3), value: hovering)
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
     }
 }
 
