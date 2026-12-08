@@ -42,6 +42,16 @@
         }
       }
     },
+    "%d times": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d ganger"
+          }
+        }
+      }
+    },
     "%lld of %lld": {
       "localizations": {
         "nb": {
@@ -1292,6 +1302,16 @@
         }
       }
     },
+    "Press to open": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk for å åpne"
+          }
+        }
+      }
+    },
     "Quit Decibel": {
       "localizations": {
         "nb": {
@@ -1818,6 +1838,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skru opp og slå på lyden på begge."
+          }
+        }
+      }
+    },
+    "Twice": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To ganger"
           }
         }
       }

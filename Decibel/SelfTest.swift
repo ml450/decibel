@@ -91,18 +91,23 @@ enum SelfTest {
         check("GameHub other report", GameHub.parse([0x07, 0x40, 0x01]) == .other, "07 40 01 → ignored")
 
         // Control twice: two short taps open; a held one, a slow pair or a key in between don't.
-        func taps(_ events: [(DoubleControl.Detector.Event, Double)]) -> Int {
-            var d = DoubleControl.Detector()
+        func taps(_ events: [(DoubleControl.Detector.Event, Double)], presses: Int = 2) -> Int {
+            var d = DoubleControl.Detector(presses: presses)
             return events.filter { d.feed($0.0, at: $0.1) }.count
         }
         typealias CE = DoubleControl.Detector.Event
-        let c = CE.modifiers(.controlOnly), r = CE.modifiers(.none), k = CE.other, m = CE.modifiers(.other)
+        let c = CE.modifiers(.keyOnly), r = CE.modifiers(.none), k = CE.other, m = CE.modifiers(.other)
         check("Control twice", taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)]) == 1
               && taps([(c, 0), (r, 0.5), (c, 0.6), (r, 0.7)]) == 0
               && taps([(c, 0), (r, 0.1), (c, 0.8), (r, 0.9)]) == 0
               && taps([(c, 0), (r, 0.1), (k, 0.15), (c, 0.2), (r, 0.3)]) == 0
               && taps([(c, 0), (m, 0.05), (r, 0.1), (c, 0.2), (r, 0.3)]) == 0,
               "two quick taps open; held, slow or with a key between don't")
+        check("Control three times", taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)], presses: 3) == 0
+              && taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3), (c, 0.4), (r, 0.5)], presses: 3) == 1
+              && DoubleControl.Detector.Mods(.maskAlternate, key: .maskAlternate) == .keyOnly
+              && DoubleControl.Detector.Mods(.maskControl, key: .maskAlternate) == .other,
+              "three taps when set to three; another key works the same")
         var down = [0]
         while down.last! < 56 { down.append(GameHub.step(from: down.last!, louder: false)) }
         check("GameHub key steps", down.count == 17 && GameHub.step(from: 11, louder: true) == 7

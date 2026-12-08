@@ -1,11 +1,15 @@
 import AppKit
 import ApplicationServices
 
-/// Pressing Control twice, on its own, toggles the panel from anywhere. The tap only listens (it never
+/// Pressing Control twice (or another key, a few times, as picked in Settings), on its own, toggles the
+/// panel from anywhere. The tap only listens (it never
 /// takes a key), but listening to keys in other apps still needs Accessibility access, like VolumeKeys.
 @MainActor
 final class DoubleControl {
     var onDoubleTap: (() -> Void)?
+    /// The key and how many taps of it open the panel.
+    var key: CGEventFlags = .maskControl { didSet { state = Detector(key: key, presses: presses) } }
+    var presses = 2 { didSet { state = Detector(key: key, presses: presses) } }
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -47,7 +51,7 @@ final class DoubleControl {
         CFMachPortInvalidate(tap)
         self.tap = nil
         source = nil
-        state = Detector()
+        state = Detector(key: key, presses: presses)
     }
 
     private var state = Detector()
@@ -57,42 +61,48 @@ final class DoubleControl {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        let event: Detector.Event = type == .flagsChanged ? .modifiers(Detector.Mods(flags)) : .other
+        let event: Detector.Event = type == .flagsChanged ? .modifiers(Detector.Mods(flags, key: key)) : .other
         if state.feed(event, at: ProcessInfo.processInfo.systemUptime) { onDoubleTap?() }
     }
 
     /// The timing logic on its own, so the self-test can drive it.
     struct Detector {
         enum Mods: Equatable {
-            case none, controlOnly, other
-            init(_ flags: CGEventFlags) {
+            case none, keyOnly, other
+            init(_ flags: CGEventFlags, key: CGEventFlags = .maskControl) {
                 let held = flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift, .maskSecondaryFn])
-                self = held.isEmpty ? .none : held == .maskControl ? .controlOnly : .other
+                self = held.isEmpty ? .none : held == key ? .keyOnly : .other
             }
         }
         enum Event { case modifiers(Mods), other }
 
-        private var pressedAt: TimeInterval?   // Control went down alone and nothing else has happened since
+        var key: CGEventFlags = .maskControl
+        var presses = 2
+        private var pressedAt: TimeInterval?   // the key went down alone and nothing else has happened since
         private var lastTap: TimeInterval?
+        private var tapsSoFar = 0
 
-        /// True on the release that completes a double tap.
+        /// True on the release that completes the run of taps.
         mutating func feed(_ event: Event, at t: TimeInterval) -> Bool {
             switch event {
             case .other, .modifiers(.other):
                 // A key, a click (Control-click) or another modifier: not a tap.
                 pressedAt = nil
                 lastTap = nil
-            case .modifiers(.controlOnly):
+                tapsSoFar = 0
+            case .modifiers(.keyOnly):
                 pressedAt = t
             case .modifiers(.none):
                 guard let down = pressedAt else { return false }
                 pressedAt = nil
-                guard t - down <= DoubleControl.maxHold else { lastTap = nil; return false }
-                if let last = lastTap, t - last <= DoubleControl.maxGap {
+                guard t - down <= DoubleControl.maxHold else { lastTap = nil; tapsSoFar = 0; return false }
+                if let last = lastTap, t - last <= DoubleControl.maxGap { tapsSoFar += 1 } else { tapsSoFar = 1 }
+                lastTap = t
+                if tapsSoFar >= presses {
                     lastTap = nil
+                    tapsSoFar = 0
                     return true
                 }
-                lastTap = t
             }
             return false
         }

@@ -16,8 +16,7 @@ struct SettingsPage: View {
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
-                    toggleRow("Press Control ⌃ twice to open",
-                              isOn: Binding(get: { model.controlTwice }, set: { model.controlTwice = $0 }))
+                    row("Press to open") { OpenKeyPicker() }
                     if model.controlTwiceNeedsAccess {
                         row("Needs Accessibility access") {
                             Button("Allow") { VolumeKeys.openAccessibilitySettings() }.buttonStyle(.pill(.prominent))
@@ -263,6 +262,66 @@ private struct UpdateButton: View {
 }
 
 /// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
+/// Which key opens the panel from anywhere, and how many taps of it: the key's symbol with the count
+/// above it, like a power (⌃²). Off is in the same menu.
+private struct OpenKeyPicker: View {
+    @Environment(AppModel.self) private var model
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        Button { show() } label: {
+            if model.controlTwice {
+                Pill {
+                    HStack(spacing: 5) {
+                        HStack(alignment: .top, spacing: 1) {
+                            Text(model.openKey.title)
+                            Text("\(model.openPresses)")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                                .contentTransition(.numericText())
+                                .offset(y: -2)
+                        }
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 1)
+                    }
+                }
+            } else {
+                PillLabel(title: L("Off"))
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .animation(.snappy, value: model.openPresses)
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel(L("Press to open"))
+    }
+
+    private func show() {
+        let menu = NSMenu()
+        for key in PinKey.allCases {
+            let item = ClosureMenuItem(key.title) { model.openKey = key; model.controlTwice = true }
+            item.state = model.controlTwice && model.openKey == key ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        for n in 2...4 {
+            let item = ClosureMenuItem(n == 2 ? L("Twice") : L("%d times", n)) { model.openPresses = n; model.controlTwice = true }
+            item.state = model.controlTwice && model.openPresses == n ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let off = ClosureMenuItem(L("Off")) { model.controlTwice = false }
+        off.state = model.controlTwice ? .off : .on
+        menu.addItem(off)
+        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
+    }
+}
+
 /// Which key, held for a moment, pins the panel open (and unpins it).
 private struct PinKeyPicker: View {
     @Environment(AppModel.self) private var model

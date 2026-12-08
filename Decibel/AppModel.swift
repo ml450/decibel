@@ -268,6 +268,19 @@ final class AppModel {
             updateDoubleControl(ask: controlTwice)
         }
     }
+    /// The key tapped to open the panel, and how many times (2 to 4).
+    var openKey: PinKey = PinKey(rawValue: UserDefaults.standard.string(forKey: "openKey") ?? "") ?? .control {
+        didSet {
+            if !isSnapshot { UserDefaults.standard.set(openKey.rawValue, forKey: "openKey") }
+            doubleControl.key = openKey.cgFlag
+        }
+    }
+    var openPresses: Int = min(4, max(2, UserDefaults.standard.object(forKey: "openPresses") as? Int ?? 2)) {
+        didSet {
+            if !isSnapshot { UserDefaults.standard.set(openPresses, forKey: "openPresses") }
+            doubleControl.presses = openPresses
+        }
+    }
     /// Control twice is on but macOS hasn't allowed Decibel to listen for it yet.
     private(set) var controlTwiceNeedsAccess = false
     @ObservationIgnored let doubleControl = DoubleControl()
@@ -900,6 +913,8 @@ final class AppModel {
 
     /// `ask`: show macOS's Accessibility prompt if access is missing (only when the user turns the keys on).
     private func updateDoubleControl(ask: Bool) {
+        doubleControl.key = openKey.cgFlag
+        doubleControl.presses = openPresses
         guard controlTwice else {
             doubleControl.stop()
             controlTwiceNeedsAccess = false
@@ -1338,6 +1353,24 @@ extension AppModel {
 enum PinKey: String, CaseIterable, Identifiable {
     case control, option, command, shift
     var id: String { rawValue }
+
+    var cgFlag: CGEventFlags {
+        switch self {
+        case .control: .maskControl
+        case .option: .maskAlternate
+        case .command: .maskCommand
+        case .shift: .maskShift
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .control: "⌃"
+        case .option: "⌥"
+        case .command: "⌘"
+        case .shift: "⇧"
+        }
+    }
 
     var flag: NSEvent.ModifierFlags {
         switch self {
