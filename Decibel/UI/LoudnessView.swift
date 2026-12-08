@@ -156,6 +156,7 @@ struct LoudnessTab: View {
                                 Text("Drop to measure").font(.system(size: 15, weight: .semibold))
                                     .opacity(dropTargeted ? 1 : 0)
                             }
+                            .padding(.top, 8)   // breathing room under the big button
                             if let notice = model.loudnessNotice {
                                 Text(notice).font(.caption).foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center).frame(maxWidth: 240)
