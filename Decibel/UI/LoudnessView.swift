@@ -325,15 +325,11 @@ struct LoudnessTab: View {
 
     private func verdict(_ r: LoudnessReading?, _ target: LoudnessTarget, _ goal: Double) -> String {
         guard let r else { return "" }
-        guard let integrated = r.integrated else {
+        guard r.integrated != nil else {
             return model.loudnessRunning ? L("Listening…") : L("No sound measured.")
         }
-        let diff = integrated - goal
-        let time = " · \(Self.duration(r.seconds))"
-        if abs(diff) < 1 { return L("On target") + time }
-        // Short: the target is right above, in the top row.
-        let amount = String(format: "%.1f", abs(diff))
-        return (diff > 0 ? L("%@ LU too loud", amount) : L("%@ LU too quiet", amount)) + time
+        // Just how long it's been: the number's colour and the target above say the rest.
+        return Self.duration(r.seconds)
     }
 
     /// Green within ±1 LU of the target, yellow within ±2, orange beyond.
