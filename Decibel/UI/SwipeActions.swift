@@ -40,6 +40,20 @@ struct Swipeable<ID: Hashable>: ViewModifier {
     @State private var swiping = false
     @State private var monitor: Any?
 
+    /// Opaque, but for a soft edge on the side the row slides off: as wide as it has gone, up to 28 pt.
+    private var edgeFade: some View {
+        let fade = min(abs(offset), 28)
+        return HStack(spacing: 0) {
+            if offset < 0 {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: fade)
+            }
+            Color.black
+            if offset > 0 {
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: fade)
+            }
+        }
+    }
+
     func body(content: Content) -> some View {
         ZStack {
             if offset < 0, let trailing {
@@ -50,6 +64,8 @@ struct Swipeable<ID: Hashable>: ViewModifier {
             content
                 .padding(.horizontal, bleed)
                 .offset(x: offset)
+                // Where the row runs off the card's edge, it fades out rather than being cut off.
+                .mask { edgeFade }
             // While open, a click on the row closes it rather than doing what the row does.
             if offset != 0, !swiping {
                 Color.clear.contentShape(Rectangle())
