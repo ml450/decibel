@@ -19,8 +19,9 @@ struct LiveLevel: View {
     /// Nothing playing: "0 dB", with no shake and nothing to click.
     private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot && !showsSilent }
-    /// Only a live number is afraid of becoming 0; at 0 dB (muted or not) it stays put.
-    private var nervous: Bool { hovering && canMute && model.liveSPL != nil && !model.volume.muted && !unmuting }
+    private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted || unmuting) }
+    /// Muted, the shake is eagerness rather than fear: it turns green, ready to become a number again.
+    private var eager: Bool { nervous && (model.volume.muted || unmuting) }
 
     var body: some View {
         TimelineView(.animation(paused: !nervous)) { timeline in
@@ -60,7 +61,8 @@ struct LiveLevel: View {
         return HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(Format.db(spl))
                 .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor)
+                .foregroundStyle(eager ? Theme.levelColor(0)
+                                 : nervous ? Color(nsColor: .tertiaryLabelColor)
                                  : model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
                 .contentTransition(.numericText())
                 .animation(.easeOut(duration: 0.2), value: nervous)
