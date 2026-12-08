@@ -163,6 +163,10 @@ private final class CardDrag {
     var startY: CGFloat = 0
     var y: CGFloat = 0
     var lastY: CGFloat = 0
+    /// Where the hand was at the last look, to tell which way it's going.
+    var turnY: CGFloat = 0
+    /// The top of the stack when the card was picked up (the cards move, the stack doesn't).
+    var stackTop: CGFloat?
     var frames: [HomeCard: CGRect] = [:]
 }
 
@@ -311,6 +315,8 @@ private struct HomePage: View {
     private func lift(_ card: HomeCard) {
         drag.startY = drag.frames[card]?.minY ?? 0
         drag.y = drag.lastY
+        drag.turnY = 0
+        drag.stackTop = order.compactMap { drag.frames[$0]?.minY }.min()
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.2)) { dragging = card }
         if model.hoveredBucket != nil { model.hoveredBucket = nil }
@@ -326,8 +332,7 @@ private struct HomePage: View {
 
     /// The top of `card` in the stack as it's now ordered: the first card's top, plus the cards above it.
     private func slotY(_ card: HomeCard) -> CGFloat {
-        let tops = order.compactMap { drag.frames[$0]?.minY }
-        var y = tops.min() ?? 0
+        var y = (dragging != nil ? drag.stackTop : nil) ?? order.compactMap { drag.frames[$0]?.minY }.min() ?? 0
         for c in order {
             if c == card { break }
             y += (drag.frames[c]?.height ?? 0) + 8
@@ -335,14 +340,25 @@ private struct HomePage: View {
         return y
     }
 
-    /// Its leading edge past the middle of the card above or below: they trade places. (Its own middle would
-    /// make a tall card travel most of its height before anything happens.)
+    /// Moving up, its top a little way into the card above (or moving down, its bottom into the card below):
+    /// they trade places at once. Only in the direction the hand is going, and measured against where the
+    /// cards are headed rather than where they are mid-animation, so a swap never undoes itself while you
+    /// hesitate; it goes back only when you move back.
     private func moveIfPast(_ card: HomeCard) {
         guard let i = order.firstIndex(of: card), let f = drag.frames[card] else { return }
-        let top = drag.startY + drag.y, bottom = top + f.height
+        let step = drag.y - drag.turnY
+        let up = step < -1, down = step > 1
+        guard up || down else { return }
+        drag.turnY = drag.y
+        let top = drag.startY + drag.y, bottom = top + f.height, into: CGFloat = 24
         var j: Int?
-        if i + 1 < order.count, let below = drag.frames[order[i + 1]], bottom > below.midY { j = i + 1 }
-        else if i > 0, let above = drag.frames[order[i - 1]], top < above.midY { j = i - 1 }
+        if down, i + 1 < order.count {
+            let next = order[i + 1]
+            if bottom > slotY(next) + into { j = i + 1 }
+        } else if up, i > 0 {
+            let prev = order[i - 1]
+            if top < slotY(prev) + (drag.frames[prev]?.height ?? 0) - into { j = i - 1 }
+        }
         guard let j else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.3)) { order.swapAt(i, j) }
