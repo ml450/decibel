@@ -1282,6 +1282,16 @@
         }
       }
     },
+    "No Mac showing a code was found. Codes work when both Macs are on the same network.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fant ingen Mac som viser en kode. Koder virker når begge Mac-ene er på samme nettverk."
+          }
+        }
+      }
+    },
     "No data": {
       "localizations": {
         "nb": {
@@ -2138,6 +2148,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Blågrønn"
+          }
+        }
+      }
+    },
+    "That code didn’t match. Check it on the other Mac.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koden stemte ikke. Sjekk den på den andre Mac-en."
           }
         }
       }

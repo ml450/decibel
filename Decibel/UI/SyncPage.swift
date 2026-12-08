@@ -11,6 +11,8 @@ struct SyncPage: View {
     @State private var startFrom: String?
     @State private var pendingEarlier: String?
     @State private var rightClicks = RightClickWatcher()
+    /// Why the typed code didn't pair, under its box.
+    @State private var codeProblem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,8 +46,14 @@ struct SyncPage: View {
                     .contentTransition(.numericText())
             }
             Divider()
-            row("Other Mac") { CodeBox() }
+            row("Other Mac") { CodeBox { codeProblem = $0 } }
+            if let codeProblem {
+                Text(codeProblem).font(.caption).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
         }
+        .animation(.smooth(duration: 0.3), value: codeProblem)
     }
 
     // MARK: Macs
@@ -275,6 +283,8 @@ struct SyncPage: View {
 /// turns the accent while typing and pairing, red when the code was wrong.
 private struct CodeBox: View {
     @Environment(AppModel.self) private var model
+    /// nil: paired (or typing again); otherwise what went wrong.
+    let problem: (String?) -> Void
     @State private var typed = ""
     @State private var hovering = false
     @State private var pairing = false
@@ -294,7 +304,7 @@ private struct CodeBox: View {
                 .onChange(of: typed) { _, new in
                     let digits = String(new.filter(\.isNumber).prefix(6))
                     if digits != new { typed = digits; return }
-                    wrong = false
+                    if wrong && !digits.isEmpty { wrong = false; problem(nil) }
                     if digits.count == 6 { pair(digits) }
                 }
         }
@@ -327,7 +337,13 @@ private struct CodeBox: View {
         model.pair(code: code) { result in
             pairing = false
             typed = ""
-            if case .failure = result { wrong = true } else { focused = false }
+            switch result {
+            case .success: focused = false; problem(nil)
+            case .failure(.wrongCode): wrong = true; problem(L("That code didn’t match. Check it on the other Mac."))
+            case .failure(.notFound):
+                wrong = true
+                problem(L("No Mac showing a code was found. Codes work when both Macs are on the same network."))
+            }
         }
     }
 }
