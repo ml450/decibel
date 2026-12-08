@@ -22,7 +22,7 @@ final class StatusItemController {
     /// While Loudness measures: "−12.7 LUFS", left of the level.
     private let lufsLabel = PassthroughLabel(labelWithString: "")
     private var lufsShown = false
-    private let lufsGap: CGFloat = 8
+    private let lufsGap: CGFloat = 5
     /// A beta has a small β after the ear, so it's plain which one is running.
     private static let isBeta = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").contains("beta")
     private let iconWidth: CGFloat = isBeta ? 36 : 28
@@ -115,7 +115,8 @@ final class StatusItemController {
             .foregroundColor: color])
         s.append(NSAttributedString(string: " LUFS", attributes: [
             .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: NSColor.secondaryLabelColor]))
+            // The number's own colour, dimmed: the system greys vanish on the menu bar's vibrancy.
+            .foregroundColor: color.withAlphaComponent(0.7)]))
         return s
     }
 
