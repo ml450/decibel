@@ -146,14 +146,16 @@ final class StatusItemController {
     /// Right-aligned against the ear; `offset` > 0 tucks it towards (behind) the ear.
     private func layoutLabel(offset: CGFloat) {
         guard let button = item.button else { return }
+        // From the item's own width: the button only catches up with it a moment later.
+        let width = max(item.length, iconWidth)
         let size = label.intrinsicContentSize
-        let width = ceil(size.width) + 2
-        label.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - width + offset),
-                             y: snap((button.bounds.height - size.height) / 2), width: width, height: size.height)
+        let labelWidth = ceil(size.width) + 2
+        label.frame = NSRect(x: snap(width - iconWidth + 2 - labelWidth + offset),
+                             y: snap((button.bounds.height - size.height) / 2), width: labelWidth, height: size.height)
         // A fixed box as wide as "−88.8", right-aligned, so the last digit is never clipped as values change.
         let lufsSize = lufsLabel.intrinsicContentSize
         let lufsW = lufsWidth + 4
-        lufsLabel.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
+        lufsLabel.frame = NSRect(x: snap(width - iconWidth + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
                                  y: snap((button.bounds.height - lufsSize.height) / 2), width: lufsW, height: lufsSize.height)
     }
 
@@ -196,7 +198,10 @@ final class StatusItemController {
         // Smooth ease (cubic) both ways; ease-out when appearing, ease-in-out when leaving.
         let eased = CGFloat(tw.easeOut ? 1 - pow(1 - t, 3) : (t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2))
         revealed = tw.reveal.0 + (tw.reveal.1 - tw.reveal.0) * eased
-        let length = snap(tw.length.0 + (tw.length.1 - tw.length.0) * eased)
+        // The width changes in one step, not frame by frame: each change makes the menu bar lay out all
+        // its items again, which read as the box shoving sideways. Growing, it takes the new width at
+        // once and the number glides into the room; shrinking, it keeps its width until the number is gone.
+        let length = snap(tw.length.1 > tw.length.0 ? tw.length.1 : (t >= 1 ? tw.length.1 : tw.length.0))
         if abs(length - item.length) > 0.01 {
             item.length = length
             onResize?()
