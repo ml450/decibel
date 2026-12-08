@@ -139,8 +139,10 @@ final class AppModel {
     @ObservationIgnored private var loudnessEntryID: Int64?
     @ObservationIgnored private var loudnessStarted = Date()
     @ObservationIgnored private var loudnessTitle: String?
-    /// Shorter measurements aren't worth keeping.
-    static let historyMinimum: Double = 5
+    /// The reading as it was last saved: equal to `loudness` means "saved, nothing new since".
+    private(set) var savedLoudness: LoudnessReading?
+    var loudnessIsSaved: Bool { savedLoudness != nil && savedLoudness == loudness }
+    var canSaveLoudness: Bool { loudness?.integrated != nil && !loudnessIsSaved }
 
     /// A short note in the loudness card, e.g. why the measurement paused. Cleared on resume or reset.
     var loudnessNotice: String?
@@ -153,7 +155,6 @@ final class AppModel {
             UserDefaults.standard.set(loudnessSource, forKey: "loudnessSource")
             // A new source is a new measurement.
             if loudnessRunning { stopLoudness() }
-            saveLoudnessEntry()
             capture.loudness.pause()
             appLoudness.pause()
             loudness = nil
@@ -606,6 +607,7 @@ final class AppModel {
             loudnessEntryID = nil
             loudnessStarted = Date()
             loudnessTitle = nil
+            savedLoudness = nil
         }
         noteLoudnessTitle()
         loudnessRunning = true
@@ -624,14 +626,13 @@ final class AppModel {
         loudnessRunning = false
         activeLoudness.pause()
         stopSourceTap()
-        saveLoudnessEntry()
         log.info("Loudness measurement paused")
     }
 
     /// Stops and clears the measurement, back to the Start button.
     func resetLoudness() {
         loudnessNotice = nil
-        if loudnessRunning { stopLoudness() } else { saveLoudnessEntry() }
+        if loudnessRunning { stopLoudness() }   // not saved: Reset throws the measurement away
         activeLoudness.reset()
         loudness = nil
     }
@@ -642,15 +643,17 @@ final class AppModel {
         loudnessTitle = t.artist.isEmpty ? t.title : "\(t.title) – \(t.artist)"
     }
 
-    /// Writes the measurement on screen to the history (updating its row if it was saved before).
+    /// The Save button: writes the measurement on screen to the history (updating its row if it was
+    /// saved before, so saving again after resuming doesn't make a second one).
     func saveLoudnessEntry() {
-        guard let r = loudness, let integrated = r.integrated, r.seconds >= Self.historyMinimum else { return }
+        guard let r = loudness, let integrated = r.integrated else { return }
         let entry = LoudnessEntry(id: loudnessEntryID, started: loudnessStarted,
                                   title: loudnessTitle ?? loudnessSource ?? "All apps", source: loudnessSource,
                                   integrated: integrated, truePeak: r.truePeak, range: r.range,
                                   seconds: r.seconds, target: targetLUFS)
         do {
             loudnessEntryID = try store.save(entry)
+            savedLoudness = r
             loudnessHistory = try store.loudnessHistory()
         } catch {
             log.error("Saving loudness failed: \(error.localizedDescription, privacy: .public)")
@@ -660,13 +663,14 @@ final class AppModel {
     func deleteLoudnessEntry(_ entry: LoudnessEntry) {
         guard let id = entry.id else { return }
         try? store.deleteLoudness(id: id)
-        if id == loudnessEntryID { loudnessEntryID = nil }
+        if id == loudnessEntryID { loudnessEntryID = nil; savedLoudness = nil }
         loudnessHistory.removeAll { $0.id == id }
     }
 
     func clearLoudnessHistory() {
         try? store.clearLoudnessHistory()
         loudnessEntryID = nil
+        savedLoudness = nil
         loudnessHistory = []
     }
 
@@ -992,7 +996,6 @@ final class AppModel {
     // MARK: Persistence & stats
 
     func flush() {
-        if loudnessRunning { saveLoudnessEntry() }   // quitting mid-measurement keeps it
         guard !pending.isEmpty else { return }
         let entries = pending
         pending.removeAll()

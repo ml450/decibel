@@ -60,7 +60,7 @@ struct LoudnessHistoryPage: View {
                                 .font(.system(size: 28))
                                 .foregroundStyle(.secondary)
                             Text("No measurements yet").font(.system(size: 15, weight: .semibold))
-                            Text("Each one you make is kept here.")
+                            Text("Measurements you save show up here.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }

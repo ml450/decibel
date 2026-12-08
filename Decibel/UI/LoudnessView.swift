@@ -178,6 +178,15 @@ struct LoudnessTab: View {
                                 RoundButton(symbol: "arrow.counterclockwise", size: 44) {
                                     withAnimation(.smooth(duration: 0.25)) { model.resetLoudness() }
                                 }
+                                // Saved: a checkmark until the measurement moves on (resume, then save again).
+                                RoundButton(symbol: model.loudnessIsSaved ? "checkmark" : "square.and.arrow.down",
+                                            size: 44, symbolOffsetY: model.loudnessIsSaved ? 0 : -1) {
+                                    withAnimation(.smooth(duration: 0.25)) { model.saveLoudnessEntry() }
+                                }
+                                .contentTransition(.symbolEffect(.replace))
+                                .disabled(!model.canSaveLoudness)
+                                .opacity(model.loudness?.integrated == nil ? 0.4 : 1)
+                                .accessibilityLabel(model.loudnessIsSaved ? "Saved" : "Save to History")
                             }
                             .padding(.top, 14)
                         }
@@ -376,6 +385,7 @@ private struct RoundButton: View {
     let symbol: String
     let size: CGFloat
     var prominent = false
+    var symbolOffsetY: CGFloat = 0
     let action: () -> Void
     @State private var hovering = false
 
@@ -384,7 +394,8 @@ private struct RoundButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.36, weight: .semibold))
                 .foregroundStyle(prominent ? Color.white : Color.primary)
-                .offset(x: symbol == "play.fill" ? size * 0.03 : 0)   // optically centre the triangle
+                .contentTransition(.symbolEffect(.replace))
+                .offset(x: symbol == "play.fill" ? size * 0.03 : 0, y: symbolOffsetY)   // optically centre the triangle
                 .frame(width: size, height: size)
                 .background(Circle().fill(prominent ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.secondary.opacity(0.15))))
                 .brightness(hovering ? 0.06 : 0)
