@@ -348,6 +348,17 @@ enum SelfTest {
                 check("sync: waiting finds the others, takes nothing",
                       seenByC.count == 2 && dc.string(forKey: "accent") == "orange" && cHeard == 0,
                       "\(seenByC.count) Macs, \(dc.string(forKey: "accent") ?? "none")")
+                // Two Macs both just turned on (nothing picked on either): they still find each other.
+                let lonely = root.appendingPathComponent("waiting")
+                let dw = UserDefaults(suiteName: suites[0] + "w")!
+                defer { UserDefaults.standard.removePersistentDomain(forName: suites[0] + "w") }
+                let ew = SyncEngine(store: try DecibelStore(directory: root.appendingPathComponent("w")), defaults: dw, folder: lonely, name: "W")
+                let ec2 = SyncEngine(store: c, defaults: dc, folder: lonely, name: "C")
+                ew.waiting = true; ec2.waiting = true
+                var seenByW: [SyncPeer] = []
+                ew.onPeers = { seenByW = $0 }
+                ec2.sync(); ew.sync()
+                check("sync: two waiting Macs find each other", seenByW.map(\.name) == ["C"], "\(seenByW.map(\.name))")
                 // B turns syncing off (its folder goes): A drops B's listening.
                 try FileManager.default.removeItem(at: shared.appendingPathComponent(SyncEngine.machineID(db)))
                 ea.sync()

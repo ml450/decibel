@@ -148,11 +148,15 @@ final class SyncEngine {
     /// Read the other Macs, then write this one if anything changed.
     func sync() {
         do {
+            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
             if waiting {
+                // Only this Mac's name, so the others (also waiting, perhaps) find it.
+                try writeHello()
                 try readOthers()
+                onSynced?()
                 return
             }
-            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: own.appendingPathComponent(Self.helloFile))
             try readOthers()
             try writeOwn()
         } catch {
@@ -230,6 +234,17 @@ final class SyncEngine {
         }
     }
 
+    /// Just who this Mac is, while it waits: no settings, no listening.
+    struct Hello: Codable { var machine: String; var name: String }
+    static let helloFile = "hello.json"
+    private var helloWritten = false
+
+    private func writeHello() throws {
+        guard !helloWritten || !FileManager.default.fileExists(atPath: own.appendingPathComponent(Self.helloFile).path) else { return }
+        try write(JSONEncoder.stable.encode(Hello(machine: machine, name: name)), to: Self.helloFile)
+        helloWritten = true
+    }
+
     private func write(_ data: Data, to name: String) throws {
         try data.write(to: own.appendingPathComponent(name), options: .atomic)
     }
@@ -256,6 +271,13 @@ final class SyncEngine {
                 }
                 let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
                 guard let modified, seen[file.path] != modified, let data = try? Data(contentsOf: file) else { continue }
+                if name == Self.helloFile {
+                    if let hello = try? JSONDecoder().decode(Hello.self, from: data), peerNames[hello.machine] == nil {
+                        peerNames[hello.machine] = hello.name
+                    }
+                    seen[file.path] = modified
+                    continue
+                }
                 if waiting {
                     // Only who's there; everything is read for real once syncing starts.
                     if name == "state.json", let state = try? JSONDecoder().decode(SyncState.self, from: data) {
@@ -302,9 +324,10 @@ final class SyncEngine {
         var peers: [String: SyncPeer] = [:]
         for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
             let id = mac.lastPathComponent
-            let state = mac.appendingPathComponent("state.json")
+            let file = [mac.appendingPathComponent("state.json"), mac.appendingPathComponent(Self.helloFile)]
+                .first { FileManager.default.fileExists(atPath: $0.path) }
             guard let name = peerNames[id],
-                  let date = (try? state.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  let date = (try? file?.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
                   date > peers[id]?.seen ?? .distantPast else { continue }
             peers[id] = SyncPeer(id: id, name: name, seen: date)
         }
