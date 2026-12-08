@@ -268,10 +268,10 @@ private struct UpdateButton: View {
     }
 }
 
-/// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
 /// A shortcut in a pill: the key's symbol (with how many taps above it, like a power: ⌃²). A click
-/// listens for a new one: press a modifier key, or for taps, tap it two to four times; Delete turns it
-/// off; Escape or a click elsewhere leaves it as it was.
+/// listens, outlined in the accent: the pill keeps showing the key, and changes as you press another (for
+/// opening, tap it two to four times; Delete for off). Nothing is saved until Return or a click
+/// elsewhere, like a password typed into Terminal; Escape leaves it as it was.
 private struct ShortcutField: View {
     @Environment(AppModel.self) private var model
     let key: PinKey?
@@ -283,74 +283,67 @@ private struct ShortcutField: View {
     @State private var hoveringField = false
     @State private var monitors: [Any] = []
     @State private var down: PinKey?
-    @State private var heard: PinKey?
-    @State private var taps = 0
-    @State private var settle: DispatchWorkItem?
+    /// What it will save, while listening: the key (nil for off) and its taps.
+    @State private var pending: PinKey?
+    @State private var pendingTaps = 2
+    @State private var lastTap = Date.distantPast
+    @State private var tapRun = 0
     /// When a click ended listening: the same click's release mustn't start it again.
     @State private var clickedOff = Date.distantPast
 
     private var tapped: Bool { presses != nil }
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button {
-                if recording { stop() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
-            } label: {
-                // As small as the switches: just the key in a snug capsule.
-                HStack(spacing: 0) {
-                    Group {
-                        if recording {
-                            if let heard {
-                                keys(heard, taps)
-                            } else {
-                                Text(tapped ? "Tap a key" : "Press a key").foregroundStyle(.secondary)
-                            }
-                        } else if let key {
-                            keys(key, presses ?? 0)
-                        } else {
-                            Text("Off").foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .font(.system(size: 12))
-                .lineLimit(1)
-                .padding(.horizontal, 8)
-                .frame(minWidth: 32, minHeight: 20)
-                .background(Capsule().fill(Color.primary.opacity(hoveringField || recording ? 0.14 : 0.09)))
-                .contentShape(Capsule())
-                .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 1.5).opacity(recording ? 1 : 0))
-                .onHover { hoveringField = $0 }
-                .animation(.easeOut(duration: 0.12), value: hoveringField)
+        let shown = recording ? pending : key
+        let count = recording ? pendingTaps : (presses ?? 0)
+        Button {
+            if recording { save() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
+        } label: {
+            // Just the key, in a capsule the size of the switches above.
+            Group {
+                if let shown { keys(shown, count) } else { Text("Off").foregroundStyle(.secondary) }
             }
-            .buttonStyle(.plain)
-            .help(key.map { tapped ? L("%@ %d times", $0.title, presses ?? 2) : $0.title } ?? "")
-
+            .font(.system(size: 12))
+            .lineLimit(1)
+            .frame(width: 44, height: 22)   // the switches' size, so the column lines up
+            .background(Capsule().fill(Color.primary.opacity(hoveringField || recording ? 0.14 : 0.09)))
+            .contentShape(Capsule())
+            .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 1.5).opacity(recording ? 1 : 0))
+            .onHover { hoveringField = $0 }
+            .animation(.easeOut(duration: 0.12), value: hoveringField)
         }
+        .buttonStyle(.plain)
+        .help(key.map { tapped ? L("%@ %d times", $0.title, presses ?? 2) : $0.title } ?? "")
         .animation(.smooth(duration: 0.2), value: recording)
-        .animation(.smooth(duration: 0.2), value: key)
-        .animation(.snappy, value: taps)
-        .onDisappear { stop() }
+        .animation(.smooth(duration: 0.2), value: shown)
+        .animation(.snappy, value: count)
+        .onDisappear { if recording { save() } }
     }
 
     /// ⌃, with the number of taps raised beside it.
     private func keys(_ key: PinKey, _ count: Int) -> some View {
-        HStack(alignment: .top, spacing: 1) {
-            Text(key.symbol).font(.system(size: 12, weight: .semibold))
-            if tapped && count > 0 {
-                Text("\(count)")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-                    .contentTransition(.numericText())
-                    .offset(y: -1)
+        // The symbol stays centred in the pill (as in the other one); the count hangs off its corner.
+        Text(key.symbol).font(.system(size: 12, weight: .semibold))
+            .overlay(alignment: .topTrailing) {
+                if tapped && count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .contentTransition(.numericText())
+                        .fixedSize()
+                        .offset(x: 7, y: -2)
+                }
             }
-        }
     }
 
     private func start() {
         guard !model.isSnapshot else { return }
+        pending = key
+        pendingTaps = presses ?? 2
+        down = nil
+        tapRun = 0
         recording = true
         model.recordingShortcut = true
-        down = nil; heard = nil; taps = 0
         monitors = [
             NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .leftMouseDown]) { event in
                 MainActor.assumeIsolated { handle(event) }
@@ -359,55 +352,54 @@ private struct ShortcutField: View {
     }
 
     private func stop() {
-        settle?.cancel(); settle = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         recording = false
         model.recordingShortcut = false
     }
 
+    private func save() {
+        if pending != key || (tapped && pendingTaps != presses) { set(pending, pendingTaps) }
+        stop()
+    }
+
     private func handle(_ event: NSEvent) -> NSEvent? {
         switch event.type {
         case .keyDown:
-            if event.keyCode == 53 { stop() }   // Escape
-            if event.keyCode == 51 || event.keyCode == 117 { finishOff() }   // Delete turns it off
-            return nil                          // other keys: no beep, nothing typed
+            switch event.keyCode {
+            case 53: stop()                          // Escape: as it was
+            case 36, 76: save()                      // Return
+            case 51, 117: pending = nil              // Delete: off
+            default: break
+            }
+            return nil                               // no beep, nothing typed
         case .leftMouseDown:
             clickedOff = Date()
-            stop()   // a click elsewhere (or on the field again) leaves it as it was
+            save()   // a click elsewhere (or on the pill) keeps what was pressed
             return event
         default:
             let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
             if let key = PinKey.allCases.first(where: { $0.flag == mods }) {
                 down = key
-                if !tapped { finish(key, 0) }
+                if !tapped { pending = key }
             } else if mods.isEmpty, let key = down {
                 down = nil
-                if heard != key { heard = key; taps = 0 }
-                taps = min(taps + 1, 4)
-                // Taps keep coming while they're this close together, as when opening.
-                settle?.cancel()
-                let work = DispatchWorkItem { finish(key, max(2, taps)) }
-                settle = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + (taps == 4 ? 0.15 : 0.5), execute: work)
+                guard tapped else { return nil }
+                // Taps this close together count up; after a pause (or another key) it starts again.
+                let quick = Date().timeIntervalSince(lastTap) <= DoubleControl.maxGap && pending == key
+                tapRun = quick ? min(tapRun + 1, 4) : 1
+                lastTap = Date()
+                pending = key
+                pendingTaps = max(2, tapRun)
             } else {
                 down = nil
             }
             return nil
         }
     }
-
-    private func finishOff() {
-        set(nil, presses ?? 2)
-        stop()
-    }
-
-    private func finish(_ key: PinKey, _ count: Int) {
-        set(key, count)
-        stop()
-    }
 }
 
+/// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero
