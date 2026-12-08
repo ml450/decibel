@@ -158,8 +158,8 @@ struct Swipeable<ID: Hashable>: ViewModifier {
         pulled = x
         let beyond = abs(x) - Self.reveal
         guard beyond > 0 else { offset = x; return }
-        let limit: CGFloat = 56
-        let give = (1 - 1 / (beyond * 0.5 / limit + 1)) * limit
+        let limit: CGFloat = 26
+        let give = (1 - 1 / (beyond * 0.35 / limit + 1)) * limit
         offset = (Self.reveal + give) * (x < 0 ? -1 : 1)
     }
 
