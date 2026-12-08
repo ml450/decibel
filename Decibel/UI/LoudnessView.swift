@@ -236,10 +236,9 @@ struct LoudnessTab: View {
             // The same corner spot as Calibrate's ?.
             .overlay(alignment: .topTrailing) {
                 HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
-                    .opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
             .overlay(alignment: .topLeading) {
-                HistoryButton().opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
+                HistoryButton()
             }
             // The target sits in the top row, between History and ?, all along (drag it to change it before
             // measuring; while measuring it stays put).
