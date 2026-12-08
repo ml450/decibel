@@ -19,7 +19,8 @@ struct LiveLevel: View {
     /// Nothing playing: "0 dB", with no shake and nothing to click.
     private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot && !showsSilent }
-    private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted || unmuting) }
+    /// Only a live number is afraid of becoming 0; at 0 dB (muted or not) it stays put.
+    private var nervous: Bool { hovering && canMute && model.liveSPL != nil && !model.volume.muted && !unmuting }
 
     var body: some View {
         TimelineView(.animation(paused: !nervous)) { timeline in
