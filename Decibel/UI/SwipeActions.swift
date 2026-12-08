@@ -40,20 +40,6 @@ struct Swipeable<ID: Hashable>: ViewModifier {
     @State private var swiping = false
     @State private var monitor: Any?
 
-    /// Opaque, but for a soft edge on the side the row slides off: as wide as it has gone, up to 28 pt.
-    private var edgeFade: some View {
-        let fade = min(abs(offset), 28)
-        return HStack(spacing: 0) {
-            if offset < 0 {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: fade)
-            }
-            Color.black
-            if offset > 0 {
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: fade)
-            }
-        }
-    }
-
     func body(content: Content) -> some View {
         ZStack {
             if offset < 0, let trailing {
@@ -65,7 +51,7 @@ struct Swipeable<ID: Hashable>: ViewModifier {
                 .padding(.horizontal, bleed)
                 .offset(x: offset)
                 // Where the row runs off the card's edge, it fades out rather than being cut off.
-                .mask { edgeFade }
+                .modifier(EdgeFade(offset: offset))
             // While open, a click on the row closes it rather than doing what the row does.
             if offset != 0, !swiping {
                 Color.clear.contentShape(Rectangle())
@@ -324,5 +310,37 @@ final class TabSwiper {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         ours = nil
+    }
+}
+
+/// Opaque, but for a soft edge on the side a swiped row slides off: as wide as it has gone, up to 36 pt, and
+/// fainter the nearer the edge. Follows the slide frame by frame, also while it animates shut or away, so
+/// the row never meets the edge with a hard cut.
+private struct EdgeFade: ViewModifier, Animatable {
+    var offset: CGFloat
+    var animatableData: CGFloat {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let fade = min(abs(offset), 36)
+        content.mask {
+            HStack(spacing: 0) {
+                if offset < 0 { ramp.frame(width: fade) }
+                Color.black
+                if offset > 0 { ramp.frame(width: fade).scaleEffect(x: -1) }
+            }
+        }
+    }
+
+    /// Clear at the edge, quickly gaining, then easing into full.
+    private var ramp: some View {
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0),
+            .init(color: .black.opacity(0.25), location: 0.35),
+            .init(color: .black.opacity(0.7), location: 0.7),
+            .init(color: .black, location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
     }
 }
