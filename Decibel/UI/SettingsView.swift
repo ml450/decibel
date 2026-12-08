@@ -129,6 +129,7 @@ private struct SafeColorRow: View {
                                                    lineWidth: open ? 2 : 1.5))
                     .contentShape(Circle())
                     .onHover { hovered = $0 }
+                    .animation(.smooth(duration: 0.3), value: hovered)
                     .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel("Color under 80 dB")
@@ -136,7 +137,7 @@ private struct SafeColorRow: View {
                     .padding(.trailing, -3)
             }
             .frame(minHeight: 26)
-            .animation(.easeOut(duration: 0.15), value: hovered)
+            .animation(.smooth(duration: 0.3), value: hovered)
             if open {
                 ColorWheel(hue: Binding(get: { appearance.safeHue ?? Appearance.greenHue },
                                         set: { appearance.safeHue = $0 }),
@@ -176,7 +177,7 @@ private struct AccentPicker: View {
                         // Picked: a ring in its colour. Under the pointer: a thin white ring fades in.
                         .overlay(Circle().strokeBorder(selected ? choice.color : .white.opacity(hovered == choice ? 0.85 : 0),
                                                        lineWidth: selected ? 2 : 1.5))
-                        .animation(.easeOut(duration: 0.15), value: hovered)
+                        .animation(.smooth(duration: 0.3), value: hovered)
                         .contentShape(Circle())
                         .onHover { inside in
                             if inside { hovered = choice } else if hovered == choice { hovered = nil }
@@ -317,7 +318,7 @@ private struct ShortcutField: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .onHover { hoveringField = $0 }
-            .animation(.easeOut(duration: 0.12), value: hoveringField)
+            .animation(.smooth(duration: 0.3), value: hoveringField)
         }
         .buttonStyle(.plain)
         .animation(.smooth(duration: 0.2), value: recording)
@@ -444,7 +445,7 @@ private struct LanguagePicker: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering)
+                .animation(.smooth(duration: 0.3), value: hovering)
         }
         .buttonStyle(.plain)
         .fixedSize()

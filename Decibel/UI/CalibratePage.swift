@@ -634,7 +634,7 @@ private struct HoverLink: View {
             }
             .onDisappear { if hovering { NSCursor.pop(); hovering = false } }
             .onTapGesture { openURL(url) }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.smooth(duration: 0.3), value: hovering)
             .accessibilityAddTraits(.isLink)
     }
 }

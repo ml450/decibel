@@ -202,7 +202,7 @@ private struct PlayerControlStyle: ButtonStyle {
             configuration.label
                 .contentShape(Rectangle())
                 .scaleEffect(configuration.isPressed ? 0.92 : hovering ? 1.12 : 1)
-                .animation(.easeOut(duration: 0.12), value: hovering)
+                .animation(.smooth(duration: 0.3), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
                 .onHover { hovering = $0 }
         }
@@ -251,7 +251,7 @@ private struct PlayerLink: ViewModifier {
         content
             // Text grows from its leading edge, so it stays lined up with the rest of the card.
             .scaleEffect(hovering && enabled ? (isText ? 1.06 : 1.04) : 1, anchor: isText ? .leading : .center)
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.smooth(duration: 0.3), value: hovering)
             .contentShape(Rectangle())
             .onHover { inside in
                 guard enabled else { return }

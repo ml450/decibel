@@ -70,7 +70,7 @@ struct DeviceEditPage: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .onHover { headerHovered = $0 }
-                .animation(.easeOut(duration: 0.12), value: headerHovered)
+                .animation(.smooth(duration: 0.3), value: headerHovered)
                 .onTapGesture { toggle() }
                 // The ⓘ's details in a bubble under it, over the cards below and inside the panel
                 // (a popover would stick out past its edge).
@@ -216,13 +216,15 @@ struct DeviceEditPage: View {
     private var infoButton: some View {
         Button { showInfo.toggle() } label: {
             Image(systemName: "info.circle").font(.system(size: 15))
-                .foregroundStyle(infoHovered || showInfo ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                // Like every icon: grey, white under the pointer, the accent while its bubble is open.
+                .foregroundStyle(showInfo ? Theme.accent : Color.primary)
+                .opacity(infoHovered || showInfo ? 1 : 0.6)
                 .frame(width: 24, height: 24)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .onHover { infoHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: infoHovered)
+        .animation(.smooth(duration: 0.3), value: infoHovered)
         .accessibilityLabel("Details")
     }
 
@@ -438,7 +440,7 @@ private struct EQCurve: View, Animatable {
                         .position(x: pts[i].x, y: plot.height + Self.labelHeight / 2 + 2)
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: hovered)
+            .animation(.smooth(duration: 0.3), value: hovered)
             .animation(.easeOut(duration: 0.12), value: active)
             .contentShape(Rectangle())
             .onContinuousHover { phase in
@@ -770,7 +772,7 @@ struct HelpButton: View {
         }
         .buttonStyle(IconButton(active: open))
         .onHover { buttonHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: buttonHovered)
+        .animation(.smooth(duration: 0.3), value: buttonHovered)
         .accessibilityLabel(L(label))
         // Centred 21 pt from the card's right edge, where the bubble's arrow points.
         .padding(.top, top)

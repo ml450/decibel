@@ -512,7 +512,7 @@ private struct RoundButton: View {
                                                     : AnyShapeStyle(Color.secondary.opacity(hovering ? 0.28 : 0.15))))
                 .brightness(prominent && hovering ? 0.08 : 0)
                 .scaleEffect(hovering ? 1.04 : 1)
-                .animation(.easeOut(duration: 0.15), value: hovering)
+                .animation(.smooth(duration: 0.3), value: hovering)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

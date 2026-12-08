@@ -127,7 +127,7 @@ struct LoudnessHistoryPage: View {
         }
         .buttonStyle(.plain)
         .onHover { toggleHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: toggleHovered)
+        .animation(.smooth(duration: 0.3), value: toggleHovered)
         .font(.system(size: 12, weight: .medium))
     }
 
@@ -162,7 +162,7 @@ private struct HistoryRow: View {
     @FocusState private var nameFocused: Bool
 
     private var isRenaming: Bool { renaming == entry.id && entry.id != nil }
-    private var highlighted: Bool { menuOpen || (hovering && openRow != entry.id && !isRenaming) }
+    private var highlighted: Bool { menuOpen || (hovering && !isRenaming) }
 
     var body: some View {
         content

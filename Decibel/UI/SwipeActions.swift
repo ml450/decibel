@@ -209,7 +209,8 @@ private struct SwipeActionButton: View {
                 }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
                     // Grey like card headings; white under the pointer once it's resting open.
-                    .foregroundStyle(color != nil && armed ? Color.white : lit ? Color.primary : .secondary)
+                    // (A fade of one white rather than a swap of label colours, which steps.)
+                    .foregroundStyle(color != nil && armed ? Color.white : Color.primary)
                     // Grows in with the swipe rather than popping in at a set width.
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     // Wiggles for as long as the pointer rests on it, as if it's ready to go.
@@ -226,10 +227,10 @@ private struct SwipeActionButton: View {
                         }
                     }
                     .fixedSize()
-                    .opacity(appear)
+                    .opacity(appear * (color != nil && armed || lit ? 1 : 0.6))
             }
             .animation(.easeOut(duration: 0.15), value: armed)
-            .animation(.easeOut(duration: 0.15), value: lit)
+            .animation(.smooth(duration: 0.3), value: lit)
             .frame(width: max(width - 4, 0))
             .padding(.vertical, 4)
             .contentShape(Rectangle())

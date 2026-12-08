@@ -833,7 +833,7 @@ private struct DevicesCard: View {
                     }
                     .buttonStyle(.plain)
                     .background {
-                        highlight.opacity(menuRow == p.uid || (hoveredRow == p.uid && openRow != p.uid) ? 1 : 0)
+                        highlight.opacity(menuRow == p.uid || hoveredRow == p.uid ? 1 : 0)
                     }
                     .animation(.smooth(duration: 0.3), value: hoveredRow)
                     .onHover { inside in
@@ -933,7 +933,7 @@ private struct DevicesCard: View {
         }
         .buttonStyle(.plain)
         .onHover { toggleHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: toggleHovered)
+        .animation(.smooth(duration: 0.3), value: toggleHovered)
         .font(.system(size: 12, weight: .medium))
     }
 
@@ -961,7 +961,10 @@ private struct DevicesCard: View {
             // to play through, connect or disconnect it, and the name can run long.
             Image(systemName: "info.circle")
                 .font(.system(size: 15))
-                .foregroundStyle(infoRow == p.uid ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                // Like every icon: grey, fading to white under the pointer.
+                .foregroundStyle(Color.primary)
+                .opacity(infoRow == p.uid ? 1 : 0.6)
+                .animation(.smooth(duration: 0.3), value: infoRow == p.uid)
                 .frame(width: 22, height: 22)
                 .contentShape(Circle())
                 .onHover { inside in

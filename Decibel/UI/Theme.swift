@@ -363,7 +363,7 @@ struct Pill<Content: View>: View {
             .opacity(!enabled ? 0.45 : pressed ? 0.7 : 1)
             .contentShape(shape)
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.smooth(duration: 0.3), value: hovering)
     }
 
     private var capsule: some View {
@@ -387,7 +387,7 @@ struct Pill<Content: View>: View {
             .opacity(!enabled ? 0.45 : pressed ? 0.7 : 1)
             .contentShape(Capsule())
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(.smooth(duration: 0.3), value: hovering)
     }
 }
 
