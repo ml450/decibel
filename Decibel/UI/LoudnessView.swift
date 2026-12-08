@@ -601,7 +601,8 @@ private struct TargetValue: View {
                 RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous)
                     .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
                                   : hovering && !locked ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.secondary),
-                                  lineWidth: 1.5)
+                                  // As thin as the icons' strokes: thicker, the same grey read brighter.
+                                  lineWidth: compact ? 1.1 : 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
                     .animation(.easeOut(duration: 0.12), value: hovering)
             }
