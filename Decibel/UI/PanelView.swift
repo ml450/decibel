@@ -833,11 +833,9 @@ private struct DevicesCard: View {
                     }
                     .buttonStyle(.plain)
                     .background {
-                        if menuRow == p.uid || (hoveredRow == p.uid && openRow != p.uid) {
-                            highlight
-                        }
+                        highlight.opacity(menuRow == p.uid || (hoveredRow == p.uid && openRow != p.uid) ? 1 : 0)
                     }
-                    .animation(.easeOut(duration: 0.12), value: hoveredRow)
+                    .animation(.smooth(duration: 0.3), value: hoveredRow)
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
@@ -877,8 +875,8 @@ private struct DevicesCard: View {
                         .animation(.easeOut(duration: 0.2), value: model.bluetoothConnecting)
                     }
                     .buttonStyle(.plain)
-                    .background { if hoveredRow == n.uid { highlight } }
-                    .animation(.easeOut(duration: 0.12), value: hoveredRow)
+                    .background { highlight.opacity(hoveredRow == n.uid ? 1 : 0) }
+                    .animation(.smooth(duration: 0.3), value: hoveredRow)
                     .onHover { inside in
                         if inside { hoveredRow = n.uid } else if hoveredRow == n.uid { hoveredRow = nil }
                     }

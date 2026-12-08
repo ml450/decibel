@@ -162,16 +162,18 @@ private struct HistoryRow: View {
     @FocusState private var nameFocused: Bool
 
     private var isRenaming: Bool { renaming == entry.id && entry.id != nil }
+    private var highlighted: Bool { menuOpen || (hovering && openRow != entry.id && !isRenaming) }
 
     var body: some View {
         content
+            // Always there, faded in and out, so the highlight eases on rather than snapping.
             .background {
-                if menuOpen || (hovering && openRow != entry.id && !isRenaming) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
-                        .padding(.horizontal, -6)
-                        .padding(.vertical, 4)
-                }
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, 4)
+                    .opacity(highlighted ? 1 : 0)
+                    .animation(.smooth(duration: 0.3), value: highlighted)
             }
             .contentShape(Rectangle())
             .onTapGesture { if !isRenaming, let id = entry.id { model.page = .loudnessEntry(id) } }
