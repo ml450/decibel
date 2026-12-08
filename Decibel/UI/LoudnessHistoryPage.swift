@@ -224,24 +224,8 @@ private struct HistoryRow: View {
     }
 
     private func action(_ title: String, symbol: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
-        // Grey while the swipe has only just begun; its colour once letting go would keep it open, as Spotify does.
-        let armed = width > Self.reveal / 2
-        return Button(action: perform) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(armed ? color : Color.primary.opacity(0.12))
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(armed ? Color.white : Color.secondary)
-                    .fixedSize()
-                    .opacity(width > 36 ? 1 : 0)
-            }
-            .animation(.easeOut(duration: 0.15), value: armed)
-            .frame(width: max(width - 4, 0))
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        SwipeAction(title: title, symbol: symbol, color: color, width: width,
+                    armed: width > Self.reveal / 2, interactive: !swiping, perform: perform)
     }
 
     private var content: some View {
@@ -421,5 +405,42 @@ private struct HistoryRow: View {
         let target = LoudnessTarget.format(entry.target)
         let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · \(L("Target")) \(target)"
         return entry.hidden ? "\(L("Hidden")) · \(line)" : line
+    }
+}
+
+/// The button a swipe uncovers. Grey while the swipe has only just begun; its colour once letting go would
+/// keep it open, as Spotify does. Lit up under the pointer once it's standing still.
+private struct SwipeAction: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let width: CGFloat
+    let armed: Bool
+    let interactive: Bool
+    let perform: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let lit = hovering && interactive && armed
+        Button(action: perform) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(armed ? color : Color.primary.opacity(0.12))
+                    .brightness(lit ? 0.08 : 0)
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(armed ? Color.white : Color.secondary)
+                    .scaleEffect(lit ? 1.1 : 1)
+                    .fixedSize()
+                    .opacity(width > 36 ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.15), value: armed)
+            .animation(.easeOut(duration: 0.15), value: lit)
+            .frame(width: max(width - 4, 0))
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(title)
     }
 }
