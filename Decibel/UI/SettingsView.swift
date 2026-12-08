@@ -32,7 +32,7 @@ struct SettingsPage: View {
                         ShortcutField(key: model.pinKey) { key, _ in model.pinKey = key }
                     }
                     Divider()
-                    row("Language") { LanguagePicker().environment(\.outlinedPills, true) }
+                    row("Language") { LanguagePicker() }
                 }
 
                 section("Appearance") {
@@ -409,13 +409,24 @@ private struct ShortcutField: View {
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero
+    @State private var hovering = false
 
     /// Each language as its flag (the names stay for VoiceOver).
     private static let choices = [("en", "🇺🇸", "English"), ("nb", "🇳🇴", "Norsk")]
 
     var body: some View {
+        // Just the flag, in a box the size of the shortcut boxes and switches above it.
         Button { show() } label: {
-            PillLabel(title: Self.choices.first { $0.0 == model.language }?.1 ?? "🇺🇸")
+            Text(Self.choices.first { $0.0 == model.language }?.1 ?? "🇺🇸")
+                .font(.system(size: 13))
+                .frame(width: 44, height: 22)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(hovering ? 0.4 : 0.25), lineWidth: 1.5)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.12), value: hovering)
         }
         .buttonStyle(.plain)
         .fixedSize()
