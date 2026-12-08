@@ -97,7 +97,7 @@ struct SettingsPage: View {
     }
 }
 
-/// The colour of levels under 80 dB: a dot in that colour opens the colour wheel under it; reset (shown
+/// The colour of levels under 80 dB: a dot in that colour opens the colour wheel under it; reset (by the wheel, shown
 /// once it's been changed) brings back plain green.
 private struct SafeColorRow: View {
     @State private var appearance = Appearance.shared
@@ -109,22 +109,11 @@ private struct SafeColorRow: View {
             HStack {
                 Text("Color under 80 dB").font(.system(size: 13))
                 Spacer()
-                if appearance.safeHue != nil {
-                    Button {
-                        withAnimation(.smooth(duration: 0.25)) { appearance.safeHue = nil }
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold))
-                            .frame(width: 22, height: 22)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(IconButton())
-                    .accessibilityLabel("Reset to green")
-                    .transition(.opacity)
-                }
                 Circle().fill(appearance.safeColor)
                     .frame(width: 20, height: 20)
                     .padding(3)
-                    .overlay(Circle().strokeBorder(open ? appearance.safeColor : .white.opacity(hovered ? 0.85 : 0),
+                    // Open: a white ring, like the picked accent's. Under the pointer: a thin one fades in.
+                    .overlay(Circle().strokeBorder(.white.opacity(open ? 1 : hovered ? 0.85 : 0),
                                                    lineWidth: open ? 2 : 1.5))
                     .contentShape(Circle())
                     .onHover { hovered = $0 }
@@ -143,6 +132,21 @@ private struct SafeColorRow: View {
                            saturation: $appearance.safeSaturation)
                     .frame(width: 132, height: 132)
                     .frame(maxWidth: .infinity)
+                    // Like the accent wheel's: under the dot, as big as it; back to plain green.
+                    .overlay(alignment: .topTrailing) {
+                        if appearance.safeHue != nil {
+                            Button {
+                                withAnimation(.smooth(duration: 0.25)) { appearance.safeHue = nil }
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise").font(.system(size: 19, weight: .semibold))
+                                    .frame(width: 20, height: 20)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(IconButton())
+                            .accessibilityLabel("Reset to green")
+                            .transition(.opacity)
+                        }
+                    }
                     .padding(.bottom, 4)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }

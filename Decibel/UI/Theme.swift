@@ -110,6 +110,13 @@ enum Theme {
 
     /// Accent colour, chosen in Settings (default: Health app "Hearing" blue).
     static var accent: Color { Appearance.shared.accent.color }
+    /// Text and icons on the accent: white, or near-black once the accent is so light (a custom pick near
+    /// the wheel's white middle) that white would vanish on it.
+    static var onAccent: Color {
+        guard let c = NSColor(accent).usingColorSpace(.sRGB) else { return .white }
+        let luminance = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+        return luminance > 0.72 ? Color(white: 0.12) : .white
+    }
     /// "Too loud" stays distinguishable from the accent, even when the accent is orange.
     static var loud: Color { Appearance.shared.accent == .orange ? .red : .orange }
 
@@ -235,7 +242,7 @@ struct DeviceIcon: View {
         let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
         Image(systemName: symbol)
             .font(.system(size: size * 0.48, weight: .medium))
-            .foregroundStyle(muted ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white))
+            .foregroundStyle(muted ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.onAccent))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
             .background {
@@ -373,7 +380,7 @@ struct Pill<Content: View>: View {
         content
             .font(.system(size: 13))
             .lineLimit(1)
-            .foregroundStyle(kind == .prominent ? AnyShapeStyle(Color.white)
+            .foregroundStyle(kind == .prominent ? AnyShapeStyle(Theme.onAccent)
                              : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))
             .padding(.horizontal, round ? 0 : 14)
             .padding(.vertical, round ? 0 : wide ? 9 : 7)

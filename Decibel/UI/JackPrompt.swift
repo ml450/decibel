@@ -190,7 +190,7 @@ private struct Choice: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(current ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(current ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity, minHeight: 72)
             .padding(.horizontal, 8)
             .background {

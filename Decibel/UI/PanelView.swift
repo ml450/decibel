@@ -848,7 +848,7 @@ private struct RangeTabs: View {
                                 }
                             }
                         }
-                    labels(.white, interactive: false)
+                    labels(Theme.onAccent, interactive: false)
                         .mask(alignment: .topLeading) { if let selected { Self.pill(selected) } }
                 }
                 .allowsHitTesting(false)
@@ -1518,7 +1518,7 @@ struct OutputIcon: View {
         let connecting = model.bluetoothConnecting == profile.uid
         Image(systemName: profile.symbol)
             .font(.system(size: size / 2, weight: .semibold))
-            .foregroundStyle(inUse ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
+            .foregroundStyle(inUse ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.secondary))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
             .background {

@@ -88,7 +88,7 @@ struct CalibratePage: View {
                     // switching tabs doesn't jump.
                     Image(systemName: "headphones")
                         .font(.system(size: 72 * 0.36, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onAccent)
                         // Nothing to do, but alive: brighter and a touch bigger under the pointer, like the
                         // Start button, and a little bounce when clicked.
                         .symbolEffect(.bounce, value: headphoneTaps)
@@ -598,7 +598,7 @@ private struct StepRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(number)")
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.onAccent)
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(Theme.accent))
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
@@ -663,7 +663,7 @@ private struct IntroStep<Detail: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             Text("\(number)")
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.onAccent)
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(Theme.accent))
             VStack(alignment: .leading, spacing: 1) {

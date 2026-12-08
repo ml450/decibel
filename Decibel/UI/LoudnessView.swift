@@ -26,7 +26,7 @@ struct PanelTabs: View {
                 .mask { segment(hoverIndex ?? current, through: hoverIndex ?? current).opacity(hoverOn ? 1 : 0) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            labels(interactive: false).foregroundStyle(.white)
+            labels(interactive: false).foregroundStyle(Theme.onAccent)
                 .mask { segment(current, through: current) }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -503,7 +503,7 @@ private struct RoundButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.36, weight: .semibold))
-                .foregroundStyle(prominent ? Color.white : Color.primary)
+                .foregroundStyle(prominent ? Theme.onAccent : Color.primary)
                 .contentTransition(.symbolEffect(.replace))
                 .offset(x: symbol == "play.fill" ? size * 0.03 : 0, y: symbolOffsetY)   // optically centre the triangle
                 .frame(width: size, height: size)
