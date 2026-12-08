@@ -342,7 +342,7 @@ private struct CodeBox: View {
             case .failure(.wrongCode): wrong = true; problem(L("That code didn’t match. Check it on the other Mac."))
             case .failure(.notFound):
                 wrong = true
-                problem(L("No Mac showing a code was found. Codes work when both Macs are on the same network."))
+                problem(L("No Mac is showing that code. Check it, and that the other Mac has this page open."))
             }
         }
     }

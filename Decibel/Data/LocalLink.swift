@@ -12,7 +12,7 @@ struct LinkedMac: Codable, Equatable, Identifiable {
     var key: String   // 32 bytes, base64
 }
 
-/// Syncing with Macs on other Apple Accounts, over the local network. One Mac shows a six-digit code, the other
+/// Syncing with Macs on other Apple Accounts, over the local network or, when they're apart, through Decibel's relay. One Mac shows a six-digit code, the other
 /// types it: the two agree on a key (Curve25519), and the code proves to each that it's talking to the right
 /// Mac. From then on each sends the other its sync files (the same ones iCloud Drive carries), encrypted
 /// with that key; they land in a folder the sync engine reads like iCloud's.
@@ -20,6 +20,13 @@ struct LinkedMac: Codable, Equatable, Identifiable {
 final class LocalLink {
     static let service = "_decibel-sync._tcp"
     static let linkedKey = "syncLinkedMacs"
+    /// Decibel's relay (relay/worker.js), for Macs on different networks. Set once it's deployed.
+    nonisolated static let relayURL: URL? = nil
+
+    nonisolated static func defaultRelay() -> RelayBoxes? {
+        let url = UserDefaults.standard.string(forKey: "syncRelayURL").flatMap(URL.init(string:)) ?? relayURL
+        return url.map { HTTPRelay(base: $0) }
+    }
 
     let machine: String
     let name: String
@@ -29,6 +36,7 @@ final class LocalLink {
     let inbox: URL
     let defaults: UserDefaults
     let advertise: Bool
+    let relay: RelayBoxes?
 
     /// New files from a paired Mac are in the inbox.
     var onReceived: (() -> Void)?
@@ -52,13 +60,15 @@ final class LocalLink {
     private var sending: Set<String> = []
     private(set) var port: UInt16?
 
-    init(machine: String, name: String, outbox: URL, inbox: URL, defaults: UserDefaults = .standard, advertise: Bool = true) {
+    init(machine: String, name: String, outbox: URL, inbox: URL, defaults: UserDefaults = .standard, advertise: Bool = true,
+         relay: RelayBoxes? = LocalLink.defaultRelay()) {
         self.machine = machine
         self.name = name
         self.outbox = outbox
         self.inbox = inbox
         self.defaults = defaults
         self.advertise = advertise
+        self.relay = relay
         linked = (defaults.data(forKey: Self.linkedKey)).flatMap { try? JSONDecoder().decode([LinkedMac].self, from: $0) } ?? []
     }
 
@@ -70,6 +80,12 @@ final class LocalLink {
 
     func start() {
         guard listener == nil else { return }
+        if relay != nil {
+            relayTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pull() }
+            }
+            pull()
+        }
         let parameters = NWParameters.tcp
         parameters.includePeerToPeer = true
         do {
@@ -115,7 +131,9 @@ final class LocalLink {
         listener = nil
         browser = nil
         nearby = [:]
-        code = nil
+        relayTimer?.invalidate()
+        relayTimer = nil
+        hideCode()
     }
 
     // MARK: Pairing
@@ -130,10 +148,15 @@ final class LocalLink {
         wrongTries = 0
         codeExpires = Date().addingTimeInterval(180)
         codeKey = Curve25519.KeyAgreement.PrivateKey()
+        hostOnRelay(digits)
         return digits
     }
 
-    func hideCode() { code = nil }
+    func hideCode() {
+        code = nil
+        hostTask?.cancel()
+        hostTask = nil
+    }
 
     enum PairError: Error { case notFound, wrongCode }
 
@@ -143,7 +166,14 @@ final class LocalLink {
         var queue = candidates ?? nearby.filter { !linkedIDs.contains($0.key) }.map(\.value)
         var refused = false
         func next() {
-            guard !queue.isEmpty else { done(.failure(refused ? .wrongCode : .notFound)); return }
+            guard !queue.isEmpty else {
+                // Not here: perhaps the other Mac is somewhere else.
+                Task { [weak self] in
+                    let far = await self?.pairOnRelay(code: code)
+                    done(far ?? .failure(refused ? .wrongCode : .notFound))
+                }
+                return
+            }
             let endpoint = queue.removeFirst()
             tryPair(code: code, at: endpoint) { result in
                 switch result {
@@ -204,13 +234,23 @@ final class LocalLink {
         linked.removeAll { $0.id == mac.id }
         linked.append(mac)
         save()
-        code = nil
+        hideCode()
         sent[mac.id] = nil
+        relaySent[mac.id] = nil
         onLinked?(mac)
         push()
+        // It sends its files about now too.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pull() }
     }
 
     func forget(_ id: String) {
+        if let mac = linked.first(where: { $0.id == id }), let relay, let key = mac.symmetricKey {
+            let box = Self.fileBox(key, machine, "index")
+            Task { try? await relay.delete(box) }
+        }
+        relaySent[id] = nil
+        relayGot[id] = nil
+        relayIndexTag[id] = nil
         linked.removeAll { $0.id == id }
         save()
         try? FileManager.default.removeItem(at: inbox.appendingPathComponent(id, isDirectory: true))
@@ -225,6 +265,7 @@ final class LocalLink {
     /// Sends each paired Mac nearby what changed in this Mac's files since it last got them.
     func push(overriding endpoints: [String: NWEndpoint]? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: outbox, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        pushToRelay(files)
         for mac in linked where !sending.contains(mac.id) {
             guard let endpoint = endpoints?[mac.id] ?? nearby[mac.id],
                   let keyData = Data(base64Encoded: mac.key) else { continue }
@@ -277,7 +318,7 @@ final class LocalLink {
             guard let self, let message, message.kind == "proof" else { connection.cancel(); return }
             guard message.proof == Self.proof(key, "join", code) else {
                 self.wrongTries += 1
-                if self.wrongTries >= 5 { self.code = nil; self.onCodeGone?() }
+                if self.wrongTries >= 5 { self.codeGone() }
                 self.send(Message(kind: "refused", machine: self.machine), on: connection) { _ in connection.cancel() }
                 return
             }
@@ -303,6 +344,188 @@ final class LocalLink {
             try? data.write(to: folder.appendingPathComponent(name), options: .atomic)
         }
         onReceived?()
+    }
+
+    // MARK: Relay
+
+    private var relayTimer: Timer?
+    private var hostTask: Task<Void, Never>?
+    /// What's on the relay for each paired Mac: file name → modification date.
+    private var relaySent: [String: [String: Date]] = [:]
+    /// What's been fetched from it, from each paired Mac.
+    private var relayGot: [String: [String: Double]] = [:]
+    private var relayIndexTag: [String: String] = [:]
+    private var relayPushing = false
+    private var relayPushAgain = false
+    private var pulling = false
+    private static let fileLife = 90 * 24 * 3600
+
+    /// While a code is on screen, it's on the relay too (under its hash, with this Mac's key): a Mac anywhere
+    /// can type it.
+    private func hostOnRelay(_ code: String) {
+        hostTask?.cancel()
+        hostTask = nil
+        guard let relay, let offer = try? JSONEncoder().encode(
+            Message(kind: "key", machine: machine, name: name, publicKey: codeKey.publicKey.rawRepresentation.base64EncodedString()))
+        else { return }
+        hostTask = Task { [weak self] in
+            try? await relay.put(Self.pairBox(code, "host"), offer, ttl: 180)
+            var tag: String?
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, let self, self.code == code, Date() < self.codeExpires else { break }
+                guard case .data(let data, let newTag)? = try? await relay.get(Self.pairBox(code, "join"), etag: tag) else { continue }
+                tag = newTag
+                guard let join = try? JSONDecoder().decode(Message.self, from: data) else { continue }
+                if self.joinedOnRelay(join, code: code, relay: relay) { break }
+            }
+            try? await relay.delete(Self.pairBox(code, "host"))
+        }
+    }
+
+    /// true: done with this code (paired, or too many wrong tries).
+    private func joinedOnRelay(_ join: Message, code: String, relay: RelayBoxes) -> Bool {
+        guard join.machine != machine, let theirs = join.publicKey.flatMap({ Data(base64Encoded: $0) }),
+              let key = Self.agree(codeKey, theirs, machine, join.machine) else { return false }
+        guard join.proof == Self.proof(key, "join", code) else {
+            wrongTries += 1
+            guard wrongTries >= 5 else { return false }
+            codeGone()
+            return true
+        }
+        if let answer = try? JSONEncoder().encode(Message(kind: "paired", machine: machine, name: name,
+                                                           proof: Self.proof(key, "host", code))) {
+            Task {
+                try? await relay.put(Self.pairBox(code, "done"), answer, ttl: 180)
+                try? await relay.delete(Self.pairBox(code, "join"))
+            }
+        }
+        link(LinkedMac(id: join.machine, name: join.name ?? "Mac", key: key.withUnsafeBytes { Data($0) }.base64EncodedString()))
+        return true
+    }
+
+    private func codeGone() {
+        code = nil
+        onCodeGone?()
+    }
+
+    /// Typing a code shown on a Mac elsewhere. nil: no Mac is showing it.
+    private func pairOnRelay(code: String) async -> Result<LinkedMac, PairError>? {
+        guard let relay, case .data(let data, _)? = try? await relay.get(Self.pairBox(code, "host"), etag: nil),
+              let offer = try? JSONDecoder().decode(Message.self, from: data), offer.machine != machine,
+              let theirs = offer.publicKey.flatMap({ Data(base64Encoded: $0) }) else { return nil }
+        let mine = Curve25519.KeyAgreement.PrivateKey()
+        guard let key = Self.agree(mine, theirs, machine, offer.machine),
+              let join = try? JSONEncoder().encode(Message(kind: "proof", machine: machine, name: name,
+                                                           publicKey: mine.publicKey.rawRepresentation.base64EncodedString(),
+                                                           proof: Self.proof(key, "join", code))),
+              (try? await relay.put(Self.pairBox(code, "join"), join, ttl: 180)) != nil else { return nil }
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard case .data(let data, _)? = try? await relay.get(Self.pairBox(code, "done"), etag: nil),
+                  let answer = try? JSONDecoder().decode(Message.self, from: data),
+                  answer.machine == offer.machine, answer.proof == Self.proof(key, "host", code) else { continue }
+            try? await relay.delete(Self.pairBox(code, "done"))
+            let mac = LinkedMac(id: offer.machine, name: answer.name ?? offer.name ?? "Mac",
+                                key: key.withUnsafeBytes { Data($0) }.base64EncodedString())
+            link(mac)
+            return .success(mac)
+        }
+        return .failure(.notFound)
+    }
+
+    /// Sends what changed to the relay, for each paired Mac, then a list of everything there.
+    private func pushToRelay(_ files: [URL]) {
+        guard let relay, !linked.isEmpty else { return }
+        guard !relayPushing else { relayPushAgain = true; return }
+        var jobs: [(mac: String, uploads: [(String, Data)], index: (String, Data), dates: [String: Date])] = []
+        let json = files.filter { $0.pathExtension == "json" }
+        for mac in linked {
+            guard let key = mac.symmetricKey else { continue }
+            var uploads: [(String, Data)] = []
+            var dates: [String: Date] = [:]
+            var index: [String: Double] = [:]
+            for file in json {
+                let name = file.lastPathComponent
+                let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                index[name] = date.timeIntervalSince1970
+                guard relaySent[mac.id]?[name] != date else { continue }
+                guard let data = try? Data(contentsOf: file), let box = Self.seal(data, key) else { continue }
+                uploads.append((Self.fileBox(key, machine, "file|\(name)"), box))
+                dates[name] = date
+            }
+            guard !uploads.isEmpty, let list = try? JSONEncoder().encode(index), let box = Self.seal(list, key) else { continue }
+            jobs.append((mac.id, uploads, (Self.fileBox(key, machine, "index"), box), dates))
+        }
+        guard !jobs.isEmpty else { return }
+        relayPushing = true
+        Task { [weak self] in
+            for job in jobs {
+                do {
+                    for (id, box) in job.uploads { try await relay.put(id, box, ttl: Self.fileLife) }
+                    try await relay.put(job.index.0, job.index.1, ttl: Self.fileLife)
+                    self?.relaySent[job.mac, default: [:]].merge(job.dates) { $1 }
+                } catch {
+                    linkLog.error("Relay upload failed: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            guard let self else { return }
+            self.relayPushing = false
+            if self.relayPushAgain {
+                self.relayPushAgain = false
+                self.push()
+            }
+        }
+    }
+
+    /// Fetches from the relay what each paired Mac changed since last time.
+    func pull(done: (() -> Void)? = nil) {
+        guard let relay, !pulling, !linked.isEmpty else { done?(); return }
+        pulling = true
+        let macs = linked
+        Task { [weak self] in
+            var any = false
+            for mac in macs {
+                guard let self, let key = mac.symmetricKey,
+                      case .data(let data, let tag)? = try? await relay.get(Self.fileBox(key, mac.id, "index"), etag: self.relayIndexTag[mac.id]),
+                      let list = Self.open(data, key), let index = try? JSONDecoder().decode([String: Double].self, from: list)
+                else { continue }
+                let folder = self.inbox.appendingPathComponent(mac.id, isDirectory: true)
+                var complete = true
+                for (name, date) in index where self.relayGot[mac.id]?[name] != date {
+                    guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json") else { continue }
+                    guard case .data(let box, _)? = try? await relay.get(Self.fileBox(key, mac.id, "file|\(name)"), etag: nil),
+                          let plain = Self.open(box, key), self.linked.contains(where: { $0.id == mac.id }) else { complete = false; continue }
+                    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    guard (try? plain.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil else { complete = false; continue }
+                    self.relayGot[mac.id, default: [:]][name] = date
+                    any = true
+                }
+                if complete { self.relayIndexTag[mac.id] = tag }
+            }
+            self?.pulling = false
+            if any { self?.onReceived?() }
+            done?()
+        }
+    }
+
+    private static func pairBox(_ code: String, _ role: String) -> String {
+        SHA256.hash(data: Data("Decibel pair|\(code)|\(role)".utf8)).hex
+    }
+
+    /// A box only the two paired Macs can name: what `sender` keeps there.
+    private static func fileBox(_ key: SymmetricKey, _ sender: String, _ what: String) -> String {
+        Data(HMAC<SHA256>.authenticationCode(for: Data("\(sender)|\(what)".utf8), using: key)).hex
+    }
+
+    private static func seal(_ data: Data, _ key: SymmetricKey) -> Data? {
+        guard let packed = try? (data as NSData).compressed(using: .zlib) as Data else { return nil }
+        return try? ChaChaPoly.seal(packed, using: key).combined
+    }
+
+    private static func open(_ data: Data, _ key: SymmetricKey) -> Data? {
+        guard let box = try? ChaChaPoly.SealedBox(combined: data), let packed = try? ChaChaPoly.open(box, using: key) else { return nil }
+        return try? (packed as NSData).decompressed(using: .zlib) as Data
     }
 
     // MARK: Wire
@@ -340,4 +563,12 @@ final class LocalLink {
             }
         }
     }
+}
+
+extension LinkedMac {
+    var symmetricKey: SymmetricKey? { Data(base64Encoded: key).map { SymmetricKey(data: $0) } }
+}
+
+extension Sequence where Element == UInt8 {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
 }

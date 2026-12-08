@@ -355,9 +355,9 @@ enum SelfTest {
 
                 // Pairing with a code over the network (here, this Mac to itself), then files go across.
                 let la = LocalLink(machine: "mac-a", name: "A", outbox: root.appendingPathComponent("outA"),
-                                   inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false)
+                                   inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false, relay: nil)
                 let lb = LocalLink(machine: "mac-b", name: "B", outbox: root.appendingPathComponent("outB"),
-                                   inbox: root.appendingPathComponent("inB"), defaults: db, advertise: false)
+                                   inbox: root.appendingPathComponent("inB"), defaults: db, advertise: false, relay: nil)
                 la.start(); lb.start()
                 func wait(_ until: () -> Bool) {
                     let deadline = Date().addingTimeInterval(5)
@@ -391,6 +391,45 @@ enum SelfTest {
                     check("pairing with a code", false, "no listener")
                 }
                 la.stop(); lb.stop()
+
+                // The same between Macs on different networks, through the relay (here, one in memory).
+                let dr = UserDefaults(suiteName: suites[0] + "r")!, ds = UserDefaults(suiteName: suites[0] + "s")!
+                defer { [suites[0] + "r", suites[0] + "s"].forEach { UserDefaults.standard.removePersistentDomain(forName: $0) } }
+                // DECIBEL_RELAY=<url>: through a real one instead (relay/: npm run dev).
+                let relay: RelayBoxes = ProcessInfo.processInfo.environment["DECIBEL_RELAY"]
+                    .flatMap(URL.init(string:)).map { HTTPRelay(base: $0) } ?? MemoryRelay()
+                let lr = LocalLink(machine: "mac-r", name: "R", outbox: root.appendingPathComponent("outR"),
+                                   inbox: root.appendingPathComponent("inR"), defaults: dr, advertise: false, relay: relay)
+                let ls = LocalLink(machine: "mac-s", name: "S", outbox: root.appendingPathComponent("outS"),
+                                   inbox: root.appendingPathComponent("inS"), defaults: ds, advertise: false, relay: relay)
+                func waitLong(_ until: () -> Bool) {
+                    let deadline = Date().addingTimeInterval(12)
+                    while !until() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+                }
+                let farCode = lr.showCode()
+                var farWrong: Result<LinkedMac, LocalLink.PairError>?
+                ls.pair(code: farCode == "000000" ? "111111" : "000000", candidates: []) { farWrong = $0 }
+                waitLong { farWrong != nil }
+                var farRight: Result<LinkedMac, LocalLink.PairError>?
+                ls.pair(code: farCode, candidates: []) { farRight = $0 }
+                waitLong { farRight != nil && lr.linked.count == 1 }
+                var farNotFound = false, farPaired = false
+                if case .failure(.notFound) = farWrong { farNotFound = true }
+                if case .success = farRight { farPaired = true }
+                let farKeys = lr.linked.first?.key != nil && lr.linked.first?.key == ls.linked.first?.key
+                check("pairing with a code, apart", farNotFound && farPaired && farKeys && ls.linked.first?.name == "R",
+                      "wrong: \(String(describing: farWrong)), right: \(String(describing: farRight)), same key: \(farKeys)")
+                try FileManager.default.createDirectory(at: root.appendingPathComponent("outR"), withIntermediateDirectories: true)
+                let big = Data(("{\"minutes\":[" + Array(repeating: "60", count: 50_000).joined(separator: ",") + "]}").utf8)
+                try big.write(to: root.appendingPathComponent("outR/minutes-2026-12.json"))
+                lr.push()
+                let farFile = root.appendingPathComponent("inS/mac-r/minutes-2026-12.json")
+                waitLong {
+                    if !FileManager.default.fileExists(atPath: farFile.path) { ls.pull() }
+                    return FileManager.default.fileExists(atPath: farFile.path)
+                }
+                check("paired Macs apart send their files, encrypted", (try? Data(contentsOf: farFile)) == big, "")
+                lr.stop(); ls.stop()
             } catch {
                 check("sync", false, error.localizedDescription)
             }

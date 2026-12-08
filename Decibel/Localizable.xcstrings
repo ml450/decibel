@@ -1282,12 +1282,12 @@
         }
       }
     },
-    "No Mac showing a code was found. Codes work when both Macs are on the same network.": {
+    "No Mac is showing that code. Check it, and that the other Mac has this page open.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fant ingen Mac som viser en kode. Koder virker når begge Mac-ene er på samme nettverk."
+            "value": "Ingen Mac viser den koden. Sjekk den, og at den andre Mac-en har denne siden åpen."
           }
         }
       }
