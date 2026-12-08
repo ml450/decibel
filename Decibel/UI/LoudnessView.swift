@@ -622,14 +622,14 @@ private struct TargetValue: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                // In the top row: both words alike, grey and regular like the icons beside it, white under the
+                // In the top row: both words alike, medium like the "LUFS" under the big number, grey at rest, white under the
                 // pointer and while dragging.
                 Text(LoudnessTarget.format(dragged ?? model.targetLUFS))
-                    .font(.system(size: size, weight: compact ? .regular : .semibold))
+                    .font(.system(size: size, weight: compact ? .medium : .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(lit ? .primary : .secondary)
-                Text("LUFS").font(.system(size: size)).foregroundStyle(compact && lit ? .primary : .secondary)
+                Text("LUFS").font(.system(size: size, weight: compact ? .medium : .regular)).foregroundStyle(compact && lit ? .primary : .secondary)
             }
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
@@ -643,7 +643,7 @@ private struct TargetValue: View {
                                   // As thin as the icons' strokes: thicker, the same grey read brighter.
                                   lineWidth: compact ? 1.1 : 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
-                    .animation(.easeOut(duration: 0.12), value: hovering)
+                    .animation(.smooth(duration: 0.3), value: hovering)
             }
             .contentShape(RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous))
             .onHover { inside in
@@ -654,7 +654,7 @@ private struct TargetValue: View {
             .gesture(drag)
             .simultaneousGesture(TapGesture().onEnded { if locked { refusal.play() } })
             .animation(.smooth(duration: 0.2), value: active)
-            .animation(.easeOut(duration: 0.12), value: lit)
+            .animation(.smooth(duration: 0.3), value: lit)
             .accessibilityElement()
             .accessibilityLabel("Target")
             .accessibilityValue(model.loudnessTarget.value)

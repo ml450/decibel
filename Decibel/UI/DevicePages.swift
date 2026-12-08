@@ -280,7 +280,7 @@ struct IconButton: ButtonStyle {
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed || active)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.12), value: hovering)
+                .animation(.smooth(duration: 0.3), value: hovering)
         }
     }
 }
