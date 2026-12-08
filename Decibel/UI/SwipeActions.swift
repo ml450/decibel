@@ -186,7 +186,8 @@ private struct SwipeActionButton: View {
     private var appear: Double { min(max(Double(width - 14) / 36, 0), 1) }
 
     var body: some View {
-        let lit = hovering && interactive && armed
+        // Only once it has come to rest open, so passing under the pointer mid-swipe doesn't light it.
+        let lit = hovering && interactive && armed && abs(width - Swipeable<Int>.reveal) < 2
         Button(action: perform) {
             ZStack {
                 if let color {
@@ -195,7 +196,8 @@ private struct SwipeActionButton: View {
                         .brightness(lit ? 0.08 : 0)
                 }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(armed ? (color == nil ? Color.primary : .white) : Color.secondary)
+                    // A lone icon stays grey (white only under the pointer); on a coloured box it's white.
+                    .foregroundStyle(color == nil ? (lit ? Color.primary : .secondary) : armed ? .white : .secondary)
                     // Grows in with the swipe rather than popping in at a set width.
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     .fixedSize()
