@@ -22,6 +22,7 @@ final class StatusItemController {
     /// While Loudness measures: the integrated value ("−12.7"), left of the level.
     private let lufsLabel = PassthroughLabel(labelWithString: "")
     private var lufsShown = false
+    private var frameObserver: NSObjectProtocol?
     private let lufsGap: CGFloat = 5
     /// A beta has a small β after the ear, so it's plain which one is running.
     private static let isBeta = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").contains("beta")
@@ -49,6 +50,18 @@ final class StatusItemController {
         label.alignment = .right                            // the number always hugs the ear
         label.autoresizingMask = [.minXMargin]              // stays next to the ear as the item widens
         button.addSubview(label)
+
+        // The button takes a new width a moment after the item does: re-anchor the panel (and the
+        // numbers) once it has, so the arrow points at the ear.
+        button.postsFrameChangedNotifications = true
+        frameObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification,
+                                                               object: button, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.tween == nil { self.layoutLabel(offset: self.slide * (1 - self.revealed)) }
+                self.onResize?()
+            }
+        }
 
         lufsLabel.alphaValue = 0
         lufsLabel.alignment = .right
