@@ -512,16 +512,6 @@
         }
       }
     },
-    "Controls": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontroller"
-          }
-        }
-      }
-    },
     "Copied": {
       "localizations": {
         "nb": {
@@ -1648,6 +1638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trykk play, eller slipp en fil"
+          }
+        }
+      }
+    },
+    "Preferences": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valg"
           }
         }
       }

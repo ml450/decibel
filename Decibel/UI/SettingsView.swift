@@ -44,7 +44,7 @@ struct SettingsPage: View {
                 }
 
                 // Opening the panel, and what it speaks and plays.
-                section("Controls") {
+                section("Preferences") {
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
                             if let combo { model.openCombo = combo }
