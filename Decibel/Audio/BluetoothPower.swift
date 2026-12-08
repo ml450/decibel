@@ -36,16 +36,21 @@ enum BluetoothPower {
             defer { IOObjectRelease(iterator) }
             while case let service = IOIteratorNext(iterator), service != 0 {
                 defer { IOObjectRelease(service) }
+                // On the device, or failing that on what it hangs from (some keyboards keep it there).
                 func property(_ key: String) -> Any? {
-                    IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+                    IORegistryEntrySearchCFProperty(service, kIOServicePlane, key as CFString, kCFAllocatorDefault,
+                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
                 }
                 guard let transport = property("Transport") as? String,
                       transport.localizedCaseInsensitiveContains("Bluetooth") else { continue }
-                let pairs = property("DeviceUsagePairs") as? [[String: Int]] ?? []
-                // Generic desktop pointer, mouse or keyboard; or a digitizer (trackpad).
-                let isInput = pairs.contains { pair in
+                var usages = property("DeviceUsagePairs") as? [[String: Int]] ?? []
+                if let page = property("PrimaryUsagePage") as? Int, let usage = property("PrimaryUsage") as? Int {
+                    usages.append(["DeviceUsagePage": page, "DeviceUsage": usage])
+                }
+                // Generic desktop pointer, mouse, keyboard or keypad; the keyboard page; or a digitizer (trackpad).
+                let isInput = usages.contains { pair in
                     let page = pair["DeviceUsagePage"], usage = pair["DeviceUsage"]
-                    return (page == 1 && [1, 2, 6].contains(usage)) || page == 13
+                    return (page == 1 && [1, 2, 6, 7].contains(usage)) || page == 7 || page == 13
                 }
                 guard isInput else { continue }
                 let name = property("Product") as? String ?? L("A Bluetooth device")
