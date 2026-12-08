@@ -502,16 +502,6 @@
         }
       }
     },
-    "Copied": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiert"
-          }
-        }
-      }
-    },
     "Copy": {
       "localizations": {
         "nb": {
@@ -722,16 +712,6 @@
         }
       }
     },
-    "Done": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ferdig"
-          }
-        }
-      }
-    },
     "Drop to measure": {
       "localizations": {
         "nb": {
@@ -758,16 +738,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidligere lytting"
-          }
-        }
-      }
-    },
-    "Enter Code": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skriv inn kode"
           }
         }
       }
@@ -1172,12 +1142,12 @@
         }
       }
     },
-    "Macs on your Apple Account find each other through iCloud. Others pair with a code.": {
+    "Macs": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac-er på Apple-kontoen din finner hverandre gjennom iCloud. Andre pares med en kode."
+            "value": "Mac-er"
           }
         }
       }
@@ -1308,16 +1278,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nyeste endring vinner"
-          }
-        }
-      }
-    },
-    "No Mac showing a code was found on this network.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fant ingen Mac som viser en kode på dette nettverket."
           }
         }
       }
@@ -1542,6 +1502,16 @@
         }
       }
     },
+    "Other Mac’s code": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koden til den andre Mac-en"
+          }
+        }
+      }
+    },
     "Other…": {
       "localizations": {
         "nb": {
@@ -1552,12 +1522,12 @@
         }
       }
     },
-    "Pair with a code. With iCloud Drive on, Macs on your Apple Account find each other too.": {
+    "Pair with a Code": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par med en kode. Med iCloud Drive på finner Mac-er på Apple-kontoen din også hverandre."
+            "value": "Par med kode"
           }
         }
       }
@@ -1962,16 +1932,6 @@
         }
       }
     },
-    "Show Code": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis kode"
-          }
-        }
-      }
-    },
     "Show level in menu bar": {
       "localizations": {
         "nb": {
@@ -2052,6 +2012,16 @@
         }
       }
     },
+    "Start From": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start fra"
+          }
+        }
+      }
+    },
     "Start Syncing": {
       "localizations": {
         "nb": {
@@ -2068,16 +2038,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start måling"
-          }
-        }
-      }
-    },
-    "Start with the settings and calibration of": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start med innstillingene og kalibreringen til"
           }
         }
       }
@@ -2152,16 +2112,6 @@
         }
       }
     },
-    "Synced %@": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synket %@"
-          }
-        }
-      }
-    },
     "Tap a key": {
       "localizations": {
         "nb": {
@@ -2192,32 +2142,12 @@
         }
       }
     },
-    "That's not the code. Try again.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det er ikke koden. Prøv igjen."
-          }
-        }
-      }
-    },
     "The changes you made %@ are saved and in use.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Endringene du gjorde %@ er lagret og i bruk."
-          }
-        }
-      }
-    },
-    "The code on the other Mac.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koden på den andre Mac-en."
           }
         }
       }
@@ -2392,16 +2322,6 @@
         }
       }
     },
-    "Type this code on the other Mac.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skriv inn denne koden på den andre Mac-en."
-          }
-        }
-      }
-    },
     "Undo": {
       "localizations": {
         "nb": {
@@ -2572,12 +2492,12 @@
         }
       }
     },
-    "Waiting for it on this network": {
+    "Waiting": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Venter på den på dette nettverket"
+            "value": "Venter"
           }
         }
       }

@@ -86,6 +86,9 @@ struct PanelView: View {
             case .settings:
                 SettingsPage()
                     .transition(Self.pageTransition)
+            case .sync:
+                SyncPage()
+                    .transition(Self.pageTransition)
             case .loudnessHistory:
                 LoudnessHistoryPage()
                     .transition(Self.pageTransition)
@@ -1368,6 +1371,7 @@ private struct SettingsGear: View {
             withAnimation(.easeOut(duration: 0.3)) { turn += 90 }
             // On Settings it takes you back, like the back arrow.
             if model.page == .settings { model.goBack(); return }
+            if model.page == .sync { model.page = .settings; return }
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
         } label: {
@@ -1378,7 +1382,7 @@ private struct SettingsGear: View {
                 .contentShape(Rectangle())
         }
         // Like every icon: grey, white under the pointer, the accent pressed (and while Settings is open).
-        .buttonStyle(IconButton(active: model.page == .settings))
+        .buttonStyle(IconButton(active: model.page == .settings || model.page == .sync))
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityLabel("Settings")
     }

@@ -10,7 +10,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
+    case home, loudness, settings, sync, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
 }
 
 enum CaptureState: Equatable {
@@ -131,6 +131,7 @@ final class AppModel {
     func goBack() {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
+        if page == .sync { page = .settings; return }
         page = backPage
         backPage = .home
     }
@@ -1237,6 +1238,12 @@ final class AppModel {
         }
         firstListeningLoaded = false
         reloadStats()
+    }
+
+    /// `--snapshot … --page sync`: a code and another Mac found.
+    func demoSync() {
+        pairingCode = "482913"
+        syncPeers = [SyncPeer(id: "demo", name: "Mac Studio", seen: Date())]
     }
 
     /// Shows a code for another Mac to type (three minutes).

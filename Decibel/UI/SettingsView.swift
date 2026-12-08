@@ -5,8 +5,6 @@ import Carbon.HIToolbox
 /// Everything that used to live in the gear menu, plus the accent colour.
 struct SettingsPage: View {
     @Environment(AppModel.self) private var model
-    /// The sync window over the page: after turning sync on, or from the row's arrow.
-    @State private var showSync = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("sync")
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,15 +22,14 @@ struct SettingsPage: View {
                     row("Sync with Other Macs") {
                         HStack(spacing: 10) {
                             if model.syncEnabled {
-                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { showSync = true } }
+                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { model.page = .sync } }
                                     .transition(.opacity)
                             }
                             Toggle(L("Sync with Other Macs"), isOn: Binding(get: { model.syncEnabled }, set: { on in
                                 if !on && !confirmSyncOff() { return }
-                                withAnimation(.smooth(duration: 0.3)) {
-                                    model.syncEnabled = on
-                                    showSync = on   // on: what's next comes up at once
-                                }
+                                withAnimation(.smooth(duration: 0.3)) { model.syncEnabled = on }
+                                // On: its page, with this Mac's code, at once.
+                                if on { withAnimation(.smooth(duration: 0.3)) { model.page = .sync } }
                             }))
                             .labelsHidden().toggleStyle(PanelSwitchStyle())
                         }
@@ -87,12 +84,6 @@ struct SettingsPage: View {
                 }
             }
             .padding(12)
-        }
-        .overlay {
-            if showSync {
-                SyncSheet { withAnimation(.smooth(duration: 0.3)) { showSync = false } }
-                    .transition(.opacity)
-            }
         }
     }
 
