@@ -628,9 +628,12 @@ private struct TargetValue: View {
                     .font(.system(size: size, weight: compact ? .medium : .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(lit ? .primary : .secondary)
-                Text("LUFS").font(.system(size: size, weight: compact ? .medium : .regular)).foregroundStyle(compact && lit ? .primary : .secondary)
+                    .foregroundStyle(compact ? .primary : lit ? .primary : .secondary)
+                Text("LUFS").font(.system(size: size, weight: compact ? .medium : .regular))
+                    .foregroundStyle(compact ? .primary : .secondary)
             }
+            // In the top row, grey to white as a fade of one white, like the icons.
+            .opacity(compact && !lit ? 0.6 : 1)
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
             .padding(.horizontal, compact ? 8 : 14)

@@ -275,8 +275,10 @@ struct IconButton: ButtonStyle {
         @State private var hovering = false
 
         var body: some View {
+            // Grey to white as a fade of one white, not a swap between two label colours: that steps.
             configuration.label
-                .foregroundStyle(configuration.isPressed || active ? Theme.accent : hovering ? Color.primary : Color.secondary)
+                .foregroundStyle(configuration.isPressed || active ? Theme.accent : Color.primary)
+                .opacity(configuration.isPressed || active || hovering ? 1 : 0.6)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed || active)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }

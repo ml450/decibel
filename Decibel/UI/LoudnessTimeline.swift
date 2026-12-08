@@ -26,9 +26,13 @@ struct LoudnessTimeline: View {
     private static let maxZoom: CGFloat = 16
 
     var body: some View {
+        // Drawn through an animatable stand-in, so a zoom glides there instead of jumping.
+        AnimatedViewport(view: Viewport(zoom: zoom, x0: x0, y0: y0)) { content($0) }
+    }
+
+    private func content(_ view: Viewport) -> some View {
         let scale = Scale(curve: curve, target: target)
-        let view = Viewport(zoom: zoom, x0: x0, y0: y0)
-        VStack(spacing: 4) {
+        return VStack(spacing: 4) {
             HStack(spacing: 2) {
                 if let expanded, let onExpand {
                     zoomButton(expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
@@ -151,6 +155,25 @@ struct LoudnessTimeline: View {
 
         func x(_ fraction: CGFloat, _ size: CGSize) -> CGFloat { (fraction - x0) * zoom * size.width }
         func y(_ fraction: Double, _ size: CGSize) -> CGFloat { (CGFloat(fraction) - y0) * zoom * size.height }
+    }
+
+    /// Hands its content the viewport part of the way through an animation. It moves in log zoom and about
+    /// the centre, so zooming in or out glides evenly and stays centred where it was.
+    private struct AnimatedViewport<Content: View>: View, Animatable {
+        var view: Viewport
+        let content: (Viewport) -> Content
+
+        var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+            get {
+                AnimatablePair(Foundation.log(view.zoom), AnimatablePair(view.x0 + 0.5 / view.zoom, view.y0 + 0.5 / view.zoom))
+            }
+            set {
+                let z = exp(newValue.first)
+                view = Viewport(zoom: z, x0: newValue.second.first - 0.5 / z, y0: newValue.second.second - 0.5 / z)
+            }
+        }
+
+        var body: some View { content(view) }
     }
 
     private func zoomButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
