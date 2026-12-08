@@ -437,8 +437,12 @@ private struct RoundButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .offset(x: symbol == "play.fill" ? size * 0.03 : 0, y: symbolOffsetY)   // optically centre the triangle
                 .frame(width: size, height: size)
-                .background(Circle().fill(prominent ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.secondary.opacity(0.15))))
-                .brightness(hovering ? 0.06 : 0)
+                // Under the pointer: the grey ones a step lighter (like the boxes), the blue one brighter.
+                .background(Circle().fill(prominent ? AnyShapeStyle(Theme.accent)
+                                                    : AnyShapeStyle(Color.secondary.opacity(hovering ? 0.28 : 0.15))))
+                .brightness(prominent && hovering ? 0.08 : 0)
+                .scaleEffect(hovering ? 1.04 : 1)
+                .animation(.easeOut(duration: 0.15), value: hovering)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
