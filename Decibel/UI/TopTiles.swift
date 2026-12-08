@@ -6,7 +6,7 @@ import SwiftUI
 /// Takes the place of the device icon in both the tile and the wide header.
 struct LiveLevel: View {
     @Environment(AppModel.self) private var model
-    /// Over the number it gets nervous: it shakes a little and loses its colour, like a bar about to be
+    /// Over the number it gets nervous: it shakes a little, like a bar about to be
     /// deleted, only it's afraid of being muted. A click mutes (it reads 0 dB), and a click on that turns
     /// the sound back on.
     @State private var hovering = false
@@ -20,8 +20,6 @@ struct LiveLevel: View {
     private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot && !showsSilent }
     private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted || unmuting) }
-    /// Muted, the shake is eagerness rather than fear: it turns green, ready to become a number again.
-    private var eager: Bool { nervous && (model.volume.muted || unmuting) }
 
     var body: some View {
         TimelineView(.animation(paused: !nervous)) { timeline in
@@ -61,11 +59,8 @@ struct LiveLevel: View {
         return HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(Format.db(spl))
                 .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(eager ? Theme.levelColor(0)
-                                 : nervous ? Color(nsColor: .tertiaryLabelColor)
-                                 : model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
+                .foregroundStyle(model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
                 .contentTransition(.numericText())
-                .animation(.easeOut(duration: 0.2), value: nervous)
             Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
         }
         .animation(.snappy, value: Int(spl))
