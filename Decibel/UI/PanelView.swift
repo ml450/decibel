@@ -181,6 +181,10 @@ private struct HomePage: View {
     @State private var dragStartY: CGFloat = 0
     @State private var dragY: CGFloat = 0
     @State private var frames: [HomeCard: CGRect] = [:]
+    @State private var pressing: HomeCard?
+    @State private var pressSpoiled = false
+    @State private var pressTimer: Task<Void, Never>?
+    @State private var lastY: CGFloat = 0
 
     private static let space = "homeCards"
 
@@ -199,7 +203,9 @@ private struct HomePage: View {
                     .zIndex(lifted ? 1 : 0)
                     // The one in the hand follows it exactly; only the others glide out of its way.
                     .transaction(value: order) { if dragging == card { $0.animation = nil } }
-                    .gesture(reorder(card))
+                    // Reaches into the gaps around it, and between the two tiles, so they can be held too.
+                    .contentShape(Rectangle().inset(by: -4))
+                    .simultaneousGesture(reorder(card))
             }
         }
         .coordinateSpace(name: Self.space)
@@ -227,21 +233,38 @@ private struct HomePage: View {
         }
     }
 
+    /// Pressed down along a card's edge (its margin, or the gap around it and between the two tiles), held
+    /// still for a moment, then dragged. Inside the card everything works as before.
     private func reorder(_ card: HomeCard) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.3)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if dragging != card {
-                    dragStartY = frames[card]?.minY ?? 0
-                    dragY = 0
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                    withAnimation(.smooth(duration: 0.2)) { dragging = card }
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onChanged { g in
+                lastY = g.translation.height
+                if dragging == card {
+                    dragY = g.translation.height
+                    moveIfPast(card)
+                    return
                 }
-                dragY = drag?.translation.height ?? 0
-                moveIfPast(card)
+                guard dragging == nil else { return }
+                if pressing == nil, !pressSpoiled {
+                    guard let f = frames[card], nearEdge(card, g.startLocation, in: f) else { pressSpoiled = true; return }
+                    pressing = card
+                    pressTimer?.cancel()
+                    pressTimer = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(0.3))
+                        guard !Task.isCancelled, pressing == card else { return }
+                        lift(card)
+                    }
+                } else if pressing == card, hypot(g.translation.width, g.translation.height) > 5 {
+                    // Moved before it was picked up: not a hold.
+                    pressTimer?.cancel()
+                    pressing = nil
+                    pressSpoiled = true
+                }
             }
             .onEnded { _ in
+                pressTimer?.cancel()
+                pressing = nil
+                pressSpoiled = false
                 guard dragging != nil else { return }
                 withAnimation(.smooth(duration: 0.3)) {
                     dragging = nil
@@ -249,6 +272,20 @@ private struct HomePage: View {
                 }
                 if !model.isSnapshot { HomeCard.save(order) }
             }
+    }
+
+    private func lift(_ card: HomeCard) {
+        dragStartY = frames[card]?.minY ?? 0
+        dragY = lastY
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        withAnimation(.smooth(duration: 0.2)) { dragging = card }
+    }
+
+    /// Within 14 pt of the card's edge (or, for the tiles, of the gap between them).
+    private func nearEdge(_ card: HomeCard, _ p: CGPoint, in f: CGRect) -> Bool {
+        let x = p.x - f.minX, y = p.y - f.minY, m: CGFloat = 14
+        if x < m || y < m || x > f.width - m || y > f.height - m { return true }
+        return card == .tiles && abs(x - f.width / 2) < 4 + m
     }
 
     /// Past the middle of the card above or below: they trade places.
