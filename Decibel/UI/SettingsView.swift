@@ -405,17 +405,17 @@ private struct ShortcutField: View {
     }
 }
 
-/// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
+/// English or Norsk (shown as 🇺🇸 and 🇳🇴), as a menu like the others. Picking the other one restarts Decibel in it.
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero
 
-    /// Each language in its own words.
-    private static let choices = [("en", "English"), ("nb", "Norsk")]
+    /// Each language as its flag (the names stay for VoiceOver).
+    private static let choices = [("en", "🇺🇸", "English"), ("nb", "🇳🇴", "Norsk")]
 
     var body: some View {
         Button { show() } label: {
-            PillLabel(title: Self.choices.first { $0.0 == model.language }?.1 ?? "English")
+            PillLabel(title: Self.choices.first { $0.0 == model.language }?.1 ?? "🇺🇸")
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -424,12 +424,14 @@ private struct LanguagePicker: View {
                 .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
         })
         .accessibilityLabel(L("Language"))
+        .accessibilityValue(Self.choices.first { $0.0 == model.language }?.2 ?? "English")
     }
 
     private func show() {
         let menu = NSMenu()
-        for (code, name) in Self.choices {
-            let item = ClosureMenuItem(name) { model.setLanguage(code) }
+        for (code, flag, name) in Self.choices {
+            let item = ClosureMenuItem(flag) { model.setLanguage(code) }
+            item.setAccessibilityLabel(name)
             item.state = model.language == code ? .on : .off
             menu.addItem(item)
         }
