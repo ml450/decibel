@@ -239,6 +239,74 @@ enum SelfTest {
             check("storage", false, error.localizedDescription)
         }
 
+        // 6. Syncing between two Macs, through a shared folder (iCloud Drive in real use).
+        MainActor.assumeIsolated {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("DecibelSyncTest-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let suites = ["DecibelSyncA-\(UUID().uuidString)", "DecibelSyncB-\(UUID().uuidString)"]
+            guard let da = UserDefaults(suiteName: suites[0]), let db = UserDefaults(suiteName: suites[1]) else { return }
+            defer { suites.forEach { UserDefaults.standard.removePersistentDomain(forName: $0) } }
+            do {
+                let a = try DecibelStore(directory: root.appendingPathComponent("a"))
+                let b = try DecibelStore(directory: root.appendingPathComponent("b"))
+                let shared = root.appendingPathComponent("iCloud")
+                da.set(1000.0, forKey: "syncSince")
+                db.set(2000.0, forKey: "syncSince")   // B joined later
+                da.set("pink", forKey: "accent")
+                db.set("blue", forKey: "accent")
+                let now = Int64(Date().timeIntervalSince1970) / 60 * 60 - 600
+                var minutesA: [DecibelStore.MinuteKey: LevelAccumulator] = [:]
+                for _ in 0..<60 { minutesA[.init(minute: now, uid: "headphones"), default: .init()].add(db: 80) }
+                try a.add(minutesA)
+                var minutesB: [DecibelStore.MinuteKey: LevelAccumulator] = [:]
+                for _ in 0..<30 { minutesB[.init(minute: now + 60, uid: "headphones"), default: .init()].add(db: 80) }
+                try b.add(minutesB)
+                // Calibrated on A; B only made its automatic profile.
+                var phones = DeviceProfile.automatic(for: OutputDevice(id: 0, uid: "headphones", name: "Phones", transport: .bluetooth))
+                try b.save(phones, byUser: false)
+                phones.offset = 91.5
+                phones.calibrated = true
+                try a.save(phones)
+                let entry = LoudnessEntry(started: Date(), title: "Mix", source: nil, integrated: -14, truePeak: -1,
+                                          range: 6, seconds: 60, target: -14)
+                let entryID = try a.save(entry)
+
+                let ea = SyncEngine(store: a, defaults: da, folder: shared, name: "A")
+                let eb = SyncEngine(store: b, defaults: db, folder: shared, name: "B")
+                ea.sync(); eb.sync(); ea.sync()
+                let both = try a.summary(for: .week).seconds == 90 && b.summary(for: .week).seconds == 90
+                check("sync: listening on both Macs counts on each", both, "")
+                let p = try b.devices().first { $0.uid == "headphones" }
+                check("sync: a calibration wins over an automatic profile", p?.offset == 91.5 && p?.calibrated == true,
+                      "\(p?.offset ?? 0)")
+                check("sync: settings of the Mac that synced first", db.string(forKey: "accent") == "pink"
+                      && da.string(forKey: "accent") == "pink", db.string(forKey: "accent") ?? "none")
+                check("sync: loudness measurements", try b.loudnessHistory().count == 1, "")
+
+                // Changed on B later: A follows. Deleted on A: gone on B.
+                db.set("green", forKey: "accent")
+                try a.deleteLoudness(id: entryID)
+                eb.sync(); ea.sync(); eb.sync()
+                check("sync: the latest change wins", da.string(forKey: "accent") == "green", da.string(forKey: "accent") ?? "none")
+                check("sync: deletions", try b.loudnessHistory().isEmpty && a.loudnessHistory().isEmpty, "")
+                // Nothing changed: nothing written again, no back-and-forth.
+                let before = try FileManager.default.contentsOfDirectory(atPath: shared.path).flatMap { mac in
+                    try FileManager.default.contentsOfDirectory(at: shared.appendingPathComponent(mac),
+                                                                includingPropertiesForKeys: [.contentModificationDateKey])
+                        .map { ($0.path, try $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) }
+                }
+                ea.sync(); eb.sync(); ea.sync()
+                let after = try FileManager.default.contentsOfDirectory(atPath: shared.path).flatMap { mac in
+                    try FileManager.default.contentsOfDirectory(at: shared.appendingPathComponent(mac),
+                                                                includingPropertiesForKeys: [.contentModificationDateKey])
+                        .map { ($0.path, try $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) }
+                }
+                check("sync: settles", before.map(\.0) == after.map(\.0) && before.map(\.1) == after.map(\.1), "")
+            } catch {
+                check("sync", false, error.localizedDescription)
+            }
+        }
+
         // A default offset set for one device is that device's only.
         let defaults = OffsetDefaults.shared, kept = defaults.persists
         defaults.persists = false

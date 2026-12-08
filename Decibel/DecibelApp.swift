@@ -220,6 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateStatusItem()
 
         model.start()
+        model.updateSync()
         model.doubleControl.onDoubleTap = { [weak self] in
             guard let self, !self.model.recordingShortcut else { return }
             self.togglePanel()
@@ -268,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        model?.flush()
+        model?.syncNow()
     }
 
     /// Launching the app again (Spotlight, Finder, Dock) opens the panel.

@@ -592,6 +592,16 @@
         }
       }
     },
+    "Decibel syncs through iCloud Drive. Turn it on in System Settings, under your Apple Account, then try again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel synker via iCloud Drive. Slå det på i Systeminnstillinger under Apple-kontoen din, og prøv igjen."
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "nb": {
@@ -1832,6 +1842,16 @@
         }
       }
     },
+    "Sync with iCloud": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synk med iCloud"
+          }
+        }
+      }
+    },
     "Tap a key": {
       "localizations": {
         "nb": {
@@ -1968,6 +1988,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Slå av Bluetooth?"
+          }
+        }
+      }
+    },
+    "Turn on iCloud Drive": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå på iCloud Drive"
           }
         }
       }

@@ -1,0 +1,257 @@
+import Foundation
+
+/// Settings saved as JSON are written with sorted keys, so the same value is always the same bytes
+/// (otherwise two synced Macs would keep taking each other's "changes").
+extension JSONEncoder {
+    static var stable: JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = .sortedKeys
+        return e
+    }
+}
+
+struct SyncValue: Codable, Equatable {
+    var value: String     // a binary property list, base64; empty = not set
+    var changed: Double   // unix seconds; 0 = from before syncing
+}
+
+struct SyncDevice: Codable {
+    var uid, name, transport, kind: String
+    var offset: Double
+    var calibrated: Bool
+    var customName: String
+    var hidden: Bool
+    var changed: Double
+}
+
+struct SyncEntry: Codable {
+    var uuid: String
+    var started: Double
+    var title: String
+    var source: String?
+    var integrated: Double
+    var truePeak: Double?
+    var range: Double?
+    var seconds, target: Double
+    var hidden: Bool
+    var curve: String
+    var changed: Double
+}
+
+/// One month of one Mac's listening: rows of [minute, device index, dB, seconds, energy].
+struct SyncMinutes: Codable {
+    var devices: [String]
+    var rows: [[Double]]
+}
+
+/// Everything but the listening, as one Mac knows it.
+struct SyncState: Codable {
+    var version = 1
+    var machine: String
+    var name: String
+    /// When this Mac started syncing: on a tie, the Mac that was there first wins.
+    var since: Double
+    var settings: [String: SyncValue]
+    var devices: [SyncDevice]
+    var history: [SyncEntry]
+    var deletions: [String: Double]
+}
+
+/// Keeps Decibel alike on the user's Macs through a "Decibel" folder in iCloud Drive. Each Mac writes only
+/// its own folder (so nothing is ever written by two at once) and reads the others': their listening counts
+/// with its own, and settings, device setups and measurements go to whichever changed last.
+@MainActor
+final class SyncEngine {
+    nonisolated static var iCloudDrive: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+    }
+    nonisolated static var isAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
+    nonisolated static var defaultFolder: URL { iCloudDrive.appendingPathComponent("Decibel", isDirectory: true) }
+
+    /// This Mac's own id and when it started syncing: kept per Mac, never synced.
+    static func machineID(_ defaults: UserDefaults = .standard) -> String {
+        if let id = defaults.string(forKey: "syncMachineID") { return id }
+        let id = UUID().uuidString
+        defaults.set(id, forKey: "syncMachineID")
+        return id
+    }
+
+    let store: DecibelStore
+    let defaults: UserDefaults
+    let folder: URL
+    let machine: String
+    let since: Double
+    let name: String
+    /// Settings taken from another Mac (their keys), after they're in UserDefaults: read them again.
+    var onSettings: (([String]) -> Void)?
+    /// Listening, devices or measurements came in from another Mac.
+    var onData: (() -> Void)?
+
+    private var timer: Timer?
+    private var seen: [String: Date] = [:]
+    private var writtenRevision = -1
+    private var monthSignatures: [String: String] = [:]
+
+    init(store: DecibelStore, defaults: UserDefaults = .standard, folder: URL = SyncEngine.defaultFolder,
+         name: String = Host.current().localizedName ?? "Mac") {
+        self.store = store
+        self.defaults = defaults
+        self.folder = folder
+        self.name = name
+        machine = Self.machineID(defaults)
+        if defaults.object(forKey: "syncSince") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "syncSince") }
+        since = defaults.double(forKey: "syncSince")
+    }
+
+    func start() {
+        sync()
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sync() }
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    /// Read the other Macs, then write this one if anything changed.
+    func sync() {
+        do {
+            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            try readOthers()
+            try writeOwn()
+        } catch {
+            log.error("Sync failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private var own: URL { folder.appendingPathComponent(machine, isDirectory: true) }
+
+    // MARK: Which settings travel
+
+    /// Everything kept with the history, but not what belongs to this Mac's own hardware (the headphone jack,
+    /// its speakers' EQ).
+    func syncedKeys() -> [String] {
+        let fixed = DecibelStore.keptSettings.filter { !["jackOutputs", "jackCurrent"].contains($0) }
+        let eq = defaults.dictionaryRepresentation().keys.filter(Self.isSyncedEQ)
+        return fixed + eq.sorted()
+    }
+
+    static func isSyncedEQ(_ key: String) -> Bool {
+        key.hasPrefix(SoftwareEQ.keyPrefix) && !key.contains("BuiltIn") && !key.contains("#")
+    }
+
+    private func isSynced(_ key: String) -> Bool {
+        (DecibelStore.keptSettings.contains(key) && !["jackOutputs", "jackCurrent"].contains(key)) || Self.isSyncedEQ(key)
+    }
+
+    private func currentValue(_ key: String) -> String {
+        defaults.object(forKey: key)
+            .flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }?
+            .base64EncodedString() ?? ""
+    }
+
+    // MARK: Writing
+
+    private func writeOwn() throws {
+        var values: [String: String] = [:]
+        for key in syncedKeys() { values[key] = currentValue(key) }
+        let settingsChanged = try store.recordLocalSettings(values)
+        if settingsChanged || store.revision != writtenRevision {
+            let state = SyncState(machine: machine, name: name, since: since, settings: try store.syncSettings(),
+                                  devices: try store.syncDevices(), history: try store.syncHistory(),
+                                  deletions: try store.deletions())
+            try write(JSONEncoder.stable.encode(state), to: "state.json")
+            writtenRevision = store.revision
+        }
+        for month in try store.ownMonths() {
+            let signature = try store.ownMonthSignature(month)
+            guard monthSignatures[month] != signature else { continue }
+            try write(JSONEncoder.stable.encode(store.ownMinutes(month)), to: "minutes-\(month).json")
+            monthSignatures[month] = signature
+        }
+    }
+
+    private func write(_ data: Data, to name: String) throws {
+        try data.write(to: own.appendingPathComponent(name), options: .atomic)
+    }
+
+    // MARK: Reading
+
+    private func readOthers() throws {
+        let fm = FileManager.default
+        guard let macs = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
+        var changedKeys: [String] = []
+        var dataChanged = false
+        for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
+            let files = (try? fm.contentsOfDirectory(at: mac, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            for file in files {
+                let name = file.lastPathComponent
+                // Not downloaded yet (iCloud keeps a placeholder): fetch it, read it next time.
+                if name.hasPrefix("."), name.hasSuffix(".icloud") {
+                    let real = mac.appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
+                    try? fm.startDownloadingUbiquitousItem(at: real)
+                    continue
+                }
+                let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                guard let modified, seen[file.path] != modified, let data = try? Data(contentsOf: file) else { continue }
+                if name == "state.json", let state = try? JSONDecoder().decode(SyncState.self, from: data) {
+                    let (keys, changed) = try take(state)
+                    changedKeys += keys
+                    dataChanged = dataChanged || changed
+                } else if name.hasPrefix("minutes-"), name.hasSuffix(".json"),
+                          let minutes = try? JSONDecoder().decode(SyncMinutes.self, from: data) {
+                    let month = String(name.dropFirst("minutes-".count).dropLast(".json".count))
+                    try store.replaceRemoteMinutes(machine: mac.lastPathComponent, month: month, minutes)
+                    dataChanged = true
+                } else if name.hasSuffix(".json") {
+                    continue   // unreadable for now (half written): try again next time
+                }
+                seen[file.path] = modified
+            }
+        }
+        if !changedKeys.isEmpty {
+            onSettings?(changedKeys)
+            // The app may write them back in its own way: that's the value now, not a change made here.
+            let taken = try store.syncSettings()
+            for key in changedKeys {
+                try store.setSyncSetting(key, SyncValue(value: currentValue(key), changed: taken[key]?.changed ?? 0))
+            }
+        }
+        if dataChanged { onData?() }
+    }
+
+    /// Takes what's newer from another Mac's state. Returns the settings taken and whether anything else was.
+    private func take(_ state: SyncState) throws -> ([String], Bool) {
+        let theirsFirst = state.since < since
+        var keys: [String] = []
+        var changed = false
+        let local = try store.syncSettings()
+        for (key, theirs) in state.settings where isSynced(key) {
+            let mine = local[key]
+            let take: Bool
+            if let mine {
+                take = theirs.value != mine.value
+                    && (theirs.changed > mine.changed || (theirs.changed == mine.changed && theirsFirst))
+            } else {
+                take = theirs.value != currentValue(key)
+            }
+            guard take else { continue }
+            if theirs.value.isEmpty {
+                defaults.removeObject(forKey: key)
+            } else if let data = Data(base64Encoded: theirs.value),
+                      let value = try? PropertyListSerialization.propertyList(from: data, format: nil) {
+                defaults.set(value, forKey: key)
+            } else { continue }
+            try store.setSyncSetting(key, theirs)
+            keys.append(key)
+        }
+        for (key, at) in state.deletions where try store.apply(deletion: key, at: at) { changed = true }
+        for device in state.devices where try store.apply(device, theirsFirst: theirsFirst) { changed = true }
+        for entry in state.history where try store.apply(entry) { changed = true }
+        return (keys, changed)
+    }
+}

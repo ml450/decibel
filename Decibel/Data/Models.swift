@@ -17,6 +17,14 @@ final class OffsetDefaults {
         UserDefaults.standard.removeObject(forKey: "defaultOffsets")   // per kind, from 2.8 betas 19–20
     }
 
+    /// Changed on another Mac (synced): read them again.
+    func reload() {
+        let d = UserDefaults.standard
+        custom = d.dictionary(forKey: Self.key) as? [String: Double] ?? [:]
+        impedances = d.dictionary(forKey: "deviceImpedances") as? [String: Double] ?? [:]
+        symbols = d.dictionary(forKey: "deviceSymbols") as? [String: String] ?? [:]
+    }
+
     /// `nil` goes back to the kind's default.
     func set(_ value: Double?, for uid: String) {
         custom[uid] = value

@@ -240,6 +240,11 @@ private struct HomePage: View {
             }
         }
         .coordinateSpace(name: Self.space)
+        // Moved on another Mac (synced).
+        .onChange(of: model.settingsRevision) {
+            let saved = HomeCard.savedOrder()
+            if saved != order, dragging == nil { withAnimation(.smooth(duration: 0.3)) { order = saved } }
+        }
         .onChange(of: touching) { _, now in if !now { finishPress() } }
         .padding(.horizontal, 12)
         .padding(.top, 12)   // same gap under the tab bar as Loudness and Calibrate

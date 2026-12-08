@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import Carbon.HIToolbox
 
 /// Everything that used to live in the gear menu, plus the accent colour.
@@ -16,6 +17,20 @@ struct SettingsPage: View {
                     Divider()
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
+                    Divider()
+                    // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
+                    toggleRow("Sync with iCloud",
+                              isOn: Binding(get: { model.syncEnabled }, set: { on in
+                                  if on && !SyncEngine.isAvailable {
+                                      NSApp.activate(ignoringOtherApps: true)
+                                      let alert = NSAlert()
+                                      alert.messageText = L("Turn on iCloud Drive")
+                                      alert.informativeText = L("Decibel syncs through iCloud Drive. Turn it on in System Settings, under your Apple Account, then try again.")
+                                      alert.runModal()
+                                      return
+                                  }
+                                  model.syncEnabled = on
+                              }))
                     Divider()
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in

@@ -33,6 +33,14 @@ final class SoftwareEQ {
             && (n.contains("airpods") || n.contains("bose") || n.contains("quietcomfort") || n.hasPrefix("qc "))
     }
 
+    /// Its curve changed on another Mac: read it again, and use it now if that device is playing.
+    func reload(_ uid: String) {
+        equalizers[uid] = nil
+        if target?.uid == uid { equalizer(for: uid).resend() }
+        apply()
+        onChange?()
+    }
+
     func equalizer(for uid: String) -> Equalizer {
         if let eq = equalizers[uid] { return eq }
         let eq = Equalizer(key: Self.keyPrefix + uid, labels: ["60", "150", "400", "1k", "2.4k", "15k"],

@@ -72,6 +72,26 @@ final class Appearance {
     /// slightly dimmer colour reads better on the dark glass.
     static func wheelBrightness(_ saturation: Double, full: Double) -> Double { 1 - (1 - full) * saturation }
 
+    /// Changed on another Mac (synced): read the colours again, without writing them back.
+    func reload() {
+        let d = UserDefaults.standard
+        let keep = persists
+        persists = false
+        defer { persists = keep }
+        let a = AccentChoice(rawValue: d.string(forKey: "accent") ?? "") ?? .blue
+        if a != accent { accent = a }
+        let h = d.object(forKey: "customHue") as? Double ?? Self.defaultCustomHue
+        if h != customHue { customHue = h }
+        let s = d.object(forKey: "customSaturation") as? Double ?? Self.defaultCustomSaturation
+        if s != customSaturation { customSaturation = s }
+        let sh = d.object(forKey: "safeHue") as? Double
+        if sh != safeHue { safeHue = sh }
+        let ss = d.object(forKey: "safeSaturation") as? Double ?? 0.75
+        if ss != safeSaturation { safeSaturation = ss }
+        let sp = d.object(forKey: "safePickHue") as? Double ?? Self.greenHue
+        if sp != safePickHue { safePickHue = sp }
+    }
+
     static let defaultCustomHue = 0.92
     static let defaultCustomSaturation = 0.65
 

@@ -141,7 +141,7 @@ final class AppModel {
     /// The user's own loudness targets, in the order they were made.
     private(set) var customTargets: [CustomLoudnessTarget] = AppModel.loadCustomTargets() {
         didSet {
-            if let data = try? JSONEncoder().encode(customTargets) {
+            if let data = try? JSONEncoder.stable.encode(customTargets) {
                 UserDefaults.standard.set(data, forKey: "customLoudnessTargets")
             }
         }
@@ -238,7 +238,7 @@ final class AppModel {
         let migrated = (defaults.array(forKey: "customLUFSTargets") as? [Double] ?? []).map {
             CustomLoudnessTarget(name: "Custom", lufs: $0)
         }
-        if let data = try? JSONEncoder().encode(migrated) {
+        if let data = try? JSONEncoder.stable.encode(migrated) {
             defaults.set(data, forKey: "customLoudnessTargets")
             defaults.removeObject(forKey: "customLUFSTargets")
         }
@@ -326,14 +326,14 @@ final class AppModel {
             && p.offset != p.kind.defaultOffset {
             p.offset = p.kind.defaultOffset
             profiles[p.uid] = p
-            try? store.save(p)
+            try? store.save(p, byUser: false)
         }
         // Headsets whose offset has since been measured: untouched profiles take the measured value.
         for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
             && p.kind == .headphones && p.offset == p.kind.defaultOffset && p.offset != p.modelDefault {
             p.offset = p.modelDefault
             profiles[p.uid] = p
-            try? store.save(p)
+            try? store.save(p, byUser: false)
         }
         // SteelSeries Arctis headsets used to be taken for speakers.
         for var p in profiles.values where !p.calibrated && OffsetDefaults.shared.custom[p.uid] == nil
@@ -342,7 +342,7 @@ final class AppModel {
             p.kind = .headphones
             p.offset = p.modelDefault
             profiles[p.uid] = p
-            try? store.save(p)
+            try? store.save(p, byUser: false)
         }
     }
 
@@ -1012,11 +1012,11 @@ final class AppModel {
             log.info("Output device: \(newDevice.name, privacy: .public) (\(newDevice.transport.label, privacy: .public))")
             forgottenPaired.remove(newDevice.uid)
             if profiles[newDevice.uid] == nil || unsavedPaired.contains(newDevice.uid) {
-                save(DeviceProfile.automatic(for: newDevice))
+                save(DeviceProfile.automatic(for: newDevice), byUser: false)
             } else if profiles[newDevice.uid]?.name != newDevice.name {
                 var p = profiles[newDevice.uid]!
                 p.name = newDevice.name
-                save(p)
+                save(p, byUser: false)
             }
             volume = readVolume(newDevice)
         }
@@ -1059,7 +1059,7 @@ final class AppModel {
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {
-            if let data = try? JSONEncoder().encode(calibrationReference) {
+            if let data = try? JSONEncoder.stable.encode(calibrationReference) {
                 UserDefaults.standard.set(data, forKey: "calibrationReference")
             }
         }
@@ -1081,10 +1081,10 @@ final class AppModel {
         save(p)
     }
 
-    func save(_ profile: DeviceProfile) {
+    func save(_ profile: DeviceProfile, byUser: Bool = true) {
         profiles[profile.uid] = profile
         unsavedPaired.remove(profile.uid)
-        do { try store.save(profile) } catch { log.error("Saving profile failed: \(error.localizedDescription, privacy: .public)") }
+        do { try store.save(profile, byUser: byUser) } catch { log.error("Saving profile failed: \(error.localizedDescription, privacy: .public)") }
     }
 
     /// An empty name, or the system's own, goes back to the system's.
@@ -1133,6 +1133,81 @@ final class AppModel {
             log.error("Resetting listening failed: \(error.localizedDescription, privacy: .public)")
             return
         }
+        firstListeningLoaded = false
+        reloadStats()
+    }
+
+    // MARK: Syncing between Macs
+
+    /// Keeps this Mac alike with the user's others through iCloud Drive (per Mac, never synced itself).
+    var syncEnabled: Bool = UserDefaults.standard.bool(forKey: "syncEnabled") {
+        didSet {
+            guard syncEnabled != oldValue else { return }
+            UserDefaults.standard.set(syncEnabled, forKey: "syncEnabled")
+            updateSync()
+            if !syncEnabled {
+                try? store.forgetRemoteMinutes()
+                reloadStats()
+            }
+        }
+    }
+    /// Bumped when settings came from another Mac, for views that read them once (the cards' order).
+    private(set) var settingsRevision = 0
+    @ObservationIgnored private var sync: SyncEngine?
+
+    func updateSync() {
+        guard !isSnapshot, syncEnabled, SyncEngine.isAvailable else {
+            sync?.stop()
+            sync = nil
+            return
+        }
+        guard sync == nil else { return }
+        let engine = SyncEngine(store: store)
+        engine.onSettings = { [weak self] keys in self?.takeSyncedSettings(keys) }
+        engine.onData = { [weak self] in self?.takeSyncedData() }
+        sync = engine
+        flush()
+        engine.start()
+    }
+
+    /// Writes this Mac's latest now (on quit), not at the next round.
+    func syncNow() { flush(); sync?.sync() }
+
+    /// Settings from another Mac are in UserDefaults: show them, without writing them back.
+    private func takeSyncedSettings(_ keys: [String]) {
+        let d = UserDefaults.standard
+        Appearance.shared.reload()
+        OffsetDefaults.shared.reload()
+        let show = d.object(forKey: "showLevelInMenuBar") as? Bool ?? true
+        if show != showLevelInMenuBar { showLevelInMenuBar = show }
+        let open = KeyCombo.load("openCombo", fallback: .controlTwice) ?? .controlTwice
+        if open != openCombo { openCombo = open }
+        let pin = KeyCombo.load("pinCombo", fallback: .controlHeld)
+        if pin != pinCombo { pinCombo = pin }
+        let customs = Self.loadCustomTargets()
+        if customs != customTargets { customTargets = customs }
+        let target = LoudnessTarget(storageKey: d.string(forKey: "loudnessTarget"), customs: customs)
+        if target != loudnessTarget { loudnessTarget = target }
+        let source = d.string(forKey: "loudnessSource")
+        if source != loudnessSource { loudnessSource = source }
+        let nearby = Set(d.stringArray(forKey: "hiddenNearbyBluetooth") ?? [])
+        if nearby != hiddenNearby { hiddenNearby = nearby }
+        let forgotten = Set(d.stringArray(forKey: "forgottenPairedBluetooth") ?? [])
+        if forgotten != forgottenPaired { forgottenPaired = forgotten }
+        let reference = Self.loadReference()
+        if reference != calibrationReference { calibrationReference = reference }
+        for uid in Set(keys.filter(SyncEngine.isSyncedEQ).map { key in
+            ["EQManual", "EQPreset", "EQSaved", "EQChanged", "EQ"].reduce(String(key.dropFirst(SoftwareEQ.keyPrefix.count))) {
+                $0.hasSuffix($1) ? String($0.dropLast($1.count)) : $0
+            }
+        }) { softwareEQ.reload(uid) }
+        settingsRevision += 1
+    }
+
+    /// Listening, devices or measurements came from another Mac.
+    private func takeSyncedData() {
+        profiles = Dictionary(uniqueKeysWithValues: ((try? store.devices()) ?? []).map { ($0.uid, $0) })
+            .merging(profiles.filter { unsavedPaired.contains($0.key) }) { saved, _ in saved }
         firstListeningLoaded = false
         reloadStats()
     }

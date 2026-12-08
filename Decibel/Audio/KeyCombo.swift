@@ -122,7 +122,7 @@ struct KeyCombo: Codable, Equatable {
     }
 
     static func save(_ combo: KeyCombo?, as name: String) {
-        UserDefaults.standard.set(combo.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: name)
+        UserDefaults.standard.set(combo.flatMap { try? JSONEncoder.stable.encode($0) } ?? Data(), forKey: name)
     }
 }
 
