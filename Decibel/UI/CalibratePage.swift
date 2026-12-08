@@ -74,6 +74,9 @@ struct CalibratePage: View {
         return mid - 36 - cardTop
     }
 
+    @State private var headphoneHover = false
+    @State private var headphoneTaps = 0
+
     @ViewBuilder
     private var choosing: some View {
         let all = headsets
@@ -86,8 +89,18 @@ struct CalibratePage: View {
                     Image(systemName: "headphones")
                         .font(.system(size: 72 * 0.36, weight: .semibold))
                         .foregroundStyle(.white)
+                        // Nothing to do, but alive: brighter and a touch bigger under the pointer, like the
+                        // Start button, and a little bounce when clicked.
+                        .symbolEffect(.bounce, value: headphoneTaps)
                         .frame(width: 72, height: 72)
                         .background(Circle().fill(Theme.accent))
+                        .brightness(headphoneHover ? 0.08 : 0)
+                        .scaleEffect(headphoneHover ? 1.04 : 1)
+                        .animation(.smooth(duration: 0.3), value: headphoneHover)
+                        .contentShape(Circle())
+                        .onHover { headphoneHover = $0 }
+                        .onTapGesture { headphoneTaps += 1 }
+                        .accessibilityHidden(true)
                     // Under the circle, like "Play, or drop a file" under Loudness's; coloured like the player's title and artist.
                     Text("Connect two headsets")
                         .font(.system(size: 15, weight: .semibold))
