@@ -1,5 +1,6 @@
 import AppKit
 import IOBluetooth
+import IOKit
 
 /// Bluetooth on or off, for the switch on the device tile. Reading it is public API; turning it on or off
 /// has only the system's own private call (the one blueutil uses), looked up at run time so a macOS without
@@ -26,12 +27,39 @@ enum BluetoothPower {
     }
 
     /// Connected Bluetooth mice, keyboards and trackpads: switching Bluetooth off cuts them off too, and on
-    /// a desktop Mac that can leave no way to switch it back on.
+    /// a desktop Mac that can leave no way to switch it back on. Read from the input devices themselves
+    /// (no permission needed, unlike asking Bluetooth, which comes back empty without it).
     static var connectedInputDevices: [String] {
+        var names: [String] = []
+        var iterator: io_iterator_t = 0
+        if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator) == KERN_SUCCESS {
+            defer { IOObjectRelease(iterator) }
+            while case let service = IOIteratorNext(iterator), service != 0 {
+                defer { IOObjectRelease(service) }
+                func property(_ key: String) -> Any? {
+                    IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+                }
+                guard let transport = property("Transport") as? String,
+                      transport.localizedCaseInsensitiveContains("Bluetooth") else { continue }
+                let pairs = property("DeviceUsagePairs") as? [[String: Int]] ?? []
+                // Generic desktop pointer, mouse or keyboard; or a digitizer (trackpad).
+                let isInput = pairs.contains { pair in
+                    let page = pair["DeviceUsagePage"], usage = pair["DeviceUsage"]
+                    return (page == 1 && [1, 2, 6].contains(usage)) || page == 13
+                }
+                guard isInput else { continue }
+                let name = property("Product") as? String ?? L("A Bluetooth device")
+                if !names.contains(name) { names.append(name) }
+            }
+        }
+        // Bluetooth's own list too, where it's allowed to answer.
         let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
-        return paired
-            .filter { $0.isConnected() && $0.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorPeripheral) }
-            .map { $0.name ?? L("A Bluetooth device") }
+        for device in paired where device.isConnected()
+            && device.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorPeripheral) {
+            let name = device.name ?? L("A Bluetooth device")
+            if !names.contains(name) { names.append(name) }
+        }
+        return names
     }
 
     /// Asks first when switching off would take a mouse, keyboard or trackpad with it. True = go ahead.
