@@ -268,7 +268,7 @@ private struct UpdateButton: View {
     }
 }
 
-/// A shortcut in a pill: the key's symbol (with how many taps above it, like a power: ⌃²). A click
+/// A shortcut in a pill: the key's symbol, once per tap (⌃⌃ for twice). A click
 /// listens, outlined in the accent: the pill keeps showing the key, and changes as you press another (for
 /// opening, tap it two to four times; Delete for off). Nothing is saved until Return or a click
 /// elsewhere, like a password typed into Terminal; Escape leaves it as it was.
@@ -320,20 +320,13 @@ private struct ShortcutField: View {
         .onDisappear { if recording { save() } }
     }
 
-    /// ⌃, with the number of taps raised beside it.
+    /// ⌃, or ⌃⌃ for two taps.
     private func keys(_ key: PinKey, _ count: Int) -> some View {
-        // The symbol stays centred in the pill (as in the other one); the count hangs off its corner.
-        Text(key.symbol).font(.system(size: 12, weight: .semibold))
-            .overlay(alignment: .topTrailing) {
-                if tapped && count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                        .contentTransition(.numericText())
-                        .fixedSize()
-                        .offset(x: 7, y: -2)
-                }
-            }
+        // Once per tap: ⌃⌃ for twice.
+        Text(String(repeating: key.symbol, count: tapped ? max(1, count) : 1))
+            .font(.system(size: 12, weight: .semibold))
+            .tracking(1)
+            .contentTransition(.numericText())
     }
 
     private func start() {
