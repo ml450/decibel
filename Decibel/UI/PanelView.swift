@@ -168,12 +168,14 @@ private final class CardDrag {
 
 /// Keeps the card in the hand under it, wherever the layout has put it meanwhile.
 private struct FollowHand: ViewModifier {
-    let card: HomeCard
     let lifted: Bool
+    /// Where the layout puts it in the current order, worked out ahead rather than measured afterwards,
+    /// so a swap and the offset that keeps it under the hand land in the same frame.
+    let slotY: CGFloat
     let drag: CardDrag
 
     func body(content: Content) -> some View {
-        content.offset(y: lifted ? drag.startY + drag.y - (drag.frames[card]?.minY ?? drag.startY) : 0)
+        content.offset(y: lifted ? drag.startY + drag.y - slotY : 0)
     }
 }
 
@@ -220,7 +222,7 @@ private struct HomePage: View {
                     // One shadow for the card as a whole, not one per thing on it.
                     .compositingGroup()
                     .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 14, y: 6)
-                    .modifier(FollowHand(card: card, lifted: lifted, drag: drag))
+                    .modifier(FollowHand(lifted: lifted, slotY: lifted ? slotY(card) : 0, drag: drag))
                     .zIndex(lifted ? 1 : 0)
                     // The one in the hand follows it exactly; only the others glide out of its way.
                     .transaction(value: order) { if dragging == card { $0.animation = nil } }
@@ -314,6 +316,17 @@ private struct HomePage: View {
         let x = p.x - f.minX, y = p.y - f.minY, m: CGFloat = 14
         if x < m || y < m || x > f.width - m || y > f.height - m { return true }
         return card == .tiles && abs(x - f.width / 2) < 4 + m
+    }
+
+    /// The top of `card` in the stack as it's now ordered: the first card's top, plus the cards above it.
+    private func slotY(_ card: HomeCard) -> CGFloat {
+        let tops = order.compactMap { drag.frames[$0]?.minY }
+        var y = tops.min() ?? 0
+        for c in order {
+            if c == card { break }
+            y += (drag.frames[c]?.height ?? 0) + 8
+        }
+        return y
     }
 
     /// Past the middle of the card above or below: they trade places.
