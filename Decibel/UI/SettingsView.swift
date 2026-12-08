@@ -32,7 +32,7 @@ struct SettingsPage: View {
                         ShortcutField(key: model.pinKey) { key, _ in model.pinKey = key }
                     }
                     Divider()
-                    row("Language") { LanguagePicker() }
+                    row("Language") { LanguagePicker().environment(\.outlinedPills, true) }
                 }
 
                 section("Appearance") {
@@ -53,6 +53,7 @@ struct SettingsPage: View {
                             })
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                     }
+                    .environment(\.outlinedPills, true)
                 }
             }
             .padding(12)

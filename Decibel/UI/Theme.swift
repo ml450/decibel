@@ -322,6 +322,11 @@ extension ButtonStyle where Self == PillButtonStyle {
     }
 }
 
+extension EnvironmentValues {
+    /// Pills drawn as an outline, like the −14 LUFS button: a light grey edge, no fill (Settings).
+    @Entry var outlinedPills = false
+}
+
 /// The capsule itself, with a lift on hover; shared by pill buttons and pill menus.
 struct Pill<Content: View>: View {
     var kind: PillButtonStyle.Kind = .normal
@@ -334,8 +339,34 @@ struct Pill<Content: View>: View {
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.outlinedPills) private var outlined
 
     var body: some View {
+        if outlined && !round { outline } else { capsule }
+    }
+
+    /// A light grey edge, brighter on hover; prominent ones take the accent for edge and text.
+    private var outline: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return content
+            .font(.system(size: 13))
+            .lineLimit(1)
+            .foregroundStyle(kind == .prominent ? AnyShapeStyle(Theme.accent)
+                             : kind == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(Color.primary))
+            .padding(.horizontal, 14)
+            .padding(.vertical, wide ? 9 : 7)
+            .frame(minWidth: minWidth, maxWidth: wide ? .infinity : nil)
+            .background {
+                shape.strokeBorder(kind == .prominent ? AnyShapeStyle(Theme.accent)
+                                   : AnyShapeStyle(Color.primary.opacity(hovering ? 0.4 : 0.25)), lineWidth: 1.5)
+            }
+            .opacity(!enabled ? 0.45 : pressed ? 0.7 : 1)
+            .contentShape(shape)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+
+    private var capsule: some View {
         content
             .font(.system(size: 13))
             .lineLimit(1)
