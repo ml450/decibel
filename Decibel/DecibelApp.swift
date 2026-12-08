@@ -282,21 +282,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown { allowClose = true; popover.performClose(nil) } else { showPanel() }
     }
 
-    /// Control held for a moment (or down during a click elsewhere) pins the panel open.
+    /// Control held for a moment pins the panel open, or unpins it if it's pinned (Control down during a
+    /// click elsewhere only ever pins).
     private func controlChanged(_ flags: NSEvent.ModifierFlags) {
         pinTimer?.invalidate()
         pinTimer = nil
         guard flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .control,
-              popover.isShown, !model.panelPinned else { return }
+              popover.isShown else { return }
+        let unpin = model.panelPinned
         pinTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pin() }
+            MainActor.assumeIsolated { self?.pin(!unpin) }
         }
     }
 
-    private func pin() {
-        guard popover.isShown, !model.panelPinned else { return }
+    private func pin(_ on: Bool = true) {
+        guard popover.isShown, model.panelPinned != on else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        withAnimation(.smooth(duration: 0.25)) { model.panelPinned = true }
+        withAnimation(.smooth(duration: 0.25)) { model.panelPinned = on }
     }
 
     private func showPanel(attempt: Int = 0) {

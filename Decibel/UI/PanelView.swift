@@ -1091,7 +1091,7 @@ private struct FooterBar: View {
     private var settingsButton: some View { SettingsGear() }
 }
 
-/// Shown while Control has pinned the panel open; a click lets it close on outside clicks again.
+/// Shown while Control has pinned the panel open; a click (or holding Control again) unpins it.
 private struct PinButton: View {
     @Environment(AppModel.self) private var model
     @State private var hovering = false
