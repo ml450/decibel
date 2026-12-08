@@ -791,7 +791,8 @@ private struct DevicesCard: View {
             p.uid == model.device?.uid ? 0 : model.connectedUIDs.contains(p.uid) || model.canSwitch(to: p.uid) ? 1 : 2
         }
         let listed = model.profiles.values
-            .filter { periodUsage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid }
+            .filter { periodUsage[$0.uid] != nil || model.devicesEverUsed.contains($0.uid) || $0.uid == model.device?.uid
+                || model.pairedBluetooth.contains($0.uid) }
         // Hidden ones only while asked for, or while in use.
         let hiddenCount = listed.filter { $0.hidden && $0.uid != model.device?.uid }.count
         let rows = listed

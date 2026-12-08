@@ -152,7 +152,7 @@ struct LoudnessTab: View {
                             .accessibilityLabel("Start measuring")
                             // What it'll be measured against, right under the button: drag it to change.
                             ZStack {
-                                TargetValue().frame(width: 140).opacity(dropTargeted ? 0 : 1)
+                                TargetValue().fixedSize().opacity(dropTargeted ? 0 : 1)
                                 Text("Drop to measure").font(.system(size: 15, weight: .semibold))
                                     .opacity(dropTargeted ? 1 : 0)
                             }
@@ -565,7 +565,7 @@ private struct TargetValue: View {
             }
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
             .background { LoudnessBox(active: active && !locked) }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

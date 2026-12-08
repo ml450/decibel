@@ -12,6 +12,18 @@ extension AppModel {
         return bytes.joined(separator: ":")
     }
 
+    /// The Mac's paired headphones and speakers (Bluetooth's audio class), named as macOS names their
+    /// outputs: "80-99-E7-1C-41-62:output".
+    nonisolated static func pairedBluetoothAudio() -> [OutputDevice] {
+        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        return devices.compactMap { d in
+            guard d.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorAudio),
+                  let address = d.addressString, !address.isEmpty else { return nil }
+            let uid = address.uppercased().replacingOccurrences(of: ":", with: "-") + ":output"
+            return OutputDevice(id: 0, uid: uid, name: d.name ?? address, transport: .bluetooth)
+        }
+    }
+
     /// Paired, not connected, and Bluetooth: a click can connect it.
     func canConnect(_ uid: String) -> Bool {
         guard !isSnapshot, !connectedUIDs.contains(uid), profiles[uid]?.transport == .bluetooth,

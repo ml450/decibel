@@ -340,6 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverWillShow(_ notification: Notification) {
         statusItem.holdWidth = true
+        model.loadPairedBluetooth()
     }
 
     func popoverDidShow(_ notification: Notification) {

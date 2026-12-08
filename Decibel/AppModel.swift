@@ -73,6 +73,14 @@ final class AppModel {
     }
     /// Devices with any listening at all, so the Devices list doesn't change with the period shown.
     private(set) var devicesEverUsed: Set<String> = []
+    /// Bluetooth headphones and speakers paired with this Mac (as in its Bluetooth settings), listed in
+    /// Devices whether or not they've been listened on.
+    private(set) var pairedBluetooth: Set<String> = []
+    /// Paired ones removed from Devices: not brought back until they're played through again.
+    @ObservationIgnored private var unsavedPaired: Set<String> = []
+    @ObservationIgnored private var forgottenPaired = Set(UserDefaults.standard.stringArray(forKey: "forgottenPairedBluetooth") ?? []) {
+        didSet { UserDefaults.standard.set(Array(forgottenPaired), forKey: "forgottenPairedBluetooth") }
+    }
     /// 0 = the current period; −1 the one before, and so on (scrolled in the chart).
     private(set) var periodOffset = 0
 
@@ -407,6 +415,7 @@ final class AppModel {
             self.notifyEQ(device: self.sony.uid.flatMap { self.profiles[$0]?.displayName } ?? L("headphones"), changed: at)
         }
         monitor.start()
+        loadPairedBluetooth()
         volumeKeys.handler = { [weak self] key, fine in self?.volumeKey(key, fine: fine) ?? false }
         updateVolumeKeys(ask: false)
 
@@ -941,6 +950,21 @@ final class AppModel {
         return true
     }
 
+    /// Picks up the Mac's paired Bluetooth audio devices; ones never used get a profile (kept in memory until
+    /// they're hidden, renamed or played through).
+    func loadPairedBluetooth() {
+        guard !isSnapshot else { return }
+        var found: Set<String> = []
+        for paired in Self.pairedBluetoothAudio() where !forgottenPaired.contains(paired.uid) {
+            found.insert(paired.uid)
+            if profiles[paired.uid] == nil {
+                profiles[paired.uid] = DeviceProfile.automatic(for: paired)
+                unsavedPaired.insert(paired.uid)
+            }
+        }
+        if found != pairedBluetooth { pairedBluetooth = found }
+    }
+
     func refreshConnected() {
         let system = OutputDeviceMonitor.connectedOutputUIDs()
         let plugged = systemConnected.map { system.subtracting($0) } ?? []   // nothing at launch
@@ -965,7 +989,8 @@ final class AppModel {
         refreshConnected()
         if let newDevice {
             log.info("Output device: \(newDevice.name, privacy: .public) (\(newDevice.transport.label, privacy: .public))")
-            if profiles[newDevice.uid] == nil {
+            forgottenPaired.remove(newDevice.uid)
+            if profiles[newDevice.uid] == nil || unsavedPaired.contains(newDevice.uid) {
                 save(DeviceProfile.automatic(for: newDevice))
             } else if profiles[newDevice.uid]?.name != newDevice.name {
                 var p = profiles[newDevice.uid]!
@@ -1028,6 +1053,7 @@ final class AppModel {
 
     func save(_ profile: DeviceProfile) {
         profiles[profile.uid] = profile
+        unsavedPaired.remove(profile.uid)
         do { try store.save(profile) } catch { log.error("Saving profile failed: \(error.localizedDescription, privacy: .public)") }
     }
 
@@ -1055,6 +1081,10 @@ final class AppModel {
             return
         }
         profiles[uid] = nil
+        if pairedBluetooth.contains(uid) {
+            forgottenPaired.insert(uid)
+            pairedBluetooth.remove(uid)
+        }
         jackOutputs.removeAll { $0 == uid }
         if jackCurrent == uid { jackCurrent = nil }
         firstListeningLoaded = false
