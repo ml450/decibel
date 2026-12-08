@@ -368,12 +368,12 @@ private struct ShortcutField: View {
             .contentTransition(.numericText())
             .padding(.horizontal, 8)
             .frame(minWidth: 44, minHeight: 22)
-            // Like the −14 LUFS button: a light grey outline, no fill (brighter under the pointer), the
+            // Like the −14 LUFS button: a light grey outline, no fill (white under the pointer), the
             // accent while listening.
             .background {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .strokeBorder(recording ? AnyShapeStyle(Theme.accent)
-                                  : AnyShapeStyle(Color.primary.opacity(hoveringField ? 0.4 : 0.25)),
+                                  : AnyShapeStyle(Color.primary.opacity(hoveringField ? 1 : 0.25)),
                                   lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -501,7 +501,7 @@ private struct LanguagePicker: View {
                 .frame(width: 44, height: 22)
                 .background {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(hovering ? 0.4 : 0.25), lineWidth: 1.5)
+                        .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onHover { hovering = $0 }
