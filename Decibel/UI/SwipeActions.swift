@@ -60,6 +60,7 @@ struct Swipeable<ID: Hashable>: ViewModifier {
             hovering = inside
             if inside { watchScroll() } else if !swiping { unwatchScroll() }
         }
+        .ownsSideSwipes(enabled && (leading != nil || trailing != nil))
         .onChange(of: open) { _, row in if row != id, offset != 0, !swiping { close() } }
         .onChange(of: enabled) { _, on in if !on, offset != 0 { close() } }
         .onDisappear { unwatchScroll() }
@@ -202,5 +203,75 @@ private struct SwipeActionButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityLabel(title)
+    }
+}
+
+// MARK: Swiping between the tabs
+
+/// Places that use sideways swipes themselves (Average's weeks, Calibrate's headsets, a wheel, a row that
+/// swipes open): while the pointer is over one, a swipe is theirs, not the tabs'.
+@MainActor
+enum SideSwipeZones {
+    static var hovered: Set<UUID> = []
+}
+
+private struct OwnsSideSwipes: ViewModifier {
+    let active: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                if inside && active { SideSwipeZones.hovered.insert(id) } else { SideSwipeZones.hovered.remove(id) }
+            }
+            .onChange(of: active) { _, on in if !on { SideSwipeZones.hovered.remove(id) } }
+            .onDisappear { SideSwipeZones.hovered.remove(id) }
+    }
+}
+
+extension View {
+    func ownsSideSwipes(_ active: Bool = true) -> some View { modifier(OwnsSideSwipes(active: active)) }
+}
+
+/// Two fingers sideways anywhere else on a tab goes to the next or previous tab, one per swipe.
+@MainActor
+final class TabSwiper {
+    private var monitor: Any?
+    private var travelled: CGFloat = 0
+    /// nil = not decided yet this swipe; false = not ours (vertical, or it began over a zone).
+    private var ours: Bool?
+    private var switched = false
+
+    func start(_ go: @escaping (Int) -> Void) {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, event.hasPreciseScrollingDeltas else { return event }
+            if !event.momentumPhase.isEmpty { return self.ours == true ? nil : event }
+            if event.phase.contains(.began) {
+                self.travelled = 0
+                self.switched = false
+                self.ours = SideSwipeZones.hovered.isEmpty ? nil : false
+            }
+            guard self.ours != false else { return event }
+            if self.ours == nil {
+                let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+                if dx == 0 && dy == 0 { return event }
+                self.ours = abs(dx) > abs(dy)
+                if self.ours == false { return event }
+            }
+            self.travelled += event.scrollingDeltaX
+            if !self.switched, abs(self.travelled) > 40 {
+                self.switched = true
+                go(self.travelled < 0 ? 1 : -1)   // the same way as Calibrate's headsets
+            }
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) { self.ours = nil }
+            return nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        ours = nil
     }
 }

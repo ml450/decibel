@@ -15,6 +15,7 @@ struct PanelView: View {
     @Environment(AppModel.self) private var model
     @State private var pagesHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
+    @State private var tabSwiper = TabSwiper()
 
     /// Same soft fade-and-scale as the popover opening.
     private static let pageTransition = AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .top))
@@ -67,6 +68,20 @@ struct PanelView: View {
                     .animation(.smooth(duration: 0.3), value: model.page)
                     .coordinateSpace(name: PanelView.tabsSpace)
                 }
+                // Two fingers sideways: the next or previous tab.
+                .onHover { inside in
+                    if inside {
+                        tabSwiper.start { step in
+                            let tabs: [PanelPage] = [.home, .loudness, .calibrate]
+                            let i = PanelTabs.index(of: model.page) + step
+                            guard tabs.indices.contains(i) else { return }
+                            withAnimation(.snappy(duration: 0.25)) { model.page = tabs[i] }
+                        }
+                    } else {
+                        tabSwiper.stop()
+                    }
+                }
+                .onDisappear { tabSwiper.stop() }
                 .transition(Self.pageTransition)
             case .settings:
                 SettingsPage()
@@ -375,6 +390,7 @@ struct LevelsCard: View {
         .onHover { inside in
             if inside { startScrolling() } else { scroller.stop() }
         }
+        .ownsSideSwipes()
         .onChange(of: selection) {
             let start = selection.flatMap { date -> Date? in
                 guard s.interval.contains(date),

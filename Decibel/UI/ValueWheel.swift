@@ -44,6 +44,7 @@ struct ValueWheel: View {
             }
             .contentShape(Rectangle())
             .gesture(drag)
+            .ownsSideSwipes()
             .onHover { inside in
                 guard inside != hovering else { return }
                 hovering = inside

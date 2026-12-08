@@ -251,6 +251,7 @@ private struct HeadsetCarousel<Tile: View>: View {
                 hovering = inside
                 if inside { watchScroll() } else { scroll.stop() }
             }
+            .ownsSideSwipes()
             .onDisappear { scroll.stop() }
             // Dots even for a single choice, so both cards read the same.
             if !items.isEmpty {
