@@ -33,6 +33,8 @@ struct Swipeable<ID: Hashable>: ViewModifier {
 
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
+    /// Where the hand has taken it; `offset` follows it one to one up to the button, then ever more heavily.
+    @State private var pulled: CGFloat = 0
     @State private var width: CGFloat = 300
     @State private var hovering = false
     @State private var swiping = false
@@ -136,27 +138,34 @@ struct Swipeable<ID: Hashable>: ViewModifier {
             return true
         }
         // Finger movement, whichever way "natural scrolling" is set: left is negative.
-        move(to: offset + (inverted ? dx : -dx))
+        move(to: pulled + (inverted ? dx : -dx))
         return true
     }
 
     private func begin() {
         swiping = true
         base = offset
+        pulled = offset
         open = id
     }
 
     /// Only towards a side with a button; past the full width it gives a little, as a rubber band.
+    /// Past the button it gets heavy, as a rubber band, and never goes much more than its width further.
     private func move(to x: CGFloat) {
-        let low: CGFloat = trailing == nil ? 0 : -width, high: CGFloat = leading == nil ? 0 : width
-        offset = x < low ? low + (x - low) / 4 : x > high ? high + (x - high) / 4 : x
-        if trailing == nil, offset < 0 { offset = 0 }
-        if leading == nil, offset > 0 { offset = 0 }
+        var x = x
+        if trailing == nil { x = max(x, 0) }
+        if leading == nil { x = min(x, 0) }
+        pulled = x
+        let beyond = abs(x) - Self.reveal
+        guard beyond > 0 else { offset = x; return }
+        let limit: CGFloat = 56
+        let give = (1 - 1 / (beyond * 0.5 / limit + 1)) * limit
+        offset = (Self.reveal + give) * (x < 0 ? -1 : 1)
     }
 
     private func settle() {
         swiping = false
-        if abs(offset) > width * Self.fullSwipe, let b = offset < 0 ? trailing : leading {
+        if abs(pulled) > width * Self.fullSwipe, let b = pulled < 0 ? trailing : leading {
             run(b)
         } else if abs(offset) > Self.reveal / 2 {
             withAnimation(.smooth(duration: 0.25)) { offset = offset < 0 ? -Self.reveal : Self.reveal }
