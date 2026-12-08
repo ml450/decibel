@@ -45,6 +45,11 @@ final class AppModel {
     /// to one given up on is ignored.
     @ObservationIgnored var bluetoothConnector: BluetoothConnector?
     @ObservationIgnored var bluetoothAttempt = 0
+    /// Found by the scan button, not paired yet: listed at the bottom of Devices.
+    var nearbyBluetooth: [NearbyDevice] = []
+    var bluetoothScanning = false
+    @ObservationIgnored var bluetoothScanner: BluetoothScanner?
+    @ObservationIgnored var bluetoothPairer: BluetoothPairer?
 
     // Headphone jack
     /// macOS calls everything in the headphone jack "External Headphones": one device, whatever it is.

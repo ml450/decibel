@@ -118,6 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.range = range
             }
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
+            if args.contains("nearby") {
+                model.nearbyBluetooth = [NearbyDevice(uid: "11-22-33-44-55-66:output", name: "JBL Flip 6"),
+                                         NearbyDevice(uid: "11-22-33-44-55-67:output", name: "WH-1000XM6")]
+            }
             if args.contains("--page"), args.contains("history") {
                 model.page = .loudnessHistory
                 model.reloadStats()

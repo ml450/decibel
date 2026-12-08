@@ -802,6 +802,16 @@
         }
       }
     },
+    "Look for devices": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søk etter enheter"
+          }
+        }
+      }
+    },
     "Loud": {
       "localizations": {
         "nb": {

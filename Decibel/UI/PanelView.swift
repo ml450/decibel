@@ -810,6 +810,8 @@ private struct DevicesCard: View {
                     Text(Format.bucketLabel(hovered, range: model.range)).foregroundStyle(Theme.accent)
                         .contentTransition(.numericText())
                 }
+                Spacer(minLength: 8)
+                ScanButton()
             }
             .font(Theme.cardHeading).foregroundStyle(.secondary)
             // Rows touch, 32 pt each, like the Sound menu's; the hover highlight is the gap between them.
@@ -857,6 +859,33 @@ private struct DevicesCard: View {
                     snapshotOpen: openRow == "" && index == 1 ? -1 : 0))
                 .opacity(fades ? hiddenFade : 1)
             }
+            }
+            // Found by the scan button: a click pairs and connects.
+            let nearby = model.nearbyBluetooth.filter { model.profiles[$0.uid] == nil }
+            if !nearby.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(nearby) { n in
+                    Button { model.pairBluetooth(n) } label: {
+                        HStack(spacing: 9) {
+                            OutputIcon(profile: DeviceProfile.automatic(for: n.output))
+                            Text(n.name).font(.system(size: 13)).lineLimit(1)
+                            Spacer()
+                        }
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                        .opacity(model.bluetoothConnecting == n.uid ? 1 : 0.45)
+                        .animation(.easeOut(duration: 0.2), value: model.bluetoothConnecting)
+                    }
+                    .buttonStyle(.plain)
+                    .background { if hoveredRow == n.uid { highlight } }
+                    .animation(.easeOut(duration: 0.12), value: hoveredRow)
+                    .onHover { inside in
+                        if inside { hoveredRow = n.uid } else if hoveredRow == n.uid { hoveredRow = nil }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.smooth(duration: 0.3), value: model.nearbyBluetooth)
             }
             if hiddenCount > 0 {
                 hiddenToggle(hiddenCount)
@@ -991,6 +1020,28 @@ private struct DevicesCard: View {
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         withAnimation(.smooth(duration: 0.25)) { model.remove(p.uid) }
+    }
+}
+
+/// Top right of Devices: looks for headphones and speakers nearby (in pairing mode) and lists them at the
+/// bottom. The waves ripple while it looks.
+private struct ScanButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var hovered = false
+
+    var body: some View {
+        Button { model.scanBluetooth() } label: {
+            Image(systemName: "antenna.radiowaves.left.and.right")
+                .font(.system(size: 13, weight: .medium))
+                .symbolEffect(.variableColor.iterative, isActive: model.bluetoothScanning)
+                .foregroundStyle(model.bluetoothScanning || hovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                .frame(width: 22, height: 14)   // no taller than the heading beside it
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .accessibilityLabel("Look for devices")
     }
 }
 

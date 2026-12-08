@@ -1,20 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// Live level as a big number ("56 dB"), coloured green / yellow / red by level; "0 dB" when nothing plays.
+/// Live level as a big number ("56 dB"), coloured green / yellow / red by level; a grey "0 dB" when nothing
+/// plays or it's muted.
 /// Takes the place of the device icon in both the tile and the wide header.
 struct LiveLevel: View {
     @Environment(AppModel.self) private var model
     /// Over the number it gets nervous: it shakes a little and loses its colour, like a bar about to be
-    /// deleted, only it's afraid of being muted. A click mutes; "Muted" then takes its place, and a click
-    /// on that turns the sound back on.
+    /// deleted, only it's afraid of being muted. A click mutes (it reads 0 dB), and a click on that turns
+    /// the sound back on.
     @State private var hovering = false
     @State private var hoverBegan = Date()
-    /// Just unmuted: "Muted" stays until the first level comes in (or a moment passes), rather than
-    /// flashing 0 dB on its way to a number.
+    /// Just unmuted: still clickable as muted until the first level comes in (or a moment passes).
     @State private var unmuting = false
 
-    /// "Muted" rather than 0 dB when there is no level.
+    /// Muted (or as good as): its 0 dB is clickable, to unmute.
     private var showsMuted: Bool { unmuting || model.volume.muted || (model.volume.isSilent && model.liveDBFS != nil) }
     /// Nothing playing: "0 dB", with no shake and nothing to click.
     private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
@@ -54,31 +54,18 @@ struct LiveLevel: View {
     }
 
     private var level: some View {
-        // The number and "Muted" fade into each other in place, like the volume bar drawing in. Nothing
-        // playing is just 0 dB.
-        ZStack(alignment: .leading) {
-            if let spl = model.liveSPL ?? (showsMuted ? nil : 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(Format.db(spl))
-                        .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                        // Nothing playing: a grey 0, like the dB beside it.
-                        .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor)
-                                         : model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
-                        .contentTransition(.numericText())
-                        .animation(.easeOut(duration: 0.2), value: nervous)
-                    Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                }
-                .animation(.snappy, value: Int(spl))
-                .transition(.opacity)
-            } else {
-                Text("Muted")
-                    .font(.system(size: 28, weight: .semibold, design: .rounded))   // as big as the number it stands for
-                    .foregroundStyle(.tertiary)
-                    .contentTransition(.opacity)
-                    .transition(.opacity)
-            }
+        // Nothing playing, or muted: a grey 0 dB (a click on it while muted still turns the sound back on).
+        let spl = model.liveSPL ?? 0
+        return HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(Format.db(spl))
+                .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor)
+                                 : model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
+                .contentTransition(.numericText())
+                .animation(.easeOut(duration: 0.2), value: nervous)
+            Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
         }
-        .animation(.easeInOut(duration: 0.35), value: showsMuted)
+        .animation(.snappy, value: Int(spl))
     }
 }
 
