@@ -921,8 +921,6 @@ private struct DevicesCard: View {
                     Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
                         .contentTransition(.numericText(value: u.seconds))
                 }
-            } else {
-                Text(hovered == nil ? "No data" : "–").font(.caption).foregroundStyle(.tertiary)
             }
             // Like Apple's ⓘ: the way to the device's page, on its own, so the rest of the row is free
             // to play through, connect or disconnect it, and the name can run long.
