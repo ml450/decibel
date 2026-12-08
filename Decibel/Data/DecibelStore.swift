@@ -147,9 +147,17 @@ final class DecibelStore {
 
     /// Per-device settings that belong with the listening: they live in UserDefaults (which Uninstall
     /// clears) and are copied here, so keeping the history keeps them too.
+    /// Everything the user has set up. UserDefaults already outlives updates; this copy brings it all back
+    /// after Uninstall (keeping history) or on a new Mac with the old database. A new setting belongs here.
     static let keptSettings = ["deviceDefaultOffsets", "deviceImpedances", "deviceSymbols",
                                "jackOutputs", "jackCurrent", "calibrationReference", "gameHubEQ",
-                               "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved"] + Equalizer.keys("sony")
+                               "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved", "gameHubAttenuation",
+                               // Settings
+                               "showLevelInMenuBar", "openCombo", "pinCombo", "AppleLanguages",
+                               "accent", "customHue", "customSaturation", "safeHue", "safeSaturation", "safePickHue",
+                               // Hearing and Loudness
+                               "homeCardOrder", "hiddenNearbyBluetooth", "forgottenPairedBluetooth",
+                               "loudnessTarget", "loudnessSource", "customLoudnessTargets"] + Equalizer.keys("sony")
     private var settingsObserver: NSObjectProtocol?
     private var lastSaved: [String: String] = [:]
 
