@@ -54,7 +54,7 @@ struct SettingsPage: View {
                                     showSync = on   // on: what's next comes up at once
                                 }
                             }))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
+                            .labelsHidden().toggleStyle(PanelSwitchStyle())
                         }
                     }
                     Divider()
@@ -138,8 +138,8 @@ struct SettingsPage: View {
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         row(title) {
-            Toggle(L(title), isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                .tint(Theme.accent)   // only the switches take the accent; buttons and menus stay neutral
+            Toggle(L(title), isOn: isOn).labelsHidden()
+                .toggleStyle(PanelSwitchStyle())   // only the switches take the accent; buttons and menus stay neutral
         }
     }
 }

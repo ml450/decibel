@@ -199,15 +199,20 @@ struct NowPlayingTile: View {
             }
             .frame(height: Self.topRow)   // same as the device tile, so the titles line up
             VStack(alignment: .leading, spacing: 1) {
-                Text(track?.title ?? L("Not playing"))
-                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    .foregroundStyle(track == nil ? .secondary : .primary)
-                    .modifier(PlayerLink(enabled: true, isText: true) { if track == nil { openMusicApp() } else { np.open(.song) } })
-                // Nothing playing: says where a click goes, the picked app (Settings → Music app).
-                Text(track?.artist ?? L("Open %@", MusicApp.name(model.musicApp)))
-                    .font(.caption).lineLimit(1)
-                    .foregroundStyle(track == nil ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
-                    .modifier(PlayerLink(enabled: true, isText: true) { if track == nil { openMusicApp() } else { np.open(.artist) } })
+                if let track {
+                    Text(track.title)
+                        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        .modifier(PlayerLink(enabled: true, isText: true) { np.open(.song) })
+                    Text(track.artist)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .modifier(PlayerLink(enabled: true, isText: true) { np.open(.artist) })
+                } else {
+                    // Nothing playing: the way to the picked app (Settings → Music app), and just a note under it.
+                    Text(L("Open %@", MusicApp.name(model.musicApp)))
+                        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        .modifier(PlayerLink(enabled: true, isText: true) { openMusicApp() })
+                    Text(L("Not playing")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if let track {
@@ -221,9 +226,9 @@ struct NowPlayingTile: View {
                     .frame(height: DeviceTile.bottomRow)
             }
         }
-        // Anywhere else on the card: to Spotify or Music (nothing playing: the picked app).
+        // Anywhere else on the card: to Spotify or Music while something plays.
         .contentShape(Rectangle())
-        .onTapGesture { if track != nil { np.openPlayer() } else { openMusicApp() } }
+        .onTapGesture { if track != nil { np.openPlayer() } }
     }
 
     private func openMusicApp() {

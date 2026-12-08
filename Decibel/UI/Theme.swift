@@ -470,3 +470,35 @@ extension Format {
             : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 }
+
+/// The switch, drawn in SwiftUI at the size of macOS's small one (44 × 20): AppKit's lost its glass while a
+/// page slid in and showed black until it settled. Accent when on, soft grey when off, a white pill knob.
+struct PanelSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PanelSwitch(isOn: configuration.$isOn)
+            .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+private struct PanelSwitch: View {
+    @Binding var isOn: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        ZStack(alignment: isOn ? .trailing : .leading) {
+            Capsule()
+                .fill(isOn ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.primary.opacity(scheme == .dark ? 0.18 : 0.12)))
+            Capsule()
+                .fill(.white)
+                .frame(width: 26, height: 16)
+                .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+                .padding(2)
+        }
+        .frame(width: 44, height: 20)
+        .opacity(enabled ? 1 : 0.5)
+        .contentShape(Capsule())
+        .onTapGesture { isOn.toggle() }
+        .animation(.snappy(duration: 0.2), value: isOn)
+    }
+}

@@ -538,7 +538,7 @@ private struct GameHubCard: View {
                 Spacer()
                 Text("Volume keys").foregroundStyle(.secondary)
                 Toggle("Volume keys", isOn: $model.gameHubKeys)
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
+                    .labelsHidden().toggleStyle(PanelSwitchStyle())
             }
             if model.volumeKeysNeedAccess {
                 HStack {
