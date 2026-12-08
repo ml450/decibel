@@ -179,9 +179,6 @@ struct LoudnessTab: View {
                         .transition(.opacity)
                     } else {
                         VStack(spacing: 2) {
-                            Text("Integrated")   // a heading like Average and Offset
-                                .font(Theme.cardHeading)
-                                .foregroundStyle(.secondary)
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text(r?.integrated.map(Self.number) ?? "–")
                                     .font(.system(size: 56, weight: .semibold, design: .rounded))
