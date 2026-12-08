@@ -209,13 +209,15 @@ struct LoudnessTab: View {
                             // is kept from the start, so nothing moves when it arrives; it fades in like the rest.
                             ZStack {
                                 if let curve = r?.curve, curve.values.count >= 2 {
-                                    LoudnessTimeline(curve: curve, target: goal, height: 34, expanded: false) {
+                                    LoudnessTimeline(curve: curve, target: goal, height: 50, expanded: false) {
                                         toggleFullGraph()
                                     }
                                     .transition(.opacity)
                                 }
                             }
                             .frame(height: Self.timelineHeight, alignment: .top)
+                            // Its lower part reaches into the room above the bars, so the readout doesn't move.
+                            .padding(.bottom, -16)
                             .padding(.top, 18)
                             .opacity(changing)
                             .animation(.easeInOut(duration: 0.4), value: (r?.curve?.values.count ?? 0) >= 2)
@@ -353,8 +355,8 @@ struct LoudnessTab: View {
         }
     }
 
-    /// The small timeline with its zoom row (16 + 4 + 34).
-    private static let timelineHeight: CGFloat = 54
+    /// The small timeline with its zoom row (16 + 4 + 50).
+    private static let timelineHeight: CGFloat = 70
 
     static let help = "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Press play and play your video or song from start to end, or drop an audio or video file on the card to measure all of it at once, and see if it lands on the target. Drag the target up or down to change it."
 
