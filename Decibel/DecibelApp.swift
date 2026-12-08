@@ -259,7 +259,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             model.page = .settings
         }
         // Open the panel whenever you launch the app yourself; stay quiet when started at login.
-        if model.captureState == .needsPermission || !launchedAtLogin {
+        // `--background`: started like at login, with just the ear (for trying the menu bar item).
+        let quiet = launchedAtLogin || CommandLine.arguments.contains("--background")
+        if model.captureState == .needsPermission || !quiet {
             showPanel()
         }
     }
