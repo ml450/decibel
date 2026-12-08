@@ -218,6 +218,12 @@ struct LoudnessTab: View {
                                 .accessibilityLabel(model.loudnessIsSaved ? "Saved" : "Save to History")
                             }
                             .padding(.top, 14)
+                            // Where it got loud: the whole measurement so far, the loudest moment marked.
+                            if let curve = r?.curve, curve.values.count >= 2 {
+                                LoudnessTimeline(curve: curve, target: goal, height: 34)
+                                    .padding(.top, 18)
+                                    .transition(.opacity)
+                            }
                         }
                         .transition(.opacity)
                     }

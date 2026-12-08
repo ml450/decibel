@@ -832,12 +832,42 @@
         }
       }
     },
+    "Loudest at %@ · %@ LUFS": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høyest ved %1$@ · %2$@ LUFS"
+          }
+        }
+      }
+    },
+    "Loudest at %@, %@ LUFS": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høyest ved %1$@, %2$@ LUFS"
+          }
+        }
+      }
+    },
     "Loudness": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Lydstyrke"
+          }
+        }
+      }
+    },
+    "Loudness over time": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lydstyrke over tid"
           }
         }
       }
@@ -868,6 +898,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Match det andre på gehør"
+          }
+        }
+      }
+    },
+    "Measurement": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Måling"
           }
         }
       }
@@ -1442,6 +1482,16 @@
         }
       }
     },
+    "Silence": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stillhet"
+          }
+        }
+      }
+    },
     "Silent": {
       "localizations": {
         "nb": {
@@ -1458,6 +1508,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noe annet"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilde"
           }
         }
       }

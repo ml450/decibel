@@ -25,6 +25,7 @@ final class LoudnessMeter {
     private var peak = 0.0
     private var integrated: Double?
     private var hopsSinceIntegrated = 0
+    private var curve = LoudnessCurve()
 
     init(sampleRate: Double) {
         self.sampleRate = sampleRate
@@ -69,6 +70,7 @@ final class LoudnessMeter {
             momentary = Self.lufs(block)
             maxMomentary = max(maxMomentary, momentary ?? -.infinity)
         }
+        curve.add(momentary: momentary ?? -.infinity, hop: 0.1)
         var shortTerm: Double?
         if recentHops.count >= 30 {
             let power = recentHops.reduce(0, +) / 30
@@ -92,7 +94,8 @@ final class LoudnessMeter {
             shortTermMax: Self.finite(maxShortTerm),
             range: range,
             truePeak: peak > 0 ? 20 * log10(peak) : nil,
-            seconds: Double(totalFrames) / sampleRate))
+            seconds: Double(totalFrames) / sampleRate,
+            curve: curve))
     }
 
     /// Final value right now (also used by the self-test).
@@ -101,6 +104,7 @@ final class LoudnessMeter {
     var rangeNow: Double? { Self.loudnessRange(shortTermPowers) }
     var shortTermMaxNow: Double? { Self.finite(maxShortTerm) }
     var secondsNow: Double { Double(totalFrames) / sampleRate }
+    var curveNow: LoudnessCurve { curve }
 
     // MARK: Maths
 
@@ -146,6 +150,67 @@ final class LoudnessMeter {
     }
 }
 
+/// Momentary loudness over time: the loudest 400 ms block in each slot. Slots start half a second wide and
+/// double (pairs merged) whenever there would be more than `maxPoints`, so an hour costs no more than a minute.
+struct LoudnessCurve: Equatable {
+    static let maxPoints = 1200
+    private(set) var interval: Double = 0.5
+    /// LUFS per slot; −∞ for silence (or before the first 400 ms).
+    private(set) var values: [Float] = []
+    private var partial: Float = -.infinity
+    private var partialTime: Double = 0
+
+    /// Equal when they'd draw the same (the slot being filled doesn't count).
+    static func == (a: LoudnessCurve, b: LoudnessCurve) -> Bool { a.interval == b.interval && a.values == b.values }
+
+    var isEmpty: Bool { values.isEmpty }
+    var duration: Double { Double(values.count) * interval }
+
+    init() {}
+
+    init(interval: Double, values: [Float]) {
+        self.interval = interval
+        self.values = values
+    }
+
+    mutating func add(momentary: Double, hop: Double) {
+        partial = max(partial, Float(momentary))
+        partialTime += hop
+        guard partialTime >= interval - 1e-6 else { return }
+        values.append(partial)
+        partial = -.infinity
+        partialTime = 0
+        if values.count > Self.maxPoints {
+            values = stride(from: 0, to: values.count, by: 2).map { i in
+                i + 1 < values.count ? max(values[i], values[i + 1]) : values[i]
+            }
+            interval *= 2
+        }
+    }
+
+    /// The loudest slot: when, and how loud.
+    var loudest: (time: Double, lufs: Double)? {
+        guard let i = values.indices.max(by: { values[$0] < values[$1] }), values[i].isFinite else { return nil }
+        return (Double(i) * interval, Double(values[i]))
+    }
+
+    // MARK: Storage
+
+    /// "interval;base64 of little-endian Float32s".
+    var encoded: String {
+        let data = values.withUnsafeBufferPointer { Data(buffer: $0) }
+        return "\(interval);\(data.base64EncodedString())"
+    }
+
+    init?(encoded: String) {
+        let parts = encoded.split(separator: ";", maxSplits: 1)
+        guard parts.count == 2, let interval = Double(parts[0]), interval > 0,
+              let data = Data(base64Encoded: String(parts[1])) else { return nil }
+        let values = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        self.init(interval: interval, values: values)
+    }
+}
+
 /// A finished (or paused) measurement, kept in the history.
 struct LoudnessEntry: Equatable, Identifiable {
     var id: Int64?
@@ -159,6 +224,8 @@ struct LoudnessEntry: Equatable, Identifiable {
     var seconds: Double
     var target: Double
     var hidden = false
+    /// Saved from 4.3 on; older ones have none.
+    var curve: LoudnessCurve? = nil
 }
 
 struct LoudnessReading: Equatable {
@@ -170,6 +237,8 @@ struct LoudnessReading: Equatable {
     var range: Double? = nil
     var truePeak: Double?
     var seconds: Double
+    /// Loudness over time, for the timeline.
+    var curve: LoudnessCurve? = nil
 
     static let empty = LoudnessReading(seconds: 0)
 }

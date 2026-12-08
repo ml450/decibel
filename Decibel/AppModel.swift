@@ -10,7 +10,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String), calibrate, loudnessHistory
+    case home, loudness, settings, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
 }
 
 enum CaptureState: Equatable {
@@ -108,6 +108,8 @@ final class AppModel {
     var backPage: PanelPage = .home
 
     func goBack() {
+        // A measurement's page goes back to the history, which still goes back to Loudness.
+        if case .loudnessEntry = page { page = .loudnessHistory; return }
         page = backPage
         backPage = .home
     }
@@ -326,7 +328,8 @@ final class AppModel {
     /// A finished sample measurement for `--snapshot --page loudness --demo`.
     func applyDemoLoudness() {
         loudness = LoudnessReading(momentary: -15.8, shortTerm: -14.1, integrated: -14.5,
-                                   maxMomentary: -9.5, shortTermMax: -12.9, range: 7.4, truePeak: -2.9, seconds: 154)
+                                   maxMomentary: -9.5, shortTermMax: -12.9, range: 7.4, truePeak: -2.9, seconds: 154,
+                                   curve: DemoData.curve(seconds: 154, around: -15.5, seed: 3))
         loudnessRunning = true
     }
 
@@ -713,9 +716,10 @@ final class AppModel {
     func saveLoudnessEntry() {
         guard let r = loudness, let integrated = r.integrated else { return }
         let entry = LoudnessEntry(id: loudnessEntryID, started: loudnessStarted,
-                                  title: loudnessTitle ?? loudnessSource ?? L("All apps"), source: loudnessSource,
+                                  title: loudnessTitle ?? loudnessSource ?? L("All apps"),
+                                  source: loudnessFile != nil ? L("File") : loudnessSource,
                                   integrated: integrated, truePeak: r.truePeak, range: r.range,
-                                  seconds: r.seconds, target: targetLUFS)
+                                  seconds: r.seconds, target: targetLUFS, curve: r.curve)
         do {
             loudnessEntryID = try store.save(entry)
             savedLoudness = r

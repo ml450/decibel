@@ -190,7 +190,7 @@ private struct HistoryRow: View {
             }
             content
                 .background {
-                    if menuOpen {
+                    if menuOpen || (hovering && offset == 0 && !swiping && !isRenaming) {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
                             .padding(.horizontal, -6)
@@ -203,7 +203,9 @@ private struct HistoryRow: View {
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(drag, including: isRenaming ? .subviews : .all)
-        .onTapGesture { if offset != 0 { close() } }
+        .onTapGesture {
+            if offset != 0 { close() } else if !isRenaming, let id = entry.id { model.page = .loudnessEntry(id) }
+        }
         .onHover { inside in
             hovering = inside
             if inside {
@@ -441,5 +443,85 @@ private struct SwipeAction: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityLabel(title)
+    }
+}
+
+/// One saved measurement: its numbers and, for ones saved from 4.3 on, its loudness over time.
+struct LoudnessEntryPage: View {
+    let entry: LoudnessEntry
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Measurement")
+            Divider()
+            VStack(spacing: 8) {
+                Card {
+                    VStack(spacing: 2) {
+                        Text(entry.title).font(.system(size: 15, weight: .semibold))
+                            .lineLimit(2).multilineTextAlignment(.center)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(LoudnessTab.number(entry.integrated))
+                                .font(.system(size: 44, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(LoudnessTab.color(entry.integrated - entry.target))
+                            Text("LUFS").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        }
+                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+
+                    if let curve = entry.curve, curve.values.count >= 2 {
+                        LoudnessTimeline(curve: curve, target: entry.target, height: 96, showsTimes: true)
+                            .padding(.top, 22)
+                        if let loudest = curve.loudest {
+                            Text(L("Loudest at %@ · %@ LUFS", LoudnessTab.duration(loudest.time),
+                                   LoudnessTab.number(loudest.lufs)))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 2)
+                        }
+                    }
+
+                    Divider().padding(.vertical, 4)
+                    HStack(alignment: .top, spacing: 0) {
+                        stat("Range (LU)", entry.range.map(LoudnessTab.number), unit: "LU")
+                        stat("True Peak", entry.truePeak.map(LoudnessTab.number), unit: "dBTP",
+                             warn: (entry.truePeak ?? -100) > -1)
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        stat("Target", LoudnessTarget.format(entry.target), unit: "LUFS")
+                        stat("Source", entry.source ?? L("All apps"), unit: "")
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    /// "Today 14:32 · 3:41"
+    private var subtitle: String {
+        let cal = Calendar.current
+        let time = entry.started.formatted(date: .omitted, time: .shortened)
+        let day = cal.isDateInToday(entry.started) ? L("Today")
+            : cal.isDateInYesterday(entry.started) ? L("Yesterday")
+            : entry.started.formatted(.dateTime.day().month(.abbreviated).year())
+        return "\(day) \(time) · \(LoudnessTab.duration(entry.seconds))"
+    }
+
+    private func stat(_ title: String, _ value: String?, unit: String, warn: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(L(title)).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value ?? "–")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .foregroundStyle(value == nil ? .secondary : warn ? Theme.loud : .primary)
+                if value != nil, !unit.isEmpty { Text(unit).font(.system(size: 10)).foregroundStyle(.secondary) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -151,6 +151,19 @@ enum SelfTest {
             let emptied = try store.loudnessHistory().isEmpty
             check("loudness history", ok && emptied, "saved, hidden, renamed, updated, deleted")
 
+            // The timeline: half-second slots that merge as it grows, and survive a save.
+            var curve = LoudnessCurve()
+            for h in 0..<(LoudnessCurve.maxPoints * 5 + 7) { curve.add(momentary: h == 4321 ? -3 : -20, hop: 0.1) }
+            var withCurve = LoudnessEntry(started: Date(), title: "Curve", source: nil, integrated: -20,
+                                          truePeak: nil, range: nil, seconds: 0, target: -14, curve: curve)
+            withCurve.id = try store.save(withCurve)
+            let reread = try store.loudnessHistory().first { $0.id == withCurve.id }?.curve
+            let loudest = curve.loudest
+            check("loudness timeline", reread == curve && curve.values.count <= LoudnessCurve.maxPoints
+                    && curve.interval == 1 && loudest?.lufs == -3 && abs((loudest?.time ?? 0) - 432) < 1,
+                  "\(curve.values.count) slots of \(curve.interval) s, loudest at \(loudest?.time ?? -1) s")
+            try store.deleteLoudness(id: withCurve.id!)
+
             // Settings kept with the history: cleared from UserDefaults (as Uninstall does), they come back.
             let suite = "DecibelSelfTest-\(UUID().uuidString)"
             if let defaults = UserDefaults(suiteName: suite) {

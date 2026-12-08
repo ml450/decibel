@@ -118,7 +118,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.range = range
             }
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
-            if args.contains("--page"), args.contains("history") { model.page = .loudnessHistory; model.reloadStats() }
+            if args.contains("--page"), args.contains("history") {
+                model.page = .loudnessHistory
+                model.reloadStats()
+                if args.contains("entry"), let id = model.loudnessHistory.first?.id { model.page = .loudnessEntry(id) }
+            }
             OffsetDefaults.shared.persists = false
             if args.contains("--page"), args.contains("gamehub") { model.applyGameHubDemo() }
             if args.contains("--page"), args.contains("sony"), let uid = model.device?.uid { model.sony.applyDemo(uid: uid) }

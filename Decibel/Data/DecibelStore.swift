@@ -83,6 +83,7 @@ final class DecibelStore {
         if !historyColumns.contains("hidden") {
             try db.execute("ALTER TABLE loudness_history ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
         }
+        if !historyColumns.contains("curve") { try db.execute("ALTER TABLE loudness_history ADD COLUMN curve TEXT") }
     }
 
     // MARK: Loudness history
@@ -92,17 +93,18 @@ final class DecibelStore {
     func save(_ e: LoudnessEntry) throws -> Int64 {
         let opt: (Double?) -> SQLValue = { $0.map { .double($0) } ?? .null }
         let values: [SQLValue] = [.double(e.started.timeIntervalSince1970), .text(e.title), e.source.map { .text($0) } ?? .null,
-                                  .double(e.integrated), opt(e.truePeak), opt(e.range), .double(e.seconds), .double(e.target)]
+                                  .double(e.integrated), opt(e.truePeak), opt(e.range), .double(e.seconds), .double(e.target),
+                                  e.curve.map { .text($0.encoded) } ?? .null]
         if let id = e.id {
             try db.run("""
                 UPDATE loudness_history SET started = ?, title = ?, source = ?, integrated = ?, true_peak = ?,
-                range_lu = ?, seconds = ?, target = ? WHERE id = ?
+                range_lu = ?, seconds = ?, target = ?, curve = ? WHERE id = ?
                 """, values + [.int(id)])
             return id
         }
         try db.run("""
-            INSERT INTO loudness_history (started, title, source, integrated, true_peak, range_lu, seconds, target)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO loudness_history (started, title, source, integrated, true_peak, range_lu, seconds, target, curve)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, values)
         var id: Int64 = 0
         try db.query("SELECT last_insert_rowid()") { id = $0.int(0) }
@@ -114,13 +116,13 @@ final class DecibelStore {
         var out: [LoudnessEntry] = []
         try db.query("""
             SELECT id, started, title, source, integrated, true_peak, range_lu, seconds, target,
-                   source IS NULL, true_peak IS NULL, range_lu IS NULL, hidden
+                   source IS NULL, true_peak IS NULL, range_lu IS NULL, hidden, coalesce(curve, '')
             FROM loudness_history ORDER BY started DESC LIMIT \(limit)
             """) { r in
             out.append(LoudnessEntry(id: r.int(0), started: Date(timeIntervalSince1970: r.double(1)), title: r.string(2),
                                      source: r.int(9) == 1 ? nil : r.string(3), integrated: r.double(4),
                                      truePeak: r.int(10) == 1 ? nil : r.double(5), range: r.int(11) == 1 ? nil : r.double(6),
-                                     seconds: r.double(7), target: r.double(8), hidden: r.int(12) != 0))
+                                     seconds: r.double(7), target: r.double(8), hidden: r.int(12) != 0, curve: LoudnessCurve(encoded: r.string(13))))
         }
         return out
     }

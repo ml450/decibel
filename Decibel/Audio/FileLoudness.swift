@@ -77,7 +77,7 @@ enum FileLoudness {
             return LoudnessReading(momentary: last?.momentary, shortTerm: last?.shortTerm,
                                    integrated: meter.integratedNow, maxMomentary: last?.maxMomentary,
                                    shortTermMax: meter.shortTermMaxNow, range: meter.rangeNow,
-                                   truePeak: meter.truePeakNow, seconds: meter.secondsNow)
+                                   truePeak: meter.truePeakNow, seconds: meter.secondsNow, curve: meter.curveNow)
         }.value
     }
 }

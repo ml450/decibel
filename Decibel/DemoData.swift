@@ -61,16 +61,33 @@ enum DemoData {
             ("Interview, rough cut", nil, -22.6, -4.0, 1520, 2.1),
             ("Podcast intro", "Logic Pro", -16.1, -1.2, 48, 4.3),
         ]
-        for (title, source, lufs, tp, seconds, daysAgo) in checks {
+        for (n, (title, source, lufs, tp, seconds, daysAgo)) in checks.enumerated() {
             try store.save(LoudnessEntry(started: now.addingTimeInterval(-daysAgo * 86_400), title: title, source: source,
                                          integrated: lufs, truePeak: tp, range: 6, seconds: seconds,
-                                         target: title.hasPrefix("Interview") ? -23 : -14))
+                                         target: title.hasPrefix("Interview") ? -23 : -14,
+                                         curve: curve(seconds: seconds, around: lufs - 1, seed: UInt64(n + 7))))
         }
         let hidden = try store.save(LoudnessEntry(started: now.addingTimeInterval(-6 * 86_400), title: "Old mix, v1",
                                                   source: "Logic Pro", integrated: -11.4, truePeak: 0.2, range: 5,
                                                   seconds: 190, target: -14))
         try store.setLoudnessHidden(id: hidden, true)
         return store
+    }
+
+    /// A made-up but believable loudness curve: verses, a louder chorus or two, a quiet intro and outro.
+    static func curve(seconds: Double, around level: Double, seed: UInt64) -> LoudnessCurve {
+        var rng = SeededRandom(seed: seed)
+        var c = LoudnessCurve()
+        let hops = Int(seconds * 10)
+        var drift = 0.0
+        for h in 0..<hops {
+            let t = Double(h) / Double(max(hops - 1, 1))
+            let section = sin(t * .pi * 5) * 3 + (t > 0.62 && t < 0.78 ? 4 : 0) - 1.5
+            let edges = t < 0.05 ? -14 * (1 - t / 0.05) : t > 0.95 ? -14 * (t - 0.95) / 0.05 : 0
+            drift = drift * 0.9 + rng.next(in: -1...1)
+            c.add(momentary: level + section + edges + drift * 1.2, hop: 0.1)
+        }
+        return c
     }
 
     /// Small deterministic generator so every snapshot looks the same.
