@@ -567,7 +567,12 @@ private struct TargetValue: View {
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
-            .background { LoudnessBox(active: active && !locked) }
+            // An accent outline, no fill; under the pointer a faint accent wash.
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.accent.opacity(active && !locked ? 0.12 : 0))
+                    .strokeBorder(Theme.accent, lineWidth: 1.5)
+            }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { inside in
                 hovering = inside
