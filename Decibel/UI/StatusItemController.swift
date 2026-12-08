@@ -19,7 +19,7 @@ final class StatusItemController {
 
     private let icon = PassthroughImageView()
     private let label = PassthroughLabel(labelWithString: "")
-    /// While Loudness measures: "−12.7 LUFS", left of the level.
+    /// While Loudness measures: the integrated value ("−12.7"), left of the level.
     private let lufsLabel = PassthroughLabel(labelWithString: "")
     private var lufsShown = false
     private let lufsGap: CGFloat = 5
@@ -110,13 +110,9 @@ final class StatusItemController {
     }
 
     private static func lufsText(_ number: String, color: NSColor) -> NSAttributedString {
-        let s = NSMutableAttributedString(string: number, attributes: [
+        let s = NSAttributedString(string: number, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold),
             .foregroundColor: color])
-        s.append(NSAttributedString(string: " LUFS", attributes: [
-            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
-            // The number's own colour, dimmed: the system greys vanish on the menu bar's vibrancy.
-            .foregroundColor: color.withAlphaComponent(0.7)]))
         return s
     }
 
