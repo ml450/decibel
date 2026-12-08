@@ -904,11 +904,7 @@ private struct DevicesCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
                     .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
-                // Playing, connected or not is the icon's colour now (blue, grey, faint); only Hidden
-                // still needs saying.
-                if model.bluetoothFailed == p.uid {
-                    Text("Couldn't connect").font(.caption2).foregroundStyle(.secondary)
-                }
+                // Just the name: playing, connected or not is the icon's colour (blue, grey, faint).
             }
             Spacer()
             HStack(spacing: 10) {
