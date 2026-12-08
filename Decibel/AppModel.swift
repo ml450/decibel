@@ -219,6 +219,16 @@ final class AppModel {
     }
     /// Volume keys are on but macOS hasn't allowed Decibel to catch them yet.
     private(set) var volumeKeysNeedAccess = false
+    /// Pressing Control twice opens or closes the panel from anywhere (needs Accessibility access too).
+    var controlTwice: Bool = UserDefaults.standard.object(forKey: "controlTwice") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(controlTwice, forKey: "controlTwice")
+            updateDoubleControl(ask: controlTwice)
+        }
+    }
+    /// Control twice is on but macOS hasn't allowed Decibel to listen for it yet.
+    private(set) var controlTwiceNeedsAccess = false
+    @ObservationIgnored let doubleControl = DoubleControl()
     @ObservationIgnored let gameHub = GameHub()
     /// Sony headphones' own EQ, over their Bluetooth control channel.
     @ObservationIgnored let sony = SonyHeadset()
@@ -727,6 +737,29 @@ final class AppModel {
     // MARK: Volume keys
 
     /// `ask`: show macOS's Accessibility prompt if access is missing (only when the user turns the keys on).
+    private func updateDoubleControl(ask: Bool) {
+        guard controlTwice else {
+            doubleControl.stop()
+            controlTwiceNeedsAccess = false
+            return
+        }
+        if doubleControl.start() {
+            controlTwiceNeedsAccess = false
+        } else {
+            controlTwiceNeedsAccess = true
+            if ask { VolumeKeys.askForAccess() }
+        }
+    }
+
+    /// Picks up Accessibility access allowed since the last look (called when the panel opens).
+    /// `askOnce` shows macOS's prompt the first time Control twice needs it, and never again.
+    func refreshKeyAccess(askOnce: Bool = false) {
+        updateVolumeKeys(ask: false)
+        let ask = askOnce && !UserDefaults.standard.bool(forKey: "controlTwiceAsked")
+        updateDoubleControl(ask: ask)
+        if ask && controlTwiceNeedsAccess { UserDefaults.standard.set(true, forKey: "controlTwiceAsked") }
+    }
+
     private func updateVolumeKeys(ask: Bool) {
         guard gameHubKeys else {
             volumeKeys.stop()

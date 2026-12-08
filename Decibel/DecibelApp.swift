@@ -195,6 +195,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateStatusItem()
 
         model.start()
+        model.doubleControl.onDoubleTap = { [weak self] in self?.togglePanel() }
+        model.refreshKeyAccess(askOnce: true)
 
         // `--loudness-test N [--loudness-source App]`: measure for N seconds and log the result (tests the whole chain).
         if let i = CommandLine.arguments.firstIndex(of: "--loudness-test"), i + 1 < CommandLine.arguments.count,
@@ -273,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.reloadStats()
         model.wake()   // opening the panel resumes a silence pause, so the level is live
         model.updater.checkIfStale()
+        model.refreshKeyAccess()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: statusItem.earRect, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()

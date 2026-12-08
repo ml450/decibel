@@ -88,6 +88,20 @@ enum SelfTest {
         check("GameHub wheel report", GameHub.parse([0x07, 0x25, 0x14, 0, 0]) == .wheel(attenuation: 20), "07 25 14 → −20 dB")
         check("GameHub status reply", GameHub.parse([0x01, 0xB0, 0, 0, 4, 1, 0x5B]) == .status, "01 b0 … → answering")
         check("GameHub other report", GameHub.parse([0x07, 0x40, 0x01]) == .other, "07 40 01 → ignored")
+
+        // Control twice: two short taps open; a held one, a slow pair or a key in between don't.
+        func taps(_ events: [(DoubleControl.Detector.Event, Double)]) -> Int {
+            var d = DoubleControl.Detector()
+            return events.filter { d.feed($0.0, at: $0.1) }.count
+        }
+        typealias CE = DoubleControl.Detector.Event
+        let c = CE.modifiers(.controlOnly), r = CE.modifiers(.none), k = CE.other, m = CE.modifiers(.other)
+        check("Control twice", taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)]) == 1
+              && taps([(c, 0), (r, 0.5), (c, 0.6), (r, 0.7)]) == 0
+              && taps([(c, 0), (r, 0.1), (c, 0.8), (r, 0.9)]) == 0
+              && taps([(c, 0), (r, 0.1), (k, 0.15), (c, 0.2), (r, 0.3)]) == 0
+              && taps([(c, 0), (m, 0.05), (r, 0.1), (c, 0.2), (r, 0.3)]) == 0,
+              "two quick taps open; held, slow or with a key between don't")
         var down = [0]
         while down.last! < 56 { down.append(GameHub.step(from: down.last!, louder: false)) }
         check("GameHub key steps", down.count == 17 && GameHub.step(from: 11, louder: true) == 7
