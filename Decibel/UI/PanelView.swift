@@ -203,6 +203,7 @@ private struct HomePage: View {
     @State private var pressing: HomeCard?
     @State private var pressSpoiled = false
     @State private var pressTimer: Task<Void, Never>?
+    @GestureState private var touching = false
 
     private static let space = "homeCards"
 
@@ -229,6 +230,7 @@ private struct HomePage: View {
             }
         }
         .coordinateSpace(name: Self.space)
+        .onChange(of: touching) { _, now in if !now { finishPress() } }
         .padding(.horizontal, 12)
         .padding(.top, 12)   // same gap under the tab bar as Loudness and Calibrate
         .padding(.bottom, 12)
@@ -281,17 +283,22 @@ private struct HomePage: View {
                     pressSpoiled = true
                 }
             }
-            .onEnded { _ in
-                pressTimer?.cancel()
-                pressing = nil
-                pressSpoiled = false
-                guard dragging != nil else { return }
-                withAnimation(.smooth(duration: 0.3)) {
-                    dragging = nil
-                    drag.y = 0
-                }
-                if !model.isSnapshot { HomeCard.save(order) }
-            }
+            // Resets by itself however the press ends, also when the system cancels it without an end.
+            .updating($touching) { _, touching, _ in touching = true }
+            .onEnded { _ in finishPress() }
+    }
+
+    /// The press is over: drop the card if one was up, and be ready for the next.
+    private func finishPress() {
+        pressTimer?.cancel()
+        pressing = nil
+        pressSpoiled = false
+        guard dragging != nil else { return }
+        withAnimation(.smooth(duration: 0.3)) {
+            dragging = nil
+            drag.y = 0
+        }
+        if !model.isSnapshot { HomeCard.save(order) }
     }
 
     private func lift(_ card: HomeCard) {
