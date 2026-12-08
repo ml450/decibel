@@ -97,7 +97,7 @@ struct DeviceTile: View {
         }
         // Top right, level with the number: Bluetooth on (in the accent) or off (grey).
         // On the player's centre line (its cover and buttons), and in line with the left side's inset.
-        .overlay(alignment: .topTrailing) { BluetoothSwitch().padding(.top, 12).padding(.trailing, 14) }
+        .overlay(alignment: .topTrailing) { BluetoothSwitch().padding(.top, 12).padding(.trailing, 17) }
     }
 }
 
