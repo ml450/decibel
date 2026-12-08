@@ -1046,6 +1046,13 @@ private struct DevicesCard: View {
             if inside { rightClicks.start { openMenu($0) } } else { rightClicks.stop() }
         }
         .onDisappear { rightClicks.stop() }
+        // Hidden devices fold away again once you leave Hearing, so it's as you left it set, not as you peeked.
+        .onChange(of: model.page) { _, page in
+            if page != .home && showHidden {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { showHidden = false; hiddenFade = 1 }
+            }
+        }
     }
 
     /// "Show 2 hidden" / "Hide 2 hidden", under a divider like the rows above it.
