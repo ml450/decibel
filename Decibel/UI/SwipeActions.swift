@@ -214,7 +214,10 @@ private struct SwipeActionButton: View {
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     // Wiggles for as long as the pointer rests on it, as if it's ready to go.
                     .keyframeAnimator(initialValue: 0.0, repeating: lit) { icon, angle in
-                        icon.rotationEffect(.degrees(angle))
+                        // Stopping a repeating animator leaves it wherever it was: once the pointer leaves,
+                        // it eases back upright.
+                        icon.rotationEffect(.degrees(lit ? angle : 0))
+                            .animation(.smooth(duration: 0.2), value: lit)
                     } keyframes: { _ in
                         KeyframeTrack {
                             CubicKeyframe(-10, duration: 0.08)
