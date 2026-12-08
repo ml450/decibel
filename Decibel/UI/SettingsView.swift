@@ -151,8 +151,11 @@ private struct AccentPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Accent color").font(.system(size: 13))
+            // First under the A of "Accent", last at the right edge, evenly spread between (the rings stick
+            // out 3 pt either side, like the swatches' own padding).
             HStack(spacing: 0) {
-                ForEach(AccentChoice.allCases) { choice in
+                ForEach(Array(AccentChoice.allCases.enumerated()), id: \.element) { i, choice in
+                    if i > 0 { Spacer(minLength: 0) }
                     let selected = appearance.accent == choice
                     swatch(choice)
                         .frame(width: 20, height: 20)
@@ -167,7 +170,6 @@ private struct AccentPicker: View {
                         .overlay(Circle().strokeBorder(selected ? choice.color : .white.opacity(hovered == choice ? 0.85 : 0),
                                                        lineWidth: selected ? 2 : 1.5))
                         .animation(.easeOut(duration: 0.15), value: hovered)
-                        .frame(maxWidth: .infinity)
                         .contentShape(Circle())
                         .onHover { inside in
                             if inside { hovered = choice } else if hovered == choice { hovered = nil }
@@ -175,6 +177,7 @@ private struct AccentPicker: View {
                         .onTapGesture { withAnimation(.smooth(duration: 0.25)) { appearance.accent = choice } }
                 }
             }
+            .padding(.horizontal, -3)
             if appearance.accent == .custom {
                 ColorWheel(hue: $appearance.customHue, saturation: $appearance.customSaturation)
                     .frame(width: 132, height: 132)
