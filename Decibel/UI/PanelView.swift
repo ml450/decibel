@@ -1052,7 +1052,8 @@ private struct ScanButton: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
-        .accessibilityLabel("Look for devices")
+        .help(model.bluetoothScanning ? L("Stop looking") : L("Look for devices"))
+        .accessibilityLabel(model.bluetoothScanning ? L("Stop looking") : L("Look for devices"))
     }
 }
 

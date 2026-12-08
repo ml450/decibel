@@ -11,9 +11,16 @@ struct NearbyDevice: Equatable, Identifiable {
 }
 
 extension AppModel {
-    /// Looks for nearby Bluetooth audio devices for a few seconds; they're listed under Devices.
+    /// Looks for nearby Bluetooth audio devices for a few seconds; they're listed under Devices. Pressed again
+    /// while it looks, it stops (what it found so far stays listed).
     func scanBluetooth() {
-        guard !isSnapshot, !bluetoothScanning else { return }
+        guard !isSnapshot else { return }
+        if bluetoothScanning {
+            bluetoothScanner?.stop()
+            bluetoothScanner = nil
+            bluetoothScanning = false
+            return
+        }
         let scanner = BluetoothScanner { [weak self] found in
             guard let self else { return }
             let known = Set(self.profiles.keys).union(self.hiddenNearby)
