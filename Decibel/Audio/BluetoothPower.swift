@@ -26,20 +26,10 @@ enum BluetoothPower {
         return true
     }
 
-    /// What a connected Bluetooth device is, for the list in the warning.
+    /// What a connected Bluetooth device is: keyboards and mice are named first in the warning.
     enum Kind: Int, Comparable {
         case keyboard, mouse, trackpad, headphones, speaker, other   // most specific first
 
-        var label: String {
-            switch self {
-            case .keyboard: L("Keyboard")
-            case .mouse: L("Mouse")
-            case .trackpad: L("Trackpad")
-            case .headphones: L("Headphones")
-            case .speaker: L("Speaker")
-            case .other: L("Other")
-            }
-        }
         static func < (a: Kind, b: Kind) -> Bool { a.rawValue < b.rawValue }
     }
 
@@ -112,8 +102,12 @@ enum BluetoothPower {
         if devices.isEmpty {
             alert.informativeText = L("Your Bluetooth keyboard and mouse will disconnect, and can't be used until Bluetooth is on again.")
         } else {
-            let list = devices.sorted { $0.kind < $1.kind }.map { "\($0.name) · \($0.kind.label)" }
-            alert.informativeText = L("These will disconnect:") + "\n\n" + list.joined(separator: "\n")
+            // One plain sentence with their names, keyboards and mice first: "Magic Keyboard and MX Master 2S
+            // will disconnect, …". More than three: the first two and how many more.
+            var names = devices.sorted { $0.kind < $1.kind }.map(\.name)
+            if names.count > 3 { names = Array(names.prefix(2)) + [L("%d more", names.count - 2)] }
+            alert.informativeText = L("%@ will disconnect, and can't be used until Bluetooth is on again.",
+                                      ListFormatter.localizedString(byJoining: names))
         }
         alert.alertStyle = .warning
         alert.addButton(withTitle: L("Cancel"))

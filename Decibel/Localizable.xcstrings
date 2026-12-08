@@ -72,6 +72,26 @@
         }
       }
     },
+    "%@ will disconnect, and can't be used until Bluetooth is on again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kobles fra og kan ikke brukes før Bluetooth er på igjen."
+          }
+        }
+      }
+    },
+    "%d more": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d til"
+          }
+        }
+      }
+    },
     "%d times": {
       "localizations": {
         "nb": {
@@ -852,16 +872,6 @@
         }
       }
     },
-    "Keyboard": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tastatur"
-          }
-        }
-      }
-    },
     "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Press play and play your video or song from start to end, or drop an audio or video file on the card to measure all of it at once, and see if it lands on the target. Drag the target up or down to change it.": {
       "localizations": {
         "nb": {
@@ -1068,16 +1078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meldinger"
-          }
-        }
-      }
-    },
-    "Mouse": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mus"
           }
         }
       }
@@ -1298,16 +1298,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oransje"
-          }
-        }
-      }
-    },
-    "Other": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Annet"
           }
         }
       }
@@ -1752,16 +1742,6 @@
         }
       }
     },
-    "Speaker": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Høyttaler"
-          }
-        }
-      }
-    },
     "Spotify or Music": {
       "localizations": {
         "nb": {
@@ -1902,16 +1882,6 @@
         }
       }
     },
-    "These will disconnect:": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disse kobles fra:"
-          }
-        }
-      }
-    },
     "This file has no sound.": {
       "localizations": {
         "nb": {
@@ -1938,16 +1908,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "For høyt for kringkasting."
-          }
-        }
-      }
-    },
-    "Trackpad": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Styreflate"
           }
         }
       }
