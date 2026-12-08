@@ -52,6 +52,26 @@
         }
       }
     },
+    "%@ LU too loud": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ LU for høyt"
+          }
+        }
+      }
+    },
+    "%@ LU too quiet": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ LU for lavt"
+          }
+        }
+      }
+    },
     "%d times": {
       "localizations": {
         "nb": {

@@ -331,11 +331,9 @@ struct LoudnessTab: View {
         let diff = integrated - goal
         let time = " · \(Self.duration(r.seconds))"
         if abs(diff) < 1 { return L("On target") + time }
+        // Short: the target is right above, in the top row.
         let amount = String(format: "%.1f", abs(diff))
-        let goalText = Self.number(goal).replacingOccurrences(of: ".0", with: "")
-        return (diff > 0
-            ? L("%@ LU louder than %@ LUFS.", amount, goalText) + target.tooLoudNote
-            : L("%@ LU quieter than %@ LUFS.", amount, goalText)) + time
+        return (diff > 0 ? L("%@ LU too loud", amount) : L("%@ LU too quiet", amount)) + time
     }
 
     /// Green within ±1 LU of the target, yellow within ±2, orange beyond.
