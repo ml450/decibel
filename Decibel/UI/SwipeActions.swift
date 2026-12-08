@@ -193,7 +193,6 @@ private struct SwipeActionButton: View {
     let interactive: Bool
     let perform: () -> Void
     @State private var hovering = false
-    @State private var wiggles = 0
 
     /// 0 to 1 over the first stretch of the swipe.
     private var appear: Double { min(max(Double(width - 10) / 30, 0), 1) }
@@ -213,16 +212,14 @@ private struct SwipeActionButton: View {
                     .foregroundStyle(color != nil && armed ? Color.white : lit ? Color.primary : .secondary)
                     // Grows in with the swipe rather than popping in at a set width.
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
-                    // A little wiggle as the pointer arrives, as if it's ready to go.
-                    .keyframeAnimator(initialValue: 0.0, trigger: wiggles) { icon, angle in
+                    // Wiggles for as long as the pointer rests on it, as if it's ready to go.
+                    .keyframeAnimator(initialValue: 0.0, repeating: lit) { icon, angle in
                         icon.rotationEffect(.degrees(angle))
                     } keyframes: { _ in
                         KeyframeTrack {
-                            CubicKeyframe(-12, duration: 0.07)
-                            CubicKeyframe(10, duration: 0.09)
-                            CubicKeyframe(-6, duration: 0.08)
-                            CubicKeyframe(3, duration: 0.07)
-                            CubicKeyframe(0, duration: 0.07)
+                            CubicKeyframe(-10, duration: 0.08)
+                            CubicKeyframe(10, duration: 0.16)
+                            CubicKeyframe(0, duration: 0.08)
                         }
                     }
                     .fixedSize()
@@ -230,7 +227,6 @@ private struct SwipeActionButton: View {
             }
             .animation(.easeOut(duration: 0.15), value: armed)
             .animation(.easeOut(duration: 0.15), value: lit)
-            .onChange(of: lit) { _, now in if now { wiggles += 1 } }
             .frame(width: max(width - 4, 0))
             .padding(.vertical, 4)
             .contentShape(Rectangle())
