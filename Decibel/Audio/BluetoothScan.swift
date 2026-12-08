@@ -16,7 +16,7 @@ extension AppModel {
         guard !isSnapshot, !bluetoothScanning else { return }
         let scanner = BluetoothScanner { [weak self] found in
             guard let self else { return }
-            let known = Set(self.profiles.keys)
+            let known = Set(self.profiles.keys).union(self.hiddenNearby)
             let fresh = found.filter { !known.contains($0.uid) }
             if fresh != self.nearbyBluetooth { self.nearbyBluetooth = fresh }
         } done: { [weak self] in
@@ -25,6 +25,12 @@ extension AppModel {
         }
         bluetoothScanner = scanner
         if scanner.start() { bluetoothScanning = true } else { bluetoothScanner = nil }
+    }
+
+    /// Swiped away: off the list; hidden ones stay off it in later scans too.
+    func dismissNearby(_ nearby: NearbyDevice, forever: Bool) {
+        nearbyBluetooth.removeAll { $0.uid == nearby.uid }
+        if forever { hiddenNearby.insert(nearby.uid) }
     }
 
     /// A nearby device clicked: pair with it, then connect and play through it. Clicking it again while

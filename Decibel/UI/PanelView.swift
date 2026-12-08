@@ -882,6 +882,16 @@ private struct DevicesCard: View {
                     .onHover { inside in
                         if inside { hoveredRow = n.uid } else if hoveredRow == n.uid { hoveredRow = nil }
                     }
+                    // Right: never list it again. Left: off the list for now (a new scan may find it).
+                    .modifier(Swipeable(
+                        id: n.uid, open: $openRow,
+                        leading: SwipeButton(title: L("Hide"), symbol: "eye.slash.fill", color: nil, slidesAway: true) {
+                            model.dismissNearby(n, forever: true)
+                        },
+                        trailing: SwipeButton(title: L("Remove"), symbol: "trash.fill", color: nil, slidesAway: true) {
+                            model.dismissNearby(n, forever: false)
+                        },
+                        bleed: 9))
                     .transition(.opacity)
                 }
             }
@@ -1024,16 +1034,17 @@ private struct DevicesCard: View {
 }
 
 /// Top right of Devices: looks for headphones and speakers nearby (in pairing mode) and lists them at the
-/// bottom. The waves ripple while it looks.
+/// bottom.
 private struct ScanButton: View {
     @Environment(AppModel.self) private var model
     @State private var hovered = false
 
     var body: some View {
         Button { model.scanBluetooth() } label: {
-            Image(systemName: "antenna.radiowaves.left.and.right")
-                .font(.system(size: 13, weight: .medium))
-                .symbolEffect(.variableColor.iterative, isActive: model.bluetoothScanning)
+            // A plus, as in "add a device" (radio waves read as a hotspot); it breathes while it looks.
+            Image(systemName: "plus")
+                .font(.system(size: 13, weight: .semibold))
+                .symbolEffect(.pulse, isActive: model.bluetoothScanning)
                 .foregroundStyle(model.bluetoothScanning || hovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 22, height: 14)   // no taller than the heading beside it
                 .contentShape(Rectangle())

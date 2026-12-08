@@ -50,6 +50,10 @@ final class AppModel {
     var bluetoothScanning = false
     @ObservationIgnored var bluetoothScanner: BluetoothScanner?
     @ObservationIgnored var bluetoothPairer: BluetoothPairer?
+    /// Nearby devices swiped away for good.
+    @ObservationIgnored var hiddenNearby = Set(UserDefaults.standard.stringArray(forKey: "hiddenNearbyBluetooth") ?? []) {
+        didSet { UserDefaults.standard.set(Array(hiddenNearby), forKey: "hiddenNearbyBluetooth") }
+    }
 
     // Headphone jack
     /// macOS calls everything in the headphone jack "External Headphones": one device, whatever it is.
