@@ -489,23 +489,34 @@ private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero
     @State private var hovering = false
+    /// While its menu is open: outlined in the accent, like a shortcut box listening.
+    @State private var open = false
 
     /// Each language as its flag (the names stay for VoiceOver).
     private static let choices = [("en", "🇺🇸", "English"), ("nb", "🇳🇴", "Norsk")]
 
     var body: some View {
         // Just the flag, in a box the size of the shortcut boxes and switches above it.
-        Button { show() } label: {
+        Button {
+            open = true
+            // The menu holds the run loop while it's open: draw the accent outline first, then show it.
+            DispatchQueue.main.async {
+                show()
+                open = false
+            }
+        } label: {
             Text(Self.choices.first { $0.0 == model.language }?.1 ?? "🇺🇸")
                 .font(.system(size: 13))
                 .frame(width: 44, height: 22)
                 .background {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)
+                        .strokeBorder(open ? AnyShapeStyle(Theme.accent)
+                                      : AnyShapeStyle(Color.primary.opacity(hovering ? 1 : 0.25)), lineWidth: 1.5)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onHover { hovering = $0 }
                 .animation(.smooth(duration: 0.3), value: hovering)
+                .animation(.smooth(duration: 0.2), value: open)
         }
         .buttonStyle(.plain)
         .fixedSize()
