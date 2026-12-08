@@ -26,57 +26,57 @@ enum BluetoothPower {
         return true
     }
 
-    /// Connected Bluetooth mice, keyboards and trackpads: switching Bluetooth off cuts them off too, and on
-    /// a desktop Mac that can leave no way to switch it back on. Read from the input devices themselves
-    /// (no permission needed, unlike asking Bluetooth, which comes back empty without it).
-    static var connectedInputDevices: [String] {
+    /// What switching Bluetooth off would cut off: the Bluetooth mice, keyboards and trackpads connected
+    /// now, and whether there is any other keyboard to switch it back on with (built in, or on a cable or
+    /// receiver). Read from the input devices themselves, which needs no permission. A sleeping Magic
+    /// Keyboard isn't connected at that moment, so a Mac with no other keyboard is always asked about.
+    private static func inputs() -> (bluetooth: [String], otherKeyboard: Bool) {
         var names: [String] = []
+        var otherKeyboard = false
         var iterator: io_iterator_t = 0
-        if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator) == KERN_SUCCESS {
-            defer { IOObjectRelease(iterator) }
-            while case let service = IOIteratorNext(iterator), service != 0 {
-                defer { IOObjectRelease(service) }
-                // On the device, or failing that on what it hangs from (some keyboards keep it there).
-                func property(_ key: String) -> Any? {
-                    IORegistryEntrySearchCFProperty(service, kIOServicePlane, key as CFString, kCFAllocatorDefault,
-                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
-                }
-                guard let transport = property("Transport") as? String,
-                      transport.localizedCaseInsensitiveContains("Bluetooth") else { continue }
-                var usages = property("DeviceUsagePairs") as? [[String: Int]] ?? []
-                if let page = property("PrimaryUsagePage") as? Int, let usage = property("PrimaryUsage") as? Int {
-                    usages.append(["DeviceUsagePage": page, "DeviceUsage": usage])
-                }
-                // Generic desktop pointer, mouse, keyboard or keypad; the keyboard page; or a digitizer (trackpad).
-                let isInput = usages.contains { pair in
-                    let page = pair["DeviceUsagePage"], usage = pair["DeviceUsage"]
-                    return (page == 1 && [1, 2, 6, 7].contains(usage)) || page == 7 || page == 13
-                }
-                guard isInput else { continue }
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator) == KERN_SUCCESS
+        else { return ([], false) }
+        defer { IOObjectRelease(iterator) }
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            func property(_ key: String) -> Any? {
+                IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+            }
+            var usages = property("DeviceUsagePairs") as? [[String: Int]] ?? []
+            if let page = property("PrimaryUsagePage") as? Int, let usage = property("PrimaryUsage") as? Int {
+                usages.append(["DeviceUsagePage": page, "DeviceUsage": usage])
+            }
+            func has(_ page: Int, _ usage: Int? = nil) -> Bool {
+                usages.contains { $0["DeviceUsagePage"] == page && (usage == nil || $0["DeviceUsage"] == usage) }
+            }
+            let keyboard = has(1, 6) || has(1, 7)
+            // Pointer, mouse, keyboard, keypad, or a digitizer (trackpad).
+            let input = keyboard || has(1, 1) || has(1, 2) || has(13)
+            let transport = property("Transport") as? String ?? ""
+            if transport.localizedCaseInsensitiveContains("Bluetooth") {
+                guard input else { continue }
                 let name = property("Product") as? String ?? L("A Bluetooth device")
                 if !names.contains(name) { names.append(name) }
+            } else if keyboard, (property("Built-In") as? Bool) == true
+                        || ["USB", "FIFO", "SPI", "I2C"].contains(transport) {
+                otherKeyboard = true
             }
         }
-        // Bluetooth's own list too, where it's allowed to answer.
-        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
-        for device in paired where device.isConnected()
-            && device.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorPeripheral) {
-            let name = device.name ?? L("A Bluetooth device")
-            if !names.contains(name) { names.append(name) }
-        }
-        return names
+        return (names, otherKeyboard)
     }
 
-    /// Asks first when switching off would take a mouse, keyboard or trackpad with it. True = go ahead.
+    /// Asks first when switching off could take a mouse, keyboard or trackpad with it. True = go ahead.
     @MainActor
     static func confirmTurningOff() -> Bool {
-        let inputs = connectedInputDevices
-        guard !inputs.isEmpty else { return true }
+        let (names, otherKeyboard) = inputs()
+        guard !names.isEmpty || !otherKeyboard else { return true }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Turn off Bluetooth?")
-        alert.informativeText = L("%@ will disconnect, and can't be used until Bluetooth is on again.",
-                                  ListFormatter.localizedString(byJoining: inputs))
+        alert.informativeText = otherKeyboard
+            ? L("%@ will disconnect, and can't be used until Bluetooth is on again.",
+                ListFormatter.localizedString(byJoining: names))
+            : L("Your Bluetooth keyboard and mouse will disconnect, and can't be used until Bluetooth is on again.")
         alert.alertStyle = .warning
         alert.addButton(withTitle: L("Cancel"))
         alert.addButton(withTitle: L("Turn Off")).hasDestructiveAction = true

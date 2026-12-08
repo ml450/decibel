@@ -2202,6 +2202,16 @@
         }
       }
     },
+    "Your Bluetooth keyboard and mouse will disconnect, and can't be used until Bluetooth is on again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth-tastaturet og -musa kobles fra og kan ikke brukes før Bluetooth er på igjen."
+          }
+        }
+      }
+    },
     "from the Mac": {
       "localizations": {
         "nb": {
