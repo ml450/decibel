@@ -342,8 +342,32 @@ private struct EqualizerCard: View {
 
 /// The curve: a smooth line through the ten bands with the colour under it, like a music app's EQ.
 /// Drag near a point to move it (half-dB steps, ±10 dB); double-click one for 0 dB.
-private struct EQCurve: View {
-    let gains: [Double]
+/// The gains as one animatable value, so the line, its fill and the dots are drawn from the same
+/// in-between gains on every frame (a reset glides as one, with no dot trailing the line).
+struct GainVector: VectorArithmetic {
+    var values: [Double]
+
+    static var zero: GainVector { GainVector(values: []) }
+
+    private static func combine(_ a: GainVector, _ b: GainVector, _ op: (Double, Double) -> Double) -> GainVector {
+        let n = max(a.values.count, b.values.count)
+        return GainVector(values: (0..<n).map { i in
+            op(i < a.values.count ? a.values[i] : 0, i < b.values.count ? b.values[i] : 0)
+        })
+    }
+    static func + (a: GainVector, b: GainVector) -> GainVector { combine(a, b, +) }
+    static func - (a: GainVector, b: GainVector) -> GainVector { combine(a, b, -) }
+    mutating func scale(by rhs: Double) { values = values.map { $0 * rhs } }
+    var magnitudeSquared: Double { values.reduce(0) { $0 + $1 * $1 } }
+}
+
+private struct EQCurve: View, Animatable {
+    var gains: [Double]
+
+    var animatableData: GainVector {
+        get { GainVector(values: gains) }
+        set { if newValue.values.count == gains.count { gains = newValue.values } }
+    }
     let labels: [String]
     let range: ClosedRange<Double>
     let step: Double
@@ -733,7 +757,7 @@ struct HelpButton: View {
 
     var body: some View {
         Button { open.toggle() } label: {
-            Image(systemName: "questionmark.circle").font(.system(size: 15))
+            Image(systemName: "questionmark.circle").font(.system(size: 17))
                 .foregroundStyle(buttonHovered || open ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 24, height: 24)
                 .contentShape(Circle())

@@ -260,14 +260,9 @@ struct LoudnessTab: View {
                     .animation(.easeOut(duration: 0.15), value: dropTargeted)
                     .allowsHitTesting(false)
             }
-            .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
-                guard !model.loudnessRunning, let provider = providers.first else { return false }
-                _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url else { return }
-                    Task { @MainActor in withAnimation(.smooth(duration: 0.3)) { model.measureFile(url) } }
-                }
-                return true
-            }
+            .modifier(FileDrop(targeted: $dropTargeted, enabled: !model.loudnessRunning) { url in
+                withAnimation(.smooth(duration: 0.3)) { model.measureFile(url) }
+            })
             .frame(maxHeight: .infinity)
 
         }
@@ -667,5 +662,27 @@ private struct SourceMenu: View {
             menu.addItem(item)
         }
         PanelMenu.popUp(menu, below: frame, width: frame.width)
+    }
+}
+
+/// Takes a file dropped on the view. Left out of snapshots, where the drop view renders as a placeholder.
+private struct FileDrop: ViewModifier {
+    @Binding var targeted: Bool
+    let enabled: Bool
+    let drop: (URL) -> Void
+
+    func body(content: Content) -> some View {
+        if CommandLine.arguments.contains("--snapshot") {
+            content
+        } else {
+            content.onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+                guard enabled, let provider = providers.first else { return false }
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor in drop(url) }
+                }
+                return true
+            }
+        }
     }
 }
