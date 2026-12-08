@@ -186,16 +186,13 @@ struct LoudnessTimeline: View {
                 .frame(width: 7, height: 7)
                 .position(p)
         }
-        // The time quiet and grey, then the loudness in its colour with a small unit: two things, not a sentence.
+        // The time quiet and grey, then the loudness in its colour: two things, not a sentence.
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Text(LoudnessTab.duration(Double(i) * curve.interval))
                 .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
             if value.isFinite {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(LoudnessTab.number(value)).font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(LoudnessTab.color(value - target))
-                    Text("LUFS").font(.system(size: 8, weight: .medium)).foregroundStyle(.secondary)
-                }
+                Text(LoudnessTab.number(value)).font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LoudnessTab.color(value - target))
             } else {
                 Text("Silence").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
             }

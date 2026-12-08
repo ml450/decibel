@@ -219,13 +219,10 @@ private struct HistoryRow: View {
                 Text(details).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(LoudnessTab.number(entry.integrated))
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(LoudnessTab.color(entry.integrated - entry.target))
-                Text("LUFS").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
+            Text(LoudnessTab.number(entry.integrated))
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(LoudnessTab.color(entry.integrated - entry.target))
         }
         .opacity(entry.hidden ? 0.45 : 1)
         .frame(maxHeight: .infinity)

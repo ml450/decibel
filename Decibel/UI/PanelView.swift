@@ -28,7 +28,7 @@ struct PanelView: View {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 Divider()
-                FooterBar(showsSettings: model.page != .settings)
+                FooterBar()
             }
             .onHeightChange { footerHeight = $0; report() }
         }
@@ -1128,6 +1128,8 @@ private struct SettingsGear: View {
         Button {
             // A quick turn alongside the page change, never ahead of it.
             withAnimation(.easeOut(duration: 0.3)) { turn += 90 }
+            // On Settings it takes you back, like the back arrow.
+            if model.page == .settings { model.goBack(); return }
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
         } label: {
