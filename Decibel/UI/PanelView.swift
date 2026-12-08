@@ -264,9 +264,14 @@ struct LevelsCard: View {
                 Text(Format.duration(selectedStart == nil ? s.seconds : selected?.seconds ?? 0))
                 Text("·").foregroundStyle(.tertiary)
                 Text(selectedStart.map { bucketLabel($0) } ?? Format.rangeLabel(range, s.interval))
+                if model.page == .home {   // all devices together, so not on a device page
+                    Spacer(minLength: 8)
+                    WeeklyDoseBadge(dose: model.weeklyDose)
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            .lineLimit(1)
             .padding(.top, -6)
 
             TimelineView(.animation(paused: restoreStart == nil && held == nil)) { timeline in
@@ -1260,5 +1265,36 @@ private struct TabStack: Layout {
             sub.place(at: bounds.origin, anchor: .topLeading,
                       proposal: ProposedViewSize(width: bounds.width, height: height))
         }
+    }
+}
+
+/// The rolling 7-day sound dose (1 = 80 dB(A) for 40 hours) as a small ring and a percentage, at the
+/// end of the Average line: green under 80 %, orange up to 100 %, red past it.
+struct WeeklyDoseBadge: View {
+    let dose: Double
+
+    static let hoursAt80: Double = 40
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: min(dose, 1))
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 10, height: 10)
+            .animation(.smooth(duration: 0.5), value: dose)
+            Text("\(Int((dose * 100).rounded()))% weekly dose")
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(Int((dose * 100).rounded())) percent of the weekly sound dose")
+    }
+
+    private var color: Color {
+        dose >= 1 ? .red : dose >= 0.8 ? .orange : Theme.safe
     }
 }

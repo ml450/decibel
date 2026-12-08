@@ -1033,6 +1033,8 @@ final class AppModel {
     }
 
     private func checkDoseNotification() {
+        // Snapshots and the self-test run on sample data: no notifications, no flags written.
+        guard !isSnapshot, !["--snapshot", "--selftest"].contains(where: CommandLine.arguments.contains) else { return }
         let key = "notifiedWeeklyDose"
         let defaults = UserDefaults.standard
         if weeklyDose >= 1, !defaults.bool(forKey: key) {
@@ -1044,6 +1046,19 @@ final class AppModel {
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "weekly-dose", content: content, trigger: nil))
         } else if weeklyDose < 0.95 {
             defaults.set(false, forKey: key)
+        }
+        // A heads-up at 80 %, while there's still time to turn it down.
+        let early = "notifiedWeeklyDose80"
+        if weeklyDose >= 0.8, weeklyDose < 1, !defaults.bool(forKey: early) {
+            defaults.set(true, forKey: early)
+            let hours = Int(((1 - weeklyDose) * WeeklyDoseBadge.hoursAt80).rounded())
+            let content = UNMutableNotificationContent()
+            content.title = "80% of this week's sound dose"
+            content.body = "About \(hours) hours left at 80 dB. Turning it down a little helps."
+            content.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "weekly-dose-80", content: content, trigger: nil))
+        } else if weeklyDose < 0.75 {
+            defaults.set(false, forKey: early)
         }
     }
 
