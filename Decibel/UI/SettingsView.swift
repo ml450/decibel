@@ -299,16 +299,22 @@ private struct ShortcutField: View {
         Button {
             if recording { save() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
         } label: {
-            // Just the key, in a capsule the size of the switches above.
+            // Just the key, in a box the size of the switches above.
             Group {
                 if let shown { keys(shown, count) } else { Text("Off").foregroundStyle(.secondary) }
             }
             .font(.system(size: 12))
             .lineLimit(1)
             .frame(width: 44, height: 22)   // the switches' size, so the column lines up
-            .background(Capsule().fill(Color.primary.opacity(hoveringField || recording ? 0.14 : 0.09)))
-            .contentShape(Capsule())
-            .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 1.5).opacity(recording ? 1 : 0))
+            // Like the −14 LUFS button: a light grey outline, no fill (brighter under the pointer), the
+            // accent while listening.
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(recording ? AnyShapeStyle(Theme.accent)
+                                  : AnyShapeStyle(Color.primary.opacity(hoveringField ? 0.4 : 0.25)),
+                                  lineWidth: 1.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .onHover { hoveringField = $0 }
             .animation(.easeOut(duration: 0.12), value: hoveringField)
         }
