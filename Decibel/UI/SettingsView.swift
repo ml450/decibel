@@ -38,6 +38,13 @@ struct SettingsPage: View {
                         }
                     }
                     Divider()
+                    row("Listening history") {
+                        OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
+                    }
+                }
+
+                // Opening the panel, and what it speaks and plays.
+                section("Controls") {
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
                             if let combo { model.openCombo = combo }
@@ -58,10 +65,6 @@ struct SettingsPage: View {
                     Divider()
                     // What a click on "Not playing" opens.
                     row("Music app") { MusicAppPicker() }
-                    Divider()
-                    row("Listening history") {
-                        OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
-                    }
                 }
 
                 section("Appearance") {
