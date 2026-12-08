@@ -596,13 +596,14 @@ private struct TargetValue: View {
             .lineLimit(1)
             .padding(.horizontal, compact ? 8 : 14)
             .frame(maxWidth: .infinity, minHeight: compact ? 20 : LoudnessBox.height)
-            // A light grey outline, no fill (a touch brighter under the pointer); the accent while dragging.
+            // An outline, no fill: grey like the History and ? icons, white under the pointer, the accent while dragging.
             .background {
                 RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous)
                     .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
-                                  : AnyShapeStyle(Color.primary.opacity(hovering && !locked ? 0.4 : 0.25)),
+                                  : hovering && !locked ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.secondary),
                                   lineWidth: 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
+                    .animation(.easeOut(duration: 0.12), value: hovering)
             }
             .contentShape(RoundedRectangle(cornerRadius: compact ? 6 : 10, style: .continuous))
             .onHover { inside in
