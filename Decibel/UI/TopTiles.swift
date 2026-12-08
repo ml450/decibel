@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Live level as a big number ("56 dB"), coloured green / yellow / red by level; grey "Silent" when quiet.
+/// Live level as a big number ("56 dB"), coloured green / yellow / red by level; "0 dB" when nothing plays.
 /// Takes the place of the device icon in both the tile and the wide header.
 struct LiveLevel: View {
     @Environment(AppModel.self) private var model
@@ -11,12 +11,12 @@ struct LiveLevel: View {
     @State private var hovering = false
     @State private var hoverBegan = Date()
     /// Just unmuted: "Muted" stays until the first level comes in (or a moment passes), rather than
-    /// flashing "Silent" on its way to a number.
+    /// flashing 0 dB on its way to a number.
     @State private var unmuting = false
 
-    /// "Muted" rather than "Silent" when there is no level.
+    /// "Muted" rather than 0 dB when there is no level.
     private var showsMuted: Bool { unmuting || model.volume.muted || (model.volume.isSilent && model.liveDBFS != nil) }
-    /// "Silent" (nothing playing) is just a word: no shake, nothing to click.
+    /// Nothing playing: "0 dB", with no shake and nothing to click.
     private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
     private var canMute: Bool { model.volume.hasControl && !model.isSnapshot && !showsSilent }
     private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted || unmuting) }
@@ -54,9 +54,10 @@ struct LiveLevel: View {
     }
 
     private var level: some View {
-        // The number and "Muted"/"Silent" fade into each other in place, like the volume bar drawing in.
+        // The number and "Muted" fade into each other in place, like the volume bar drawing in. Nothing
+        // playing is just 0 dB.
         ZStack(alignment: .leading) {
-            if let spl = model.liveSPL {
+            if let spl = model.liveSPL ?? (showsMuted ? nil : 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Format.db(spl))
                         .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -68,14 +69,14 @@ struct LiveLevel: View {
                 .animation(.snappy, value: Int(spl))
                 .transition(.opacity)
             } else {
-                Text(showsMuted ? "Muted" : "Silent")
+                Text("Muted")
                     .font(.system(size: 28, weight: .semibold, design: .rounded))   // as big as the number it stands for
                     .foregroundStyle(.tertiary)
                     .contentTransition(.opacity)
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: model.liveSPL == nil)
+        .animation(.easeInOut(duration: 0.35), value: showsMuted)
     }
 }
 
