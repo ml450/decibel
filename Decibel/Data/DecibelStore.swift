@@ -78,6 +78,11 @@ final class DecibelStore {
                 target     REAL NOT NULL
             );
             """)
+        var historyColumns: Set<String> = []
+        try db.query("PRAGMA table_info(loudness_history)") { r in historyColumns.insert(r.string(1)) }
+        if !historyColumns.contains("hidden") {
+            try db.execute("ALTER TABLE loudness_history ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     // MARK: Loudness history
@@ -109,15 +114,23 @@ final class DecibelStore {
         var out: [LoudnessEntry] = []
         try db.query("""
             SELECT id, started, title, source, integrated, true_peak, range_lu, seconds, target,
-                   source IS NULL, true_peak IS NULL, range_lu IS NULL
+                   source IS NULL, true_peak IS NULL, range_lu IS NULL, hidden
             FROM loudness_history ORDER BY started DESC LIMIT \(limit)
             """) { r in
             out.append(LoudnessEntry(id: r.int(0), started: Date(timeIntervalSince1970: r.double(1)), title: r.string(2),
                                      source: r.int(9) == 1 ? nil : r.string(3), integrated: r.double(4),
                                      truePeak: r.int(10) == 1 ? nil : r.double(5), range: r.int(11) == 1 ? nil : r.double(6),
-                                     seconds: r.double(7), target: r.double(8)))
+                                     seconds: r.double(7), target: r.double(8), hidden: r.int(12) != 0))
         }
         return out
+    }
+
+    func setLoudnessHidden(id: Int64, _ hidden: Bool) throws {
+        try db.run("UPDATE loudness_history SET hidden = ? WHERE id = ?", [.int(hidden ? 1 : 0), .int(id)])
+    }
+
+    func renameLoudness(id: Int64, title: String) throws {
+        try db.run("UPDATE loudness_history SET title = ? WHERE id = ?", [.text(title), .int(id)])
     }
 
     func deleteLoudness(id: Int64) throws {

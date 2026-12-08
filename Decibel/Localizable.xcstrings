@@ -1272,6 +1272,16 @@
         }
       }
     },
+    "Rename": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gi nytt navn"
+          }
+        }
+      }
+    },
     "Reset": {
       "localizations": {
         "nb": {
@@ -1408,6 +1418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kort maks"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis"
           }
         }
       }

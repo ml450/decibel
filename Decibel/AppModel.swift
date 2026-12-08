@@ -732,6 +732,21 @@ final class AppModel {
         loudnessHistory.removeAll { $0.id == id }
     }
 
+    func setLoudnessEntryHidden(_ entry: LoudnessEntry, _ hidden: Bool) {
+        guard let id = entry.id else { return }
+        try? store.setLoudnessHidden(id: id, hidden)
+        if let i = loudnessHistory.firstIndex(where: { $0.id == id }) { loudnessHistory[i].hidden = hidden }
+    }
+
+    func renameLoudnessEntry(_ entry: LoudnessEntry, to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = entry.id, !title.isEmpty, title != entry.title else { return }
+        try? store.renameLoudness(id: id, title: title)
+        // Saving the same measurement again keeps the new name.
+        if id == loudnessEntryID { loudnessTitle = title }
+        if let i = loudnessHistory.firstIndex(where: { $0.id == id }) { loudnessHistory[i].title = title }
+    }
+
     func clearLoudnessHistory() {
         try? store.clearLoudnessHistory()
         loudnessEntryID = nil

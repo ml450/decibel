@@ -141,11 +141,15 @@ enum SelfTest {
             entry.id = try store.save(entry)
             entry.integrated = -13.8
             try store.save(entry)
+            try store.setLoudnessHidden(id: entry.id!, true)
+            try store.renameLoudness(id: entry.id!, title: "Renamed")
+            try store.save(entry)   // saving again keeps it hidden
             let saved = try store.loudnessHistory()
             let ok = saved.count == 1 && saved[0].integrated == -13.8 && saved[0].source == nil && saved[0].truePeak == nil
+                && saved[0].hidden
             try store.deleteLoudness(id: entry.id!)
             let emptied = try store.loudnessHistory().isEmpty
-            check("loudness history", ok && emptied, "saved, updated, deleted")
+            check("loudness history", ok && emptied, "saved, hidden, renamed, updated, deleted")
 
             // Settings kept with the history: cleared from UserDefaults (as Uninstall does), they come back.
             let suite = "DecibelSelfTest-\(UUID().uuidString)"

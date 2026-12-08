@@ -844,7 +844,7 @@ private struct DevicesCard: View {
                 withAnimation(.easeOut(duration: 0.35).delay(0.12)) { hiddenFade = 1 }
             }
         } label: {
-            Text("\(showHidden ? "Hide" : "Show") \(count) hidden")
+            Text("\(showHidden ? L("Hide") : L("Show")) \(count) hidden")
                 .contentTransition(.identity)   // one label sliding with the rows, not two crossfading
                 .foregroundStyle(Theme.accent)
                 .opacity(toggleHovered ? 0.7 : 1)

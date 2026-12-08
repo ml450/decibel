@@ -158,6 +158,7 @@ struct LoudnessEntry: Equatable, Identifiable {
     var range: Double?
     var seconds: Double
     var target: Double
+    var hidden = false
 }
 
 struct LoudnessReading: Equatable {

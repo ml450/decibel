@@ -66,6 +66,10 @@ enum DemoData {
                                          integrated: lufs, truePeak: tp, range: 6, seconds: seconds,
                                          target: title.hasPrefix("Interview") ? -23 : -14))
         }
+        let hidden = try store.save(LoudnessEntry(started: now.addingTimeInterval(-6 * 86_400), title: "Old mix, v1",
+                                                  source: "Logic Pro", integrated: -11.4, truePeak: 0.2, range: 5,
+                                                  seconds: 190, target: -14))
+        try store.setLoudnessHidden(id: hidden, true)
         return store
     }
 

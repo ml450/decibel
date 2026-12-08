@@ -25,30 +25,45 @@ struct HistoryButton: View {
     }
 }
 
-/// Past loudness measurements, newest first. Swipe one left (two fingers, or drag) to delete it, as in
-/// Mail; right-click works too.
+/// Past loudness measurements, newest first. Swipe one left (two fingers, or drag) to delete it and right
+/// to hide it, as in Mail; right-click to rename, hide or delete it.
 struct LoudnessHistoryPage: View {
     @Environment(AppModel.self) private var model
     /// The row swiped open; opening another closes it.
-    @State private var openRow: Int64? =
-        CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("swiped") ? -1 : nil
+    @State private var openRow: Int64? = Self.snapshotSwipe != 0 ? -1 : nil
+    /// The row whose name is being edited.
+    @State private var renaming: Int64?
+    @State private var showHidden = false
+    @State private var toggleHovered = false
+    /// Hidden rows fade in after the list has grown, and out before it shrinks, so it never bounces.
+    @State private var hiddenFade = 1.0
 
     /// Room for seven rows (and half of the next, so it reads as scrollable); more scroll.
     private static let rowHeight: CGFloat = 52
     private static let visibleRows = 7
+    /// Snapshots: `swiped` opens the first row to Delete, `swipedright` to Hide.
+    fileprivate static let snapshotSwipe: CGFloat = {
+        let args = CommandLine.arguments
+        guard args.contains("--snapshot") else { return 0 }
+        return args.contains("swipedright") ? 1 : args.contains("swiped") ? -1 : 0
+    }()
 
     private func rows(_ entries: [LoudnessEntry]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                 if i > 0 { Divider() }
-                HistoryRow(entry: e, openRow: $openRow, snapshotOpen: openRow == -1 && i == 0)
+                HistoryRow(entry: e, openRow: $openRow, renaming: $renaming, showsHidden: showHidden,
+                           snapshotOpen: openRow == -1 && i == 0 ? Self.snapshotSwipe : 0)
                     .frame(height: Self.rowHeight)
+                    .opacity(e.hidden ? hiddenFade : 1)
             }
         }
     }
 
     var body: some View {
         let entries = model.loudnessHistory
+        let shown = entries.filter { !$0.hidden || showHidden }
+        let hiddenCount = entries.filter(\.hidden).count
         VStack(spacing: 0) {
             PageHeader(title: "History")
             Divider()
@@ -70,11 +85,16 @@ struct LoudnessHistoryPage: View {
                 } else {
                     Card {
                         // Only a long list scrolls; a short one is just its rows.
-                        if entries.count > Self.visibleRows {
-                            ScrollView { rows(entries) }
+                        if shown.count > Self.visibleRows {
+                            ScrollView { rows(shown) }
                                 .frame(height: CGFloat(Self.visibleRows) * Self.rowHeight + Self.rowHeight / 2)
-                        } else {
-                            rows(entries)
+                        } else if !shown.isEmpty {
+                            rows(shown)
+                        }
+                        if hiddenCount > 0 {
+                            hiddenToggle(hiddenCount)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, shown.isEmpty ? 0 : 4)
                         }
                     }
                     Button("Clear History", role: .destructive) { confirmClear() }
@@ -84,6 +104,35 @@ struct LoudnessHistoryPage: View {
             .padding(12)
         }
         .animation(.smooth(duration: 0.25), value: entries)
+        .onChange(of: hiddenCount) { _, n in if n == 0 { showHidden = false } }
+    }
+
+    /// "Show 2 hidden" / "Hide 2 hidden", as under the devices in Hearing.
+    private func hiddenToggle(_ count: Int) -> some View {
+        Button {
+            var t = Transaction(); t.disablesAnimations = true
+            if showHidden {
+                withAnimation(.easeIn(duration: 0.15)) { hiddenFade = 0 } completion: {
+                    withAnimation(.smooth(duration: 0.35)) { showHidden = false } completion: {
+                        withTransaction(t) { hiddenFade = 1 }
+                    }
+                }
+            } else {
+                withTransaction(t) { hiddenFade = 0 }
+                withAnimation(.smooth(duration: 0.35)) { showHidden = true }
+                withAnimation(.easeOut(duration: 0.35).delay(0.12)) { hiddenFade = 1 }
+            }
+        } label: {
+            Text("\(showHidden ? L("Hide") : L("Show")) \(count) hidden")
+                .contentTransition(.identity)
+                .foregroundStyle(Theme.accent)
+                .opacity(toggleHovered ? 0.7 : 1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { toggleHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: toggleHovered)
+        .font(.system(size: 12, weight: .medium))
     }
 
     private func confirmClear() {
@@ -101,11 +150,16 @@ struct LoudnessHistoryPage: View {
 
 private struct HistoryRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     let entry: LoudnessEntry
     @Binding var openRow: Int64?
-    var snapshotOpen = false
+    @Binding var renaming: Int64?
+    /// Hidden rows are on show, so hiding one leaves it in place.
+    var showsHidden = false
+    /// Snapshots: −1 opens it to Delete, 1 to Hide.
+    var snapshotOpen: CGFloat = 0
 
-    /// How far the row slides to show its Delete button; past `fullSwipe` of the row's width it just goes.
+    /// How far the row slides to show its button; past `fullSwipe` of the row's width it just goes.
     private static let reveal: CGFloat = 76
     private static let fullSwipe: CGFloat = 0.6
 
@@ -115,51 +169,90 @@ private struct HistoryRow: View {
     @State private var hovering = false
     @State private var swiping = false
     @State private var monitor: Any?
+    @State private var rightClicks = RightClickWatcher()
+    @State private var menuOpen = false
+    @State private var draft = ""
+    @FocusState private var nameFocused: Bool
+
+    private var isRenaming: Bool { renaming == entry.id && entry.id != nil }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            // Behind the row: the red Delete, as wide as the row has slid.
+        ZStack {
+            // Behind the row, as wide as it has slid: the red Delete on the right, the grey Hide on the left.
             if offset < 0 {
-                Button { delete() } label: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.red)
-                        Text("Delete").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                            .lineLimit(1).fixedSize()
-                            .opacity(-offset > 44 ? 1 : 0)
-                    }
-                    .frame(width: -offset - 4)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
+                action(L("Delete"), color: .red, width: -offset) { delete() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else if offset > 0 {
+                action(entry.hidden ? L("Unhide") : L("Hide"), color: Color(nsColor: .systemGray), width: offset) {
+                    toggleHidden()
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Delete")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             content
+                .background {
+                    if menuOpen {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09))
+                            .padding(.horizontal, -6)
+                            .padding(.vertical, 4)
+                    }
+                }
                 .offset(x: offset)
         }
         .clipped()
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(drag)
+        .gesture(drag, including: isRenaming ? .subviews : .all)
         .onTapGesture { if offset != 0 { close() } }
         .onHover { inside in
             hovering = inside
-            if inside { watchScroll() } else if !swiping { unwatchScroll() }
+            if inside {
+                watchScroll()
+                rightClicks.start { openMenu($0) }
+            } else {
+                if !swiping { unwatchScroll() }
+                rightClicks.stop()
+            }
         }
         .onChange(of: openRow) { _, row in if row != entry.id, offset != 0, !swiping { close() } }
-        .onDisappear { unwatchScroll() }
-        .onAppear { if snapshotOpen { offset = -Self.reveal } }
-        .contextMenu {
-            Button("Delete", role: .destructive) { delete() }
-        }
+        .onDisappear { unwatchScroll(); rightClicks.stop() }
+        .onAppear { if snapshotOpen != 0 { offset = snapshotOpen * Self.reveal } }
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: L("Rename")) { startRename() }
+        .accessibilityAction(named: entry.hidden ? L("Unhide") : L("Hide")) { toggleHidden() }
         .accessibilityAction(named: L("Delete")) { delete() }
+    }
+
+    private func action(_ title: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color)
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .lineLimit(1).fixedSize()
+                    .opacity(width > 44 ? 1 : 0)
+            }
+            .frame(width: max(width - 4, 0))
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private var content: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                if isRenaming {
+                    TextField("", text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .semibold))
+                        .focused($nameFocused)
+                        .onSubmit { commitRename() }
+                        .onExitCommand { renaming = nil }
+                        .onChange(of: nameFocused) { _, focused in if !focused { commitRename() } }
+                } else {
+                    Text(entry.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                }
                 Text(details).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -171,8 +264,41 @@ private struct HistoryRow: View {
                 Text("LUFS").font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
+        .opacity(entry.hidden ? 0.45 : 1)
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
+    }
+
+    // MARK: Right-click
+
+    /// Rename, Hide (or Unhide) and, in red, Delete. The row keeps a soft highlight while the menu is open.
+    private func openMenu(_ event: NSEvent) -> Bool {
+        guard hovering, entry.id != nil else { return false }
+        let items: [PopupMenu.Item] = [
+            .init(L("Rename")) { startRename() },
+            .init(entry.hidden ? L("Unhide") : L("Hide")) { toggleHidden() },
+            .init(L("Delete"), destructive: true) { delete() },
+        ]
+        menuOpen = true
+        DispatchQueue.main.async {
+            PopupMenu.show(items, for: event)
+            menuOpen = false
+        }
+        return true
+    }
+
+    private func startRename() {
+        close()
+        draft = entry.title
+        renaming = entry.id
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { nameFocused = true }
+    }
+
+    private func commitRename() {
+        guard isRenaming else { return }
+        model.renameLoudnessEntry(entry, to: draft)
+        renaming = nil
     }
 
     // MARK: Swiping
@@ -210,7 +336,7 @@ private struct HistoryRow: View {
     private func handleScroll(phase: NSEvent.Phase, momentum: NSEvent.Phase, dx: CGFloat, dy: CGFloat, inverted: Bool) -> Bool {
         if !momentum.isEmpty { return swiping || offset != 0 }   // the glide after lifting: ours to swallow
         if phase.contains(.began) {
-            guard hovering, abs(dx) > abs(dy) else { return false }
+            guard hovering, !isRenaming, abs(dx) > abs(dy) else { return false }
             begin()
             return true
         }
@@ -231,18 +357,17 @@ private struct HistoryRow: View {
         openRow = entry.id
     }
 
-    /// Follows the hand; past the full width it gives a little, as a rubber band.
+    /// Follows the hand; past the full width either way it gives a little, as a rubber band.
     private func move(to x: CGFloat) {
-        let limit = -width
-        offset = x > 0 ? 0 : x < limit ? limit + (x - limit) / 4 : x
+        offset = x < -width ? -width + (x + width) / 4 : x > width ? width + (x - width) / 4 : x
     }
 
     private func settle() {
         swiping = false
-        if -offset > width * Self.fullSwipe {
-            delete()
-        } else if -offset > Self.reveal / 2 {
-            withAnimation(.smooth(duration: 0.25)) { offset = -Self.reveal }
+        if abs(offset) > width * Self.fullSwipe {
+            if offset < 0 { delete() } else { toggleHidden() }
+        } else if abs(offset) > Self.reveal / 2 {
+            withAnimation(.smooth(duration: 0.25)) { offset = offset < 0 ? -Self.reveal : Self.reveal }
             openRow = entry.id
         } else {
             close()
@@ -261,7 +386,27 @@ private struct HistoryRow: View {
         }
     }
 
-    /// "Today 14:32 · 3:41 · Target −14"
+    /// Hiding slides the row off to the right and away (unless hidden rows are on show; then it stays, dimmed).
+    private func toggleHidden() {
+        let hide = !entry.hidden
+        if openRow == entry.id { openRow = nil }
+        if hide, !showsHidden {
+            withAnimation(.smooth(duration: 0.2)) { offset = width }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                withAnimation(.smooth(duration: 0.25)) {
+                    model.setLoudnessEntryHidden(entry, true)
+                    offset = 0
+                }
+            }
+        } else {
+            withAnimation(.smooth(duration: 0.25)) {
+                offset = 0
+                model.setLoudnessEntryHidden(entry, hide)
+            }
+        }
+    }
+
+    /// "Today 14:32 · 3:41 · Target −14", led by "Hidden" for a hidden one.
     private var details: String {
         let cal = Calendar.current
         let time = entry.started.formatted(date: .omitted, time: .shortened)
@@ -269,6 +414,7 @@ private struct HistoryRow: View {
             : cal.isDateInYesterday(entry.started) ? L("Yesterday")
             : entry.started.formatted(.dateTime.day().month(.abbreviated))
         let target = LoudnessTarget.format(entry.target)
-        return "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · \(L("Target")) \(target)"
+        let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · \(L("Target")) \(target)"
+        return entry.hidden ? "\(L("Hidden")) · \(line)" : line
     }
 }
