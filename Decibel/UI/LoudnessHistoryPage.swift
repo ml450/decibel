@@ -395,15 +395,14 @@ private struct HistoryRow: View {
         }
     }
 
-    /// "Today 14:32 · 3:41 · Target −14", led by "Hidden" for a hidden one.
+    /// "Today 14:32 · 3:41", led by "Hidden" for a hidden one.
     private var details: String {
         let cal = Calendar.current
         let time = entry.started.formatted(date: .omitted, time: .shortened)
         let day = cal.isDateInToday(entry.started) ? L("Today")
             : cal.isDateInYesterday(entry.started) ? L("Yesterday")
             : entry.started.formatted(.dateTime.day().month(.abbreviated))
-        let target = LoudnessTarget.format(entry.target)
-        let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · \(L("Target")) \(target)"
+        let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds))"
         return entry.hidden ? "\(L("Hidden")) · \(line)" : line
     }
 }
