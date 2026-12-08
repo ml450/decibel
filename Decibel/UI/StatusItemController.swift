@@ -19,6 +19,10 @@ final class StatusItemController {
 
     private let icon = PassthroughImageView()
     private let label = PassthroughLabel(labelWithString: "")
+    /// While Loudness measures: "−12.7 LUFS", left of the level.
+    private let lufsLabel = PassthroughLabel(labelWithString: "")
+    private var lufsShown = false
+    private let lufsGap: CGFloat = 8
     /// A beta has a small β after the ear, so it's plain which one is running.
     private static let isBeta = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").contains("beta")
     private let iconWidth: CGFloat = isBeta ? 36 : 28
@@ -45,6 +49,11 @@ final class StatusItemController {
         label.alignment = .right                            // the number always hugs the ear
         label.autoresizingMask = [.minXMargin]              // stays next to the ear as the item widens
         button.addSubview(label)
+
+        lufsLabel.alphaValue = 0
+        lufsLabel.alignment = .right
+        lufsLabel.autoresizingMask = [.minXMargin]
+        button.addSubview(lufsLabel)
     }
 
     /// The ear with a small β beside it, low like a subscript, in one template image.
@@ -92,7 +101,41 @@ final class StatusItemController {
         return ceil(max(two, label.intrinsicContentSize.width))
     }
 
-    private var expandedLength: CGFloat { iconWidth + numberWidth + 2 }
+    private var expandedLength: CGFloat { iconWidth + numberWidth + 2 + (lufsShown ? lufsWidth + lufsGap : 0) }
+
+    /// Room for "−88.8" at least, so the box doesn't twitch as the value changes.
+    private var lufsWidth: CGFloat {
+        let widest = Self.lufsText("−88.8", color: .labelColor).size().width
+        return ceil(max(widest, lufsLabel.intrinsicContentSize.width))
+    }
+
+    private static func lufsText(_ number: String, color: NSColor) -> NSAttributedString {
+        let s = NSMutableAttributedString(string: number, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold),
+            .foregroundColor: color])
+        s.append(NSAttributedString(string: " LUFS", attributes: [
+            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+            .foregroundColor: NSColor.secondaryLabelColor]))
+        return s
+    }
+
+    /// The integrated loudness while measuring, or nil. It fades in to the left of the level, the box
+    /// widening with it, and back out when measuring stops.
+    func setLoudness(_ number: String?, color: NSColor) {
+        if let number { lufsLabel.attributedStringValue = Self.lufsText(number, color: color) }
+        let show = number != nil && visible
+        if tween == nil { layoutLabel(offset: slide * (1 - revealed)) }
+        guard show != lufsShown else { return }
+        lufsShown = show
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = show ? 0.3 : 0.2
+            lufsLabel.animator().alphaValue = show ? 1 : 0
+        }
+        if visible || holdWidth {
+            animate(revealTo: revealed, lengthTo: holdWidth ? max(item.length, expandedLength) : expandedLength,
+                    duration: 0.3, easeOut: true)
+        }
+    }
 
     /// 0 = only the ear, 1 = number fully shown.
     private var revealed: CGFloat = 0
@@ -109,12 +152,23 @@ final class StatusItemController {
         let width = ceil(size.width) + 2
         label.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - width + offset),
                              y: snap((button.bounds.height - size.height) / 2), width: width, height: size.height)
+        let lufsSize = lufsLabel.intrinsicContentSize
+        let lufsW = ceil(lufsSize.width) + 2
+        lufsLabel.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
+                                 y: snap((button.bounds.height - lufsSize.height) / 2), width: lufsW, height: lufsSize.height)
     }
 
     /// One tween drives the item width, the number's slide and its fade together, so they stay in step.
     /// NSStatusItem.length isn't animatable, hence the manual tween.
     private func reveal(_ show: Bool) {
         visible = show
+        if !show && lufsShown {
+            lufsShown = false
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.2
+                lufsLabel.animator().alphaValue = 0
+            }
+        }
         // While the panel is open the item keeps its width: macOS re-centres status items when they
         // resize, which made the ear jump on mute/unmute. The number just fades in and out in place.
         animate(revealTo: show ? 1 : 0,
