@@ -113,6 +113,9 @@ struct LoudnessTab: View {
     @State private var fullGraph = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("fullgraph")
     /// How tall the card is with everything in it, so the graph can take all of that.
     @State private var cardHeight: CGFloat = 495
+    /// Where the number starts on the card, so it stays put in full screen.
+    @State private var readoutTop: CGFloat = 55
+    private static let cardSpace = "loudnessCard"
 
     private func toggleFullGraph() {
         withAnimation(.smooth(duration: 0.35)) { fullGraph.toggle() }
@@ -128,9 +131,10 @@ struct LoudnessTab: View {
               if fullGraph, let curve = r?.curve, curve.values.count >= 2 {
                 // The graph as big as it gets, under the number and buttons (the target stays in the top row),
                 // all as tall as the card was.
-                VStack(spacing: 14) {
+                // Number, buttons and the graph's own buttons stay exactly where they were on the card.
+                VStack(spacing: 20) {
                     readout(r, target, goal)
-                        .padding(.top, 30)   // under the top row with the target
+                        .padding(.top, max(30, readoutTop - 12))   // the card's padding is 12
                     GeometryReader { geo in
                         LoudnessTimeline(curve: curve, target: goal, height: max(80, geo.size.height - 40),
                                          showsTimes: true, expanded: true) { toggleFullGraph() }
@@ -188,6 +192,9 @@ struct LoudnessTab: View {
                     } else {
                         VStack(spacing: 2) {
                             readout(r, target, goal)
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.cardSpace)).minY } action: {
+                                    if !fullGraph { readoutTop = $0 }
+                                }
                             // Where it got loud: the whole measurement so far, the loudest moment marked. Its room
                             // is kept from the start, so nothing moves when it arrives; it fades in like the rest.
                             ZStack {
@@ -225,6 +232,7 @@ struct LoudnessTab: View {
               }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !fullGraph { cardHeight = $0 } }
+            .coordinateSpace(name: Self.cardSpace)
             // The same corner spot as Calibrate's ?.
             .overlay(alignment: .topTrailing) {
                 HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
