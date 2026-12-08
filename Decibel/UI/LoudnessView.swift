@@ -208,9 +208,8 @@ struct LoudnessTab: View {
                                 RoundButton(symbol: "arrow.counterclockwise", size: 44) {
                                     withAnimation(.smooth(duration: 0.25)) { model.resetLoudness() }
                                 }
-                                // Saved: a checkmark until the measurement moves on (resume, then save again).
-                                RoundButton(symbol: model.loudnessIsSaved ? "checkmark" : "square.and.arrow.down",
-                                            size: 44, symbolOffsetY: model.loudnessIsSaved ? 0 : -1) {
+                                // A bookmark, filled once saved, until the measurement moves on (resume, then save again).
+                                RoundButton(symbol: model.loudnessIsSaved ? "bookmark.fill" : "bookmark", size: 44) {
                                     withAnimation(.smooth(duration: 0.25)) { model.saveLoudnessEntry() }
                                 }
                                 .contentTransition(.symbolEffect(.replace))
