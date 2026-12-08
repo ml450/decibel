@@ -157,6 +157,26 @@ private extension View {
 
 // MARK: - Home
 
+/// A card being moved: where it was when picked up, how far the hand has taken it, where each card is.
+@Observable
+private final class CardDrag {
+    var startY: CGFloat = 0
+    var y: CGFloat = 0
+    var lastY: CGFloat = 0
+    var frames: [HomeCard: CGRect] = [:]
+}
+
+/// Keeps the card in the hand under it, wherever the layout has put it meanwhile.
+private struct FollowHand: ViewModifier {
+    let card: HomeCard
+    let lifted: Bool
+    let drag: CardDrag
+
+    func body(content: Content) -> some View {
+        content.offset(y: lifted ? drag.startY + drag.y - (drag.frames[card]?.minY ?? drag.startY) : 0)
+    }
+}
+
 /// The Hearing page's cards, in the order the user has put them.
 enum HomeCard: String, CaseIterable {
     case tiles, levels, devices
@@ -178,13 +198,11 @@ private struct HomePage: View {
     @State private var order = HomeCard.savedOrder()
     /// The card being moved: where it was when it was picked up, and how far the hand has taken it since.
     @State private var dragging: HomeCard?
-    @State private var dragStartY: CGFloat = 0
-    @State private var dragY: CGFloat = 0
-    @State private var frames: [HomeCard: CGRect] = [:]
+    /// What changes as the hand moves, kept out of this view so only the moving card redraws, not the page.
+    @State private var drag = CardDrag()
     @State private var pressing: HomeCard?
     @State private var pressSpoiled = false
     @State private var pressTimer: Task<Void, Never>?
-    @State private var lastY: CGFloat = 0
 
     private static let space = "homeCards"
 
@@ -196,10 +214,12 @@ private struct HomePage: View {
             ForEach(order, id: \.self) { card in
                 let lifted = dragging == card
                 view(for: card)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames[card] = $0 }
-                    .offset(y: lifted ? dragStartY + dragY - (frames[card]?.minY ?? dragStartY) : 0)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { drag.frames[card] = $0 }
                     .scaleEffect(lifted ? 1.03 : 1)
+                    // One shadow for the card as a whole, not one per thing on it.
+                    .compositingGroup()
                     .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 14, y: 6)
+                    .modifier(FollowHand(card: card, lifted: lifted, drag: drag))
                     .zIndex(lifted ? 1 : 0)
                     // The one in the hand follows it exactly; only the others glide out of its way.
                     .transaction(value: order) { if dragging == card { $0.animation = nil } }
@@ -238,15 +258,15 @@ private struct HomePage: View {
     private func reorder(_ card: HomeCard) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { g in
-                lastY = g.translation.height
+                drag.lastY = g.translation.height
                 if dragging == card {
-                    dragY = g.translation.height
+                    drag.y = g.translation.height
                     moveIfPast(card)
                     return
                 }
                 guard dragging == nil else { return }
                 if pressing == nil, !pressSpoiled {
-                    guard let f = frames[card], nearEdge(card, g.startLocation, in: f) else { pressSpoiled = true; return }
+                    guard let f = drag.frames[card], nearEdge(card, g.startLocation, in: f) else { pressSpoiled = true; return }
                     pressing = card
                     pressTimer?.cancel()
                     pressTimer = Task { @MainActor in
@@ -268,15 +288,15 @@ private struct HomePage: View {
                 guard dragging != nil else { return }
                 withAnimation(.smooth(duration: 0.3)) {
                     dragging = nil
-                    dragY = 0
+                    drag.y = 0
                 }
                 if !model.isSnapshot { HomeCard.save(order) }
             }
     }
 
     private func lift(_ card: HomeCard) {
-        dragStartY = frames[card]?.minY ?? 0
-        dragY = lastY
+        drag.startY = drag.frames[card]?.minY ?? 0
+        drag.y = drag.lastY
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.2)) { dragging = card }
     }
@@ -290,11 +310,11 @@ private struct HomePage: View {
 
     /// Past the middle of the card above or below: they trade places.
     private func moveIfPast(_ card: HomeCard) {
-        guard let i = order.firstIndex(of: card), let f = frames[card] else { return }
-        let mid = dragStartY + dragY + f.height / 2
+        guard let i = order.firstIndex(of: card), let f = drag.frames[card] else { return }
+        let mid = drag.startY + drag.y + f.height / 2
         var j: Int?
-        if i + 1 < order.count, let below = frames[order[i + 1]], mid > below.midY { j = i + 1 }
-        else if i > 0, let above = frames[order[i - 1]], mid < above.midY { j = i - 1 }
+        if i + 1 < order.count, let below = drag.frames[order[i + 1]], mid > below.midY { j = i + 1 }
+        else if i > 0, let above = drag.frames[order[i - 1]], mid < above.midY { j = i - 1 }
         guard let j else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.3)) { order.swapAt(i, j) }
