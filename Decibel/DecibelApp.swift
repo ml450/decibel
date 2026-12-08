@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var allowClose = false
     private var controlMonitors: [Any] = []
     private var pinTimer: Timer?
+    private var heldKeys = HeldKeys()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--selftest") {
@@ -285,19 +286,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown { allowClose = true; popover.performClose(nil) } else { showPanel() }
     }
 
-    /// The pin key (Control unless changed in Settings) held for a moment on its own pins the panel open,
-    /// or unpins it if it's pinned; down during a click elsewhere, it only ever pins. A key pressed with it
-    /// (a shortcut) calls it off.
-    private func controlChanged(_ flags: NSEvent.ModifierFlags?) {
+    /// The pin shortcut (Control unless changed in Settings: one or two keys) held for a moment, with
+    /// nothing else, pins the panel open, or unpins it if it's pinned; held during a click elsewhere, it
+    /// only ever pins. Another key joining in (a shortcut) calls it off.
+    private func keyEvent(_ event: NSEvent) {
+        let code = event.keyCode
+        let flag = KeyCombo.modifierFlag(code)
+        let change = heldKeys.feed(code: code, isModifier: flag != nil,
+                                   flagSet: flag.map { event.modifierFlags.contains($0) } ?? false,
+                                   keyDown: event.type == .keyDown, at: event.timestamp)
+        if case .none = change { return }
         pinTimer?.invalidate()
         pinTimer = nil
-        guard let flags, let key = model.pinKey, !model.recordingShortcut,
-              flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function]) == key.flag,
-              popover.isShown else { return }
+        guard let combo = model.pinCombo, !model.recordingShortcut, popover.isShown,
+              heldKeys.held == combo.codes, heldKeys.chord == combo.codes else { return }
         let unpin = model.panelPinned
         pinTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.pin(!unpin) }
         }
+    }
+
+    /// The pin shortcut is down right now.
+    private var pinHeld: Bool {
+        guard let combo = model.pinCombo else { return false }
+        return heldKeys.held == combo.codes
     }
 
     private func pin(_ on: Bool = true) {
@@ -383,9 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // click another menu bar item (Control Center, volume…). Close on any click outside us instead.
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             let right = event.type == .rightMouseDown
-            let control = MainActor.assumeIsolated { [weak self] in
-                self?.model.pinKey.map { event.modifierFlags.contains($0.flag) } ?? false
-            }
+            let control = MainActor.assumeIsolated { [weak self] in self?.pinHeld ?? false }
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if control { self.pin(); return }
@@ -395,14 +405,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         controlMonitors = [
-            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-                let flags = event.type == .flagsChanged ? event.modifierFlags : nil
-                MainActor.assumeIsolated { self?.controlChanged(flags) }
+            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .keyUp]) { [weak self] event in
+                MainActor.assumeIsolated { self?.keyEvent(event) }
                 return event
             },
-            NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-                let flags = event.type == .flagsChanged ? event.modifierFlags : nil
-                MainActor.assumeIsolated { self?.controlChanged(flags) }
+            NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown, .keyUp]) { [weak self] event in
+                MainActor.assumeIsolated { self?.keyEvent(event) }
             },
         ].compactMap { $0 }
         // Space plays or pauses what's playing, like in Music, unless a text field is being typed in.
@@ -465,6 +473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         pinTimer?.invalidate()
         pinTimer = nil
         model.panelPinned = false
+        heldKeys.reset()
     }
 
     /// Swaps the popover's own glass (which also draws the arrow) for a darker material,

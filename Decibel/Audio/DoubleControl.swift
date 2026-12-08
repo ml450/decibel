@@ -1,22 +1,23 @@
 import AppKit
 import ApplicationServices
 
-/// Pressing Control twice (or another key, a few times, as picked in Settings), on its own, toggles the
-/// panel from anywhere. The tap only listens (it never
-/// takes a key), but listening to keys in other apps still needs Accessibility access, like VolumeKeys.
+/// The open shortcut (Control twice unless changed: any one or two keys, pressed or tapped a few times)
+/// toggles the panel from anywhere. Listening to keys in other apps needs Accessibility access, like
+/// VolumeKeys. A shortcut with an ordinary key in it is kept from the app in front (⌥A shouldn't also type
+/// an å); modifier taps are only listened to.
 @MainActor
 final class DoubleControl {
     var onDoubleTap: (() -> Void)?
-    /// The key and how many taps of it open the panel.
-    var key: CGEventFlags = .maskControl { didSet { state = Detector(key: key, presses: presses) } }
-    var presses = 2 { didSet { state = Detector(key: key, presses: presses) } }
+    var combo: KeyCombo = .controlTwice { didSet { state = ComboDetector(combo: combo) } }
+    /// Settings is recording a shortcut: keys pass straight through.
+    var paused = false
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
     var isRunning: Bool { tap != nil }
 
-    /// A tap is a short press of Control alone; two of them this close together are a double tap.
+    /// A tap is a short press; taps this close together count as one go.
     nonisolated static let maxHold: TimeInterval = 0.3
     nonisolated static let maxGap: TimeInterval = 0.4
 
@@ -24,23 +25,21 @@ final class DoubleControl {
     func start() -> Bool {
         guard tap == nil else { return true }
         guard VolumeKeys.hasAccess else { return false }
-        let types: [CGEventType] = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let types: [CGEventType] = [.flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
-        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: mask, callback: { _, type, event, context in
-            if let context {
-                let me = Unmanaged<DoubleControl>.fromOpaque(context).takeUnretainedValue()
-                let flags = event.flags
-                MainActor.assumeIsolated { me.handle(type, flags) }
-            }
-            return Unmanaged.passUnretained(event)
+            guard let context else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<DoubleControl>.fromOpaque(context).takeUnretainedValue()
+            let keep = MainActor.assumeIsolated { me.handle(type, event) }
+            return keep ? Unmanaged.passUnretained(event) : nil
         }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
         self.source = source
-        log.info("Double Control: listening")
+        log.info("Open shortcut: listening")
         return true
     }
 
@@ -51,60 +50,41 @@ final class DoubleControl {
         CFMachPortInvalidate(tap)
         self.tap = nil
         source = nil
-        state = Detector(key: key, presses: presses)
+        state = ComboDetector(combo: combo)
     }
 
-    private var state = Detector()
+    private var state = ComboDetector(combo: .controlTwice)
+    /// An ordinary key that finished the shortcut: its repeats and release are kept back too.
+    private var swallowing: UInt16?
 
-    private func handle(_ type: CGEventType, _ flags: CGEventFlags) {
+    /// False to keep the event from everyone else.
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return
+            return true
         }
-        let event: Detector.Event = type == .flagsChanged ? .modifiers(Detector.Mods(flags, key: key)) : .other
-        if state.feed(event, at: ProcessInfo.processInfo.systemUptime) { onDoubleTap?() }
-    }
-
-    /// The timing logic on its own, so the self-test can drive it.
-    struct Detector {
-        enum Mods: Equatable {
-            case none, keyOnly, other
-            init(_ flags: CGEventFlags, key: CGEventFlags = .maskControl) {
-                let held = flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift, .maskSecondaryFn])
-                self = held.isEmpty ? .none : held == key ? .keyOnly : .other
+        guard !paused else { return true }
+        switch type {
+        case .flagsChanged, .keyDown, .keyUp:
+            let code = KeyCombo.normalized(UInt16(event.getIntegerValueField(.keyboardEventKeycode)))
+            if let held = swallowing, held == code, type != .flagsChanged {
+                if type == .keyUp { swallowing = nil }
+                return false
             }
-        }
-        enum Event { case modifiers(Mods), other }
-
-        var key: CGEventFlags = .maskControl
-        var presses = 2
-        private var pressedAt: TimeInterval?   // the key went down alone and nothing else has happened since
-        private var lastTap: TimeInterval?
-        private var tapsSoFar = 0
-
-        /// True on the release that completes the run of taps.
-        mutating func feed(_ event: Event, at t: TimeInterval) -> Bool {
-            switch event {
-            case .other, .modifiers(.other):
-                // A key, a click (Control-click) or another modifier: not a tap.
-                pressedAt = nil
-                lastTap = nil
-                tapsSoFar = 0
-            case .modifiers(.keyOnly):
-                pressedAt = t
-            case .modifiers(.none):
-                guard let down = pressedAt else { return false }
-                pressedAt = nil
-                guard t - down <= DoubleControl.maxHold else { lastTap = nil; tapsSoFar = 0; return false }
-                if let last = lastTap, t - last <= DoubleControl.maxGap { tapsSoFar += 1 } else { tapsSoFar = 1 }
-                lastTap = t
-                if tapsSoFar >= presses {
-                    lastTap = nil
-                    tapsSoFar = 0
-                    return true
-                }
+            let flag = KeyCombo.modifierFlag(code)
+            let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
+            let fired = state.feed(code: code, isModifier: flag != nil, flagSet: flag.map { flags.contains($0) } ?? false,
+                                   keyDown: type == .keyDown, at: ProcessInfo.processInfo.systemUptime)
+            guard fired else { return true }
+            onDoubleTap?()
+            if type == .keyDown && flag == nil {
+                swallowing = code
+                return false
             }
-            return false
+            return true
+        default:
+            state.interrupt()
+            return true
         }
     }
 }

@@ -90,24 +90,33 @@ enum SelfTest {
         check("GameHub status reply", GameHub.parse([0x01, 0xB0, 0, 0, 4, 1, 0x5B]) == .status, "01 b0 … → answering")
         check("GameHub other report", GameHub.parse([0x07, 0x40, 0x01]) == .other, "07 40 01 → ignored")
 
-        // Control twice: two short taps open; a held one, a slow pair or a key in between don't.
-        func taps(_ events: [(DoubleControl.Detector.Event, Double)], presses: Int = 2) -> Int {
-            var d = DoubleControl.Detector(presses: presses)
-            return events.filter { d.feed($0.0, at: $0.1) }.count
+        // The open shortcut: Control twice by default; held, slow or with a key between doesn't count.
+        let ctl = UInt16(59), aKey = UInt16(0), opt = UInt16(58)
+        enum K { case mod(UInt16, Bool), key(UInt16, Bool), click }
+        func plays(_ combo: KeyCombo, _ events: [(K, Double)]) -> Int {
+            var d = ComboDetector(combo: combo)
+            return events.filter { e, t in
+                switch e {
+                case .mod(let c, let down): d.feed(code: c, isModifier: true, flagSet: down, keyDown: false, at: t)
+                case .key(let c, let down): d.feed(code: c, isModifier: false, flagSet: false, keyDown: down, at: t)
+                case .click: { d.interrupt(); return false }()
+                }
+            }.count
         }
-        typealias CE = DoubleControl.Detector.Event
-        let c = CE.modifiers(.keyOnly), r = CE.modifiers(.none), k = CE.other, m = CE.modifiers(.other)
-        check("Control twice", taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)]) == 1
-              && taps([(c, 0), (r, 0.5), (c, 0.6), (r, 0.7)]) == 0
-              && taps([(c, 0), (r, 0.1), (c, 0.8), (r, 0.9)]) == 0
-              && taps([(c, 0), (r, 0.1), (k, 0.15), (c, 0.2), (r, 0.3)]) == 0
-              && taps([(c, 0), (m, 0.05), (r, 0.1), (c, 0.2), (r, 0.3)]) == 0,
+        let c = K.mod(ctl, true), r = K.mod(ctl, false)
+        check("Control twice", plays(.controlTwice, [(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)]) == 1
+              && plays(.controlTwice, [(c, 0), (r, 0.5), (c, 0.6), (r, 0.7)]) == 0
+              && plays(.controlTwice, [(c, 0), (r, 0.1), (c, 0.8), (r, 0.9)]) == 0
+              && plays(.controlTwice, [(c, 0), (r, 0.1), (.key(aKey, true), 0.15), (.key(aKey, false), 0.17), (c, 0.2), (r, 0.3)]) == 0
+              && plays(.controlTwice, [(c, 0), (.click, 0.05), (r, 0.1), (c, 0.2), (r, 0.3)]) == 0
+              && plays(.controlTwice, [(c, 0), (.mod(opt, true), 0.05), (.mod(opt, false), 0.08), (r, 0.1), (c, 0.2), (r, 0.3)]) == 0,
               "two quick taps open; held, slow or with a key between don't")
-        check("Control three times", taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3)], presses: 3) == 0
-              && taps([(c, 0), (r, 0.1), (c, 0.2), (r, 0.3), (c, 0.4), (r, 0.5)], presses: 3) == 1
-              && DoubleControl.Detector.Mods(.maskAlternate, key: .maskAlternate) == .keyOnly
-              && DoubleControl.Detector.Mods(.maskControl, key: .maskAlternate) == .other,
-              "three taps when set to three; another key works the same")
+        let optA = KeyCombo(keys: [.init(code: opt), .init(code: aKey, label: "A")])
+        check("two-key shortcut", plays(optA, [(.mod(opt, true), 0), (.key(aKey, true), 2)]) == 1
+              && plays(optA, [(.key(aKey, true), 0)]) == 0
+              && plays(KeyCombo(keys: [.init(code: ctl)], taps: 3), [(c, 0), (r, 0.1), (c, 0.2), (r, 0.3), (c, 0.4), (r, 0.5)]) == 1
+              && optA.display == "⌥A" && KeyCombo.controlTwice.display == "⌃⌃",
+              "⌥ held while finding A opens at once; three taps when set to three")
         var down = [0]
         while down.last! < 56 { down.append(GameHub.step(from: down.last!, louder: false)) }
         check("GameHub key steps", down.count == 17 && GameHub.step(from: 11, louder: true) == 7

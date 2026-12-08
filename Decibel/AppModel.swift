@@ -268,17 +268,11 @@ final class AppModel {
             updateDoubleControl(ask: controlTwice)
         }
     }
-    /// The key tapped to open the panel, and how many times (2 to 4).
-    var openKey: PinKey = PinKey(rawValue: UserDefaults.standard.string(forKey: "openKey") ?? "") ?? .control {
+    /// What opens the panel from anywhere (on while `controlTwice` is): one or two keys, pressed or tapped.
+    var openCombo: KeyCombo = KeyCombo.load("openCombo", fallback: .controlTwice) ?? .controlTwice {
         didSet {
-            if !isSnapshot { UserDefaults.standard.set(openKey.rawValue, forKey: "openKey") }
-            doubleControl.key = openKey.cgFlag
-        }
-    }
-    var openPresses: Int = min(4, max(2, UserDefaults.standard.object(forKey: "openPresses") as? Int ?? 2)) {
-        didSet {
-            if !isSnapshot { UserDefaults.standard.set(openPresses, forKey: "openPresses") }
-            doubleControl.presses = openPresses
+            if !isSnapshot { KeyCombo.save(openCombo, as: "openCombo") }
+            doubleControl.combo = openCombo
         }
     }
     /// Control twice is on but macOS hasn't allowed Decibel to listen for it yet.
@@ -913,8 +907,7 @@ final class AppModel {
 
     /// `ask`: show macOS's Accessibility prompt if access is missing (only when the user turns the keys on).
     private func updateDoubleControl(ask: Bool) {
-        doubleControl.key = openKey.cgFlag
-        doubleControl.presses = openPresses
+        doubleControl.combo = openCombo
         guard controlTwice else {
             doubleControl.stop()
             controlTwiceNeedsAccess = false
@@ -1057,16 +1050,12 @@ final class AppModel {
     /// Control held while the panel is open pins it: clicks elsewhere (looking for a file in Finder, say)
     /// leave it up until it's closed from the menu bar, with Control twice, or with the pin in the footer.
     var panelPinned = false
-    /// The key held to pin or unpin the panel; picked in Settings.
-    /// nil: off (cleared in Settings).
-    var pinKey: PinKey? = {
-        let raw = UserDefaults.standard.string(forKey: "pinKey")
-        return raw == nil ? .control : PinKey(rawValue: raw!)
-    }() {
-        didSet { if !isSnapshot { UserDefaults.standard.set(pinKey?.rawValue ?? "off", forKey: "pinKey") } }
+    /// What's held for a moment to pin or unpin the panel (one or two keys); nil: off.
+    var pinCombo: KeyCombo? = KeyCombo.load("pinCombo", fallback: .controlHeld) {
+        didSet { if !isSnapshot { KeyCombo.save(pinCombo, as: "pinCombo") } }
     }
     /// A shortcut field in Settings is listening: its key presses mustn't also open, close or pin the panel.
-    var recordingShortcut = false
+    var recordingShortcut = false { didSet { doubleControl.paused = recordingShortcut } }
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {
@@ -1352,48 +1341,5 @@ extension AppModel {
         if isJackOutput(uid) { chooseJack(uid) }
         OutputDeviceMonitor.setDefaultOutput(output.id)
         return true
-    }
-}
-
-/// A modifier key that pins the panel open while held.
-enum PinKey: String, CaseIterable, Identifiable {
-    case control, option, command, shift
-    var id: String { rawValue }
-
-    var cgFlag: CGEventFlags {
-        switch self {
-        case .control: .maskControl
-        case .option: .maskAlternate
-        case .command: .maskCommand
-        case .shift: .maskShift
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .control: "⌃"
-        case .option: "⌥"
-        case .command: "⌘"
-        case .shift: "⇧"
-        }
-    }
-
-    var flag: NSEvent.ModifierFlags {
-        switch self {
-        case .control: .control
-        case .option: .option
-        case .command: .command
-        case .shift: .shift
-        }
-    }
-
-    /// Its name and symbol, as macOS writes them.
-    var title: String {
-        switch self {
-        case .control: L("Control ⌃")
-        case .option: L("Option ⌥")
-        case .command: L("Command ⌘")
-        case .shift: L("Shift ⇧")
-        }
     }
 }

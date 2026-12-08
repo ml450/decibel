@@ -1052,7 +1052,6 @@ private struct ScanButton: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
-        .help(model.bluetoothScanning ? L("Stop looking") : L("Look for devices"))
         .accessibilityLabel(model.bluetoothScanning ? L("Stop looking") : L("Look for devices"))
     }
 }
@@ -1114,7 +1113,6 @@ private struct PinButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(pinned ? L("Unpin") : L("Keep open"))
         .accessibilityLabel(pinned ? L("Unpin") : L("Keep open"))
     }
 }

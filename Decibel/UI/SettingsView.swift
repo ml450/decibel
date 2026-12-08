@@ -1,4 +1,5 @@
 import SwiftUI
+import Carbon.HIToolbox
 
 /// Everything that used to live in the gear menu, plus the accent colour.
 struct SettingsPage: View {
@@ -17,9 +18,9 @@ struct SettingsPage: View {
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
                     row("Press to open") {
-                        ShortcutField(key: model.controlTwice ? model.openKey : nil, presses: model.openPresses) { key, n in
-                            if let key { model.openKey = key; model.openPresses = n }
-                            model.controlTwice = key != nil
+                        ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
+                            if let combo { model.openCombo = combo }
+                            model.controlTwice = combo != nil
                         }
                     }
                     if model.controlTwiceNeedsAccess {
@@ -29,7 +30,7 @@ struct SettingsPage: View {
                     }
                     Divider()
                     row("Hold to keep open") {
-                        ShortcutField(key: model.pinKey) { key, _ in model.pinKey = key }
+                        ShortcutField(combo: model.pinCombo, tapped: false) { model.pinCombo = $0 }
                     }
                     Divider()
                     row("Language") { LanguagePicker() }
@@ -268,45 +269,44 @@ private struct UpdateButton: View {
     }
 }
 
-/// A shortcut in a pill: the key's symbol, once per tap (⌃⌃ for twice). A click
-/// listens, outlined in the accent: the pill keeps showing the key, and changes as you press another (for
-/// opening, tap it two to four times; Delete for off). Once picked it's saved and stops listening (click
-/// again to change it); Escape leaves it as it was.
+/// A shortcut in a box: its keys' symbols (⌃⌃ for Control twice, ⌥A). A click listens, outlined in the
+/// accent: press any one or two keys (holding the first while finding the second); for opening, tap it
+/// a few times for that many taps. It's saved as soon as it's played and the outline goes (click again
+/// to change it). Delete on its own turns it off; Escape on its own leaves it as it was.
 private struct ShortcutField: View {
     @Environment(AppModel.self) private var model
-    let key: PinKey?
-    /// How many taps open; nil for a key that's held.
-    var presses: Int? = nil
-    let set: (PinKey?, Int) -> Void
+    let combo: KeyCombo?
+    /// Opening counts taps; pinning is one held press.
+    let tapped: Bool
+    let set: (KeyCombo?) -> Void
 
     @State private var recording = false
     @State private var hoveringField = false
     @State private var monitors: [Any] = []
-    @State private var down: PinKey?
-    /// What it will save, while listening: the key (nil for off) and its taps.
-    @State private var pending: PinKey?
-    @State private var pendingTaps = 2
-    @State private var lastTap = Date.distantPast
-    @State private var tapRun = 0
+    @State private var keys = HeldKeys()
+    @State private var labels: [UInt16: String] = [:]
+    /// What it shows while listening: the last thing played (or what's being pressed now).
+    @State private var pending: KeyCombo?
+    @State private var lastChord = Date.distantPast
     @State private var settle: DispatchWorkItem?
     /// When a click ended listening: the same click's release mustn't start it again.
     @State private var clickedOff = Date.distantPast
 
-    private var tapped: Bool { presses != nil }
-
     var body: some View {
-        let shown = recording ? pending : key
-        let count = recording ? pendingTaps : (presses ?? 0)
+        let shown = recording ? pending : combo
         Button {
-            if recording { save() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
+            if recording { stop() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
         } label: {
-            // Just the key, in a box the size of the switches above.
+            // Just the keys, in a box the size of the switches above (wider only if they need it).
             Group {
-                if let shown { keys(shown, count) } else { Text("Off").foregroundStyle(.secondary) }
+                if let shown { Text(shown.display).font(.system(size: 12, weight: .semibold)).tracking(1) }
+                else { Text("Off").font(.system(size: 12)).foregroundStyle(.secondary) }
             }
-            .font(.system(size: 12))
             .lineLimit(1)
-            .frame(width: 44, height: 22)   // the switches' size, so the column lines up
+            .fixedSize()
+            .contentTransition(.numericText())
+            .padding(.horizontal, 8)
+            .frame(minWidth: 44, minHeight: 22)
             // Like the −14 LUFS button: a light grey outline, no fill (brighter under the pointer), the
             // accent while listening.
             .background {
@@ -320,32 +320,23 @@ private struct ShortcutField: View {
             .animation(.easeOut(duration: 0.12), value: hoveringField)
         }
         .buttonStyle(.plain)
-        .help(key.map { tapped ? L("%@ %d times", $0.title, presses ?? 2) : $0.title } ?? "")
         .animation(.smooth(duration: 0.2), value: recording)
-        .animation(.smooth(duration: 0.2), value: shown)
-        .animation(.snappy, value: count)
-        .onDisappear { if recording { save() } }
-    }
-
-    /// ⌃, or ⌃⌃ for two taps.
-    private func keys(_ key: PinKey, _ count: Int) -> some View {
-        // Once per tap: ⌃⌃ for twice.
-        Text(String(repeating: key.symbol, count: tapped ? max(1, count) : 1))
-            .font(.system(size: 12, weight: .semibold))
-            .tracking(1)
-            .contentTransition(.numericText())
+        .animation(.snappy, value: shown)
+        .onDisappear { stop() }
     }
 
     private func start() {
         guard !model.isSnapshot else { return }
-        pending = key
-        pendingTaps = presses ?? 2
-        down = nil
-        tapRun = 0
+        pending = combo
+        keys.reset()
+        labels = [:]
+        lastChord = .distantPast
+        lastPlayed = []
+        pendingTaps = nil
         recording = true
         model.recordingShortcut = true
         monitors = [
-            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .leftMouseDown]) { event in
+            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .keyUp, .leftMouseDown]) { event in
                 MainActor.assumeIsolated { handle(event) }
             },
         ].compactMap { $0 }
@@ -359,49 +350,76 @@ private struct ShortcutField: View {
         model.recordingShortcut = false
     }
 
-    private func save() {
-        if pending != key || (tapped && pendingTaps != presses) { set(pending, pendingTaps) }
+    private func save(_ new: KeyCombo?) {
+        if new != combo { set(new) }
         stop()
     }
 
     private func handle(_ event: NSEvent) -> NSEvent? {
-        switch event.type {
-        case .keyDown:
-            switch event.keyCode {
-            case 53: stop()                          // Escape: as it was
-            case 36, 76: save()                      // Return
-            case 51, 117: pending = nil; save()      // Delete: off
-            default: break
-            }
-            return nil                               // no beep, nothing typed
-        case .leftMouseDown:
+        if event.type == .leftMouseDown {
             clickedOff = Date()
-            save()   // a click elsewhere (or on the pill) keeps what was pressed
+            stop()   // a click elsewhere (or on the box) leaves it as it was
             return event
-        default:
-            let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
-            if let key = PinKey.allCases.first(where: { $0.flag == mods }) {
-                down = key
-                if !tapped { pending = key; save() }   // a held key: picked as soon as it's pressed
-            } else if mods.isEmpty, let key = down {
-                down = nil
-                guard tapped else { return nil }
-                // Taps this close together count up; after a pause (or another key) it starts again.
-                let quick = Date().timeIntervalSince(lastTap) <= DoubleControl.maxGap && pending == key
-                tapRun = quick ? min(tapRun + 1, 4) : 1
-                lastTap = Date()
-                pending = key
-                pendingTaps = max(2, tapRun)
-                // Done once the taps stop (or at four): saved, and the outline goes.
-                settle?.cancel()
-                let work = DispatchWorkItem { if recording { save() } }
-                settle = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + (tapRun == 4 ? 0.2 : DoubleControl.maxGap + 0.1), execute: work)
-            } else {
-                down = nil
-            }
+        }
+        let code = event.keyCode
+        // Escape or Delete on their own: leave it, or turn it off.
+        if event.type == .keyDown, keys.held.isEmpty, !event.isARepeat {
+            if code == UInt16(kVK_Escape) { stop(); return nil }
+            if code == UInt16(kVK_Delete) || code == UInt16(kVK_ForwardDelete) { save(nil); return nil }
+        }
+        let flag = KeyCombo.modifierFlag(code)
+        // A third key is ignored: two at most.
+        if keys.held.count >= KeyCombo.maxKeys, !keys.held.contains(KeyCombo.normalized(code)),
+           flag.map({ event.modifierFlags.contains($0) }) ?? (event.type == .keyDown) {
             return nil
         }
+        if event.type == .keyDown, flag == nil { labels[KeyCombo.normalized(code)] = KeyCombo.label(of: event) }
+        let change = keys.feed(code: code, isModifier: flag != nil,
+                               flagSet: flag.map { event.modifierFlags.contains($0) } ?? false,
+                               keyDown: event.type == .keyDown, at: event.timestamp)
+        switch change {
+        case .none:
+            break
+        case .down:
+            settle?.cancel()
+            pending = chord(taps: 1)   // shows what's down so far
+        case .up:
+            guard keys.held.isEmpty else { break }
+            var played = chord(taps: 1)
+            if !tapped { save(played); break }
+            // The same chord again quickly: one more tap.
+            let again = Date().timeIntervalSince(lastChord) <= DoubleControl.maxGap + 0.15
+                && lastPlayed == played.codes
+            played.taps = again ? min((pendingTaps ?? 1) + 1, 4) : 1
+            pendingTaps = played.taps
+            lastPlayed = played.codes
+            lastChord = Date()
+            pending = played
+            settle?.cancel()
+            let work = DispatchWorkItem { if recording { save(Self.usable(played)) } }
+            settle = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + (played.taps == 4 ? 0.2 : DoubleControl.maxGap + 0.15),
+                                          execute: work)
+        }
+        return nil
+    }
+
+    @State private var pendingTaps: Int?
+    @State private var lastPlayed: Set<UInt16> = []
+
+    private func chord(taps: Int) -> KeyCombo {
+        KeyCombo(keys: keys.chord.map { KeyCombo.Key(code: $0, label: labels[$0] ?? "") }, taps: taps)
+    }
+
+    /// A lone modifier or letter pressed once would fire all the time (every ⌃, every A): it opens on two
+    /// taps at least. Function keys and combos are fine once.
+    private static func usable(_ combo: KeyCombo) -> KeyCombo {
+        var combo = combo
+        if combo.keys.count == 1, let key = combo.keys.first,
+           KeyCombo.isModifier(key.code) || KeyCombo.symbol(for: key) == key.label {
+            combo.taps = max(2, combo.taps)
+        }
+        return combo
     }
 }
 
