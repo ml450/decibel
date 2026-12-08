@@ -272,7 +272,7 @@ private struct HistoryRow: View {
         withAnimation(.smooth(duration: 0.25)) { model.setLoudnessEntryHidden(entry, !entry.hidden) }
     }
 
-    /// "Today 14:32 · 3:41", led by "Hidden" for a hidden one.
+    /// "Today 14:32 · 3:41"
     private var details: String {
         let cal = Calendar.current
         let time = entry.started.formatted(date: .omitted, time: .shortened)
@@ -280,7 +280,7 @@ private struct HistoryRow: View {
             : cal.isDateInYesterday(entry.started) ? L("Yesterday")
             : entry.started.formatted(.dateTime.day().month(.abbreviated))
         let line = "\(day) \(time) · \(LoudnessTab.duration(entry.seconds))"
-        return entry.hidden ? "\(L("Hidden")) · \(line)" : line
+        return line
     }
 }
 

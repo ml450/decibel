@@ -908,8 +908,6 @@ private struct DevicesCard: View {
                 // still needs saying.
                 if model.bluetoothFailed == p.uid {
                     Text("Couldn't connect").font(.caption2).foregroundStyle(.secondary)
-                } else if p.hidden {
-                    Text("Hidden").font(.caption2).foregroundStyle(.secondary)
                 }
             }
             Spacer()
