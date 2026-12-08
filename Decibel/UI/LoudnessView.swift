@@ -276,13 +276,12 @@ struct LoudnessTab: View {
             .overlay(alignment: .topLeading) {
                 HistoryButton().opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
-            // Before a measurement, the target sits in the top row, between History and ?: drag it to change.
+            // The target sits in the top row, between History and ?, all along (drag it to change it before
+            // measuring; while measuring it stays put).
             .overlay(alignment: .top) {
-                if r == nil, model.fileProgress == nil {
-                    TargetValue(compact: true).fixedSize()
-                        .padding(.top, 11)   // centred on the History and ? icons, no taller than them
-                        .transition(.opacity)
-                }
+                TargetValue(compact: true).fixedSize()
+                    .padding(.top, 11)   // centred on the History and ? icons, no taller than them
+                    .opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
             // Drop an audio or video file anywhere on the card to measure all of it at once.
             .overlay {
