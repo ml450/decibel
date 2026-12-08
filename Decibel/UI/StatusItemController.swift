@@ -58,6 +58,7 @@ final class StatusItemController {
                                                                object: button, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.watchWindow()
                 self.placeEar()
                 self.onResize?()
             }
@@ -162,31 +163,51 @@ final class StatusItemController {
     /// A wider item first grows to the right and is only then moved left by the menu bar, so an ear simply
     /// pinned to the item's right edge would hop right and back.
     private var earAnchor: CGFloat?
-    private var anchorRelease: DispatchWorkItem?
+    /// The ear's place on screen once the item's window has stood still for a moment. Unknown at launch,
+    /// while the menu bar is still placing the item, so nothing is held then (holding a spot the item
+    /// hadn't settled on yet is what made the ear hop right and back).
+    private var restingEar: CGFloat?
+    private var settle: DispatchWorkItem?
     private var windowObservers: [NSObjectProtocol] = []
 
-    private func holdEar() {
-        guard let button = item.button, let window = button.window else { return }
-        if earAnchor == nil {
-            earAnchor = window.convertToScreen(button.convert(icon.frame, to: nil)).maxX
+    private func watchWindow() {
+        guard windowObservers.isEmpty, let window = item.button?.window else { return }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window,
+                                                                          queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.placeEar()
+                    self?.waitForStill()
+                }
+            })
         }
-        if windowObservers.isEmpty {
-            for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-                windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window,
-                                                                              queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.placeEar() }
-                })
-            }
-        }
-        anchorRelease?.cancel()
-        let release = DispatchWorkItem { [weak self] in
+        waitForStill()
+    }
+
+    /// Once the window has stopped moving: let go of the ear and remember where it rests.
+    private func waitForStill() {
+        settle?.cancel()
+        let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
-                self?.earAnchor = nil
-                self?.placeEar()
+                guard let self else { return }
+                self.earAnchor = nil
+                self.placeEar()
+                self.restingEar = self.earOnScreen()
             }
         }
-        anchorRelease = release
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: release)
+        settle = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func earOnScreen() -> CGFloat? {
+        guard let button = item.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(icon.frame, to: nil)).maxX
+    }
+
+    private func holdEar() {
+        watchWindow()
+        if earAnchor == nil { earAnchor = restingEar }
+        waitForStill()
     }
 
     /// The ear at the item's right edge, or, while a resize settles, wherever keeps it still on screen.
