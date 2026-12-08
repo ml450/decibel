@@ -149,8 +149,13 @@ struct LoudnessTab: View {
                                 // Unaffected by the tab's own slide: that's an offset, not layout.
                                 if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
                             }
-                            Text(dropTargeted ? "Drop to measure" : "Start measuring").font(.system(size: 15, weight: .semibold))
-                                .contentTransition(.opacity)
+                            .accessibilityLabel("Start measuring")
+                            // What it'll be measured against, right under the button: drag it to change.
+                            ZStack {
+                                TargetValue().frame(width: 140).opacity(dropTargeted ? 0 : 1)
+                                Text("Drop to measure").font(.system(size: 15, weight: .semibold))
+                                    .opacity(dropTargeted ? 1 : 0)
+                            }
                             if let notice = model.loudnessNotice {
                                 Text(notice).font(.caption).foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center).frame(maxWidth: 240)
@@ -231,12 +236,6 @@ struct LoudnessTab: View {
                 .frame(maxWidth: .infinity)
                 Spacer(minLength: 12)
 
-                // What is measured and against what: two boxes over the bars they set.
-                HStack(spacing: 8) {
-                    if model.canPickLoudnessSource { SourceMenu() }
-                    TargetValue()
-                }
-                .padding(.bottom, 6)
 
                 // The same readings as DaVinci Resolve's loudness meter.
                 VStack(spacing: 12) {
@@ -265,6 +264,8 @@ struct LoudnessTab: View {
                     .animation(.easeOut(duration: 0.15), value: dropTargeted)
                     .allowsHitTesting(false)
             }
+            // Always all apps now that there's no picker (an app chosen before would be stuck).
+            .onAppear { if model.loudnessSource != nil, model.loudness == nil { model.loudnessSource = nil } }
             .modifier(FileDrop(targeted: $dropTargeted, enabled: !model.loudnessRunning) { url in
                 withAnimation(.smooth(duration: 0.3)) { model.measureFile(url) }
             })
@@ -634,43 +635,6 @@ private struct TargetValue: View {
         guard on != cursorPushed else { return }
         on ? NSCursor.resizeUpDown.push() : NSCursor.pop()
         cursorPushed = on
-    }
-}
-
-/// Which audio the loudness meter listens to: everything, or one app. An AppKit menu, like the others:
-/// as wide as the pill and the same gap under it.
-private struct SourceMenu: View {
-    @Environment(AppModel.self) private var model
-    @State private var frame: CGRect = .zero
-    @State private var refusal = Refusal()
-
-    var body: some View {
-        let locked = model.loudness != nil
-        Button { locked ? refusal.play() : show() } label: {
-            MenuLabel(title: model.loudnessFile != nil ? L("File") : model.loudnessSource ?? L("All apps"),   // the name goes into History
-                      symbol: model.loudnessFile == nil ? nil : "doc", chevron: model.loudnessFile == nil,
-                      dimmed: model.loudnessSource == nil && model.loudnessFile == nil,   // grey until an app is picked
-                      greyed: refusal.greyed, shakes: refusal.shakes, locked: locked)
-        }
-        .buttonStyle(.plain)
-        .background(GeometryReader { g in
-            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-        })
-        .accessibilityLabel("Source: \(model.loudnessSource ?? "All apps")")
-    }
-
-    private func show() {
-        let apps = model.audioApps
-        var options: [(String, String?)] = [(L("All apps"), nil)] + apps.map { ($0, $0) }
-        if let chosen = model.loudnessSource, !apps.contains(chosen) { options.append((L("%@ (not running)", chosen), chosen)) }
-        let menu = NSMenu()
-        for (title, source) in options {
-            let item = ClosureMenuItem(title) { model.loudnessSource = source }
-            item.state = model.loudnessSource == source ? .on : .off
-            menu.addItem(item)
-        }
-        PanelMenu.popUp(menu, below: frame, width: frame.width)
     }
 }
 
