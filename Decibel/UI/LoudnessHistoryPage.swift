@@ -224,13 +224,18 @@ private struct HistoryRow: View {
     }
 
     private func action(_ title: String, symbol: String, color: Color, width: CGFloat, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
+        // Grey while the swipe has only just begun; its colour once letting go would keep it open, as Spotify does.
+        let armed = width > Self.reveal / 2
+        return Button(action: perform) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color)
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(armed ? color : Color.primary.opacity(0.12))
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(armed ? Color.white : Color.secondary)
                     .fixedSize()
                     .opacity(width > 36 ? 1 : 0)
             }
+            .animation(.easeOut(duration: 0.15), value: armed)
             .frame(width: max(width - 4, 0))
             .padding(.vertical, 6)
             .contentShape(Rectangle())
