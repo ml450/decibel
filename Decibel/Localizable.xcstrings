@@ -222,6 +222,16 @@
         }
       }
     },
+    "Bluetooth Settings": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth-innstillinger"
+          }
+        }
+      }
+    },
     "Both rounds are averaged into %@'s offset.": {
       "localizations": {
         "nb": {

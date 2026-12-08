@@ -95,6 +95,40 @@ struct DeviceTile: View {
                     .animation(.smooth(duration: 0.35), value: model.volume.muted)   // muting draws it in, unmuting slides it back out
             }
         }
+        // Top right, level with the number: straight to Bluetooth, to connect a headset.
+        .overlay(alignment: .topTrailing) {
+            Button {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
+                    NSWorkspace.shared.open(url)
+                }
+            } label: {
+                BluetoothGlyph()
+                    .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: 9, height: 15)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(IconButton())
+            .accessibilityLabel("Bluetooth Settings")
+            .padding(.top, 10)
+            .padding(.trailing, 8)
+        }
+    }
+}
+
+/// The Bluetooth rune, which SF Symbols doesn't have: a stem with two arrowheads to the right and the
+/// crossing strokes to the left.
+struct BluetoothGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
+        var path = Path()
+        path.move(to: p(0, 0.27))
+        path.addLine(to: p(1, 0.73))
+        path.addLine(to: p(0.5, 1))
+        path.addLine(to: p(0.5, 0))
+        path.addLine(to: p(1, 0.27))
+        path.addLine(to: p(0, 0.73))
+        return path
     }
 }
 
