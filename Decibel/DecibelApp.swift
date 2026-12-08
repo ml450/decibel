@@ -202,7 +202,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem = StatusItemController()
         statusItem.onResize = { [weak self] in
             guard let self, self.popover.isShown else { return }
-            self.popover.positioningRect = self.statusItem.earRect
+            self.reanchorPanel()
+            // The menu bar moves the item a moment after its width changes: look again once it has.
+            for delay in [0.05, 0.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.popover.isShown else { return }
+                    self.reanchorPanel()
+                }
+            }
         }
         statusItem.item.button?.target = self
         statusItem.item.button?.action = #selector(togglePanel)
@@ -455,6 +462,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard !dragged, popover.isShown else { return }
         allowClose = true
         popover.performClose(nil)
+    }
+
+    /// Points the panel's arrow at the ear. The popover only re-measures when its rect changes, and the
+    /// ear's rect (in the button) can be the same while the whole item has moved, so nudge it first.
+    private func reanchorPanel() {
+        let ear = statusItem.earRect
+        popover.positioningRect = ear.offsetBy(dx: 0.5, dy: 0)
+        popover.positioningRect = ear
     }
 
     func popoverDidClose(_ notification: Notification) {
