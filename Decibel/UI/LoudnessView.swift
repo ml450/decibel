@@ -622,10 +622,12 @@ private struct TargetValue: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(.system(size: size, weight: .semibold))
+                // In the top row: both words alike, grey and regular, like the icons beside it.
+                Text(LoudnessTarget.format(dragged ?? model.targetLUFS))
+                    .font(.system(size: size, weight: compact ? .regular : .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(refusal.greyed ? .secondary : .primary)
+                    .foregroundStyle(refusal.greyed || compact ? .secondary : .primary)
                 Text("LUFS").font(.system(size: size)).foregroundStyle(.secondary)
             }
             .modifier(Shake(amount: refusal.shakes))
