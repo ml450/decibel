@@ -217,6 +217,10 @@ private struct HeadsetCarousel<Tile: View>: View {
     @State private var scroll = EventWatcher()
     @State private var swipe: CGFloat = 0
     @State private var swiped = false
+    @State private var lastNotch = Date.distantPast
+    /// The neighbour under the pointer, which comes forward a little to show it can be clicked.
+    @State private var hoveredTile: String?
+    @State private var hoveredArrow: String?
 
     private var index: Int { items.firstIndex { $0.uid == selected } ?? 0 }
 
@@ -228,7 +232,8 @@ private struct HeadsetCarousel<Tile: View>: View {
                     // Where the tile is right now, in steps from the centre: follows the finger, so sizes
                     // and fades change as you drag rather than only when you let go.
                     let position = CGFloat(distance) + drag / Self.spacing
-                    let away = min(abs(position), 1)
+                    let lifted = hoveredTile == p.uid && distance != 0 && drag == 0
+                    let away = min(abs(position), 1) * (lifted ? 0.55 : 1)
                     tile(p, distance == 0)
                         // Always drawn as one flat layer. Otherwise the grey text is see-through to the
                         // glass at rest, but flattened the moment a press or drag adds fade and blur, so
@@ -241,6 +246,11 @@ private struct HeadsetCarousel<Tile: View>: View {
                         .zIndex(distance == 0 ? 1 : 0)
                         .allowsHitTesting(abs(distance) <= 1)
                         .onTapGesture { if distance != 0 { go(to: i) } }
+                        .onHover { inside in
+                            withAnimation(.smooth(duration: 0.3)) {
+                                if inside { hoveredTile = p.uid } else if hoveredTile == p.uid { hoveredTile = nil }
+                            }
+                        }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -291,7 +301,13 @@ private struct HeadsetCarousel<Tile: View>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(hoveredArrow == symbol && items.indices.contains(i) ? .primary : .secondary)
+        .scaleEffect(hoveredArrow == symbol && items.indices.contains(i) ? 1.12 : 1)
+        .onHover { inside in
+            withAnimation(.smooth(duration: 0.3)) {
+                if inside { hoveredArrow = symbol } else if hoveredArrow == symbol { hoveredArrow = nil }
+            }
+        }
         .opacity(items.indices.contains(i) ? 1 : 0.25)
         .allowsHitTesting(items.indices.contains(i))
     }
@@ -313,6 +329,16 @@ private struct HeadsetCarousel<Tile: View>: View {
     private func watchScroll() {
         scroll.start(.scrollWheel) { event in
             guard hovering, event.momentumPhase.isEmpty else { return event }
+            if !event.hasPreciseScrollingDeltas {
+                // A mouse wheel, any of them (up/down, sideways, a thumb wheel): one headset per spin.
+                let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+                let d = abs(dx) >= abs(dy) ? dx : dy
+                guard d != 0 else { return event }
+                let now = Date()
+                if now.timeIntervalSince(lastNotch) > 0.25 { go(to: index + (d < 0 ? 1 : -1)) }
+                lastNotch = now
+                return nil
+            }
             if event.phase == .began { swipe = 0; swiped = false }
             guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) || swipe != 0 else { return event }
             swipe += event.scrollingDeltaX

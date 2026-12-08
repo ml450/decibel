@@ -45,6 +45,13 @@ struct SyncMinutes: Codable {
 }
 
 /// Everything but the listening, as one Mac knows it.
+struct SyncPeer: Identifiable, Equatable {
+    let id: String
+    let name: String
+    /// When it last wrote what it has.
+    let seen: Date
+}
+
 struct SyncState: Codable {
     var version = 1
     var machine: String
@@ -87,6 +94,9 @@ final class SyncEngine {
     var onSettings: (([String]) -> Void)?
     /// Listening, devices or measurements came in from another Mac.
     var onData: (() -> Void)?
+    /// The other Macs syncing here, whenever they're looked at.
+    var onPeers: (([SyncPeer]) -> Void)?
+    private var peerNames: [String: String] = [:]
 
     private var timer: Timer?
     private var seen: [String: Date] = [:]
@@ -129,6 +139,24 @@ final class SyncEngine {
     }
 
     private var own: URL { folder.appendingPathComponent(machine, isDirectory: true) }
+
+    // MARK: Choosing a Mac
+
+    /// Every Mac takes this one's settings, devices and calibration (from then on, the newest change wins).
+    func useThisMac() {
+        try? store.claimAll()
+        writtenRevision = -1
+        sync()
+    }
+
+    /// This Mac takes another's settings, devices and calibration, whenever they were changed.
+    func adopt(from other: String) {
+        defaults.set(other, forKey: Self.adoptKey)
+        seen = seen.filter { !$0.key.contains("/\(other)/") }   // read its state again
+        sync()
+    }
+
+    private static let adoptKey = "syncAdoptFrom"
 
     // MARK: Which settings travel
 
@@ -222,10 +250,20 @@ final class SyncEngine {
             }
         }
         if dataChanged { onData?() }
+        onPeers?(macs.filter { $0.lastPathComponent != machine && $0.hasDirectoryPath }.compactMap { mac in
+            let id = mac.lastPathComponent
+            let state = mac.appendingPathComponent("state.json")
+            let date = (try? state.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            guard let name = peerNames[id], let date else { return nil }
+            return SyncPeer(id: id, name: name, seen: date)
+        }.sorted { $0.name < $1.name })
     }
 
     /// Takes what's newer from another Mac's state. Returns the settings taken and whether anything else was.
     private func take(_ state: SyncState) throws -> ([String], Bool) {
+        peerNames[state.machine] = state.name
+        let adopting = defaults.string(forKey: Self.adoptKey) == state.machine
+        if adopting { defaults.removeObject(forKey: Self.adoptKey) }
         let theirsFirst = state.since < since
         var keys: [String] = []
         var changed = false
@@ -233,7 +271,9 @@ final class SyncEngine {
         for (key, theirs) in state.settings where isSynced(key) {
             let mine = local[key]
             let take: Bool
-            if let mine {
+            if adopting {
+                take = theirs.value != currentValue(key)
+            } else if let mine {
                 take = theirs.value != mine.value
                     && (theirs.changed > mine.changed || (theirs.changed == mine.changed && theirsFirst))
             } else {
@@ -250,7 +290,7 @@ final class SyncEngine {
             keys.append(key)
         }
         for (key, at) in state.deletions where try store.apply(deletion: key, at: at) { changed = true }
-        for device in state.devices where try store.apply(device, theirsFirst: theirsFirst) { changed = true }
+        for device in state.devices where try store.apply(device, theirsFirst: theirsFirst, force: adopting) { changed = true }
         for entry in state.history where try store.apply(entry) { changed = true }
         return (keys, changed)
     }

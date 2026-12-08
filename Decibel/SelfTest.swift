@@ -302,6 +302,36 @@ enum SelfTest {
                         .map { ($0.path, try $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) }
                 }
                 check("sync: settles", before.map(\.0) == after.map(\.0) && before.map(\.1) == after.map(\.1), "")
+
+                // The other Macs are named.
+                var peers: [SyncPeer] = []
+                ea.onPeers = { peers = $0 }
+                ea.sync()
+                check("sync: sees the other Mac", peers.map(\.name) == ["B"], peers.map(\.name).joined(separator: ", "))
+                // Starting from B's settings, though A's changed later.
+                da.set("red", forKey: "accent")
+                ea.sync()
+                ea.adopt(from: SyncEngine.machineID(db))
+                check("sync: start from the other Mac", da.string(forKey: "accent") == "green", da.string(forKey: "accent") ?? "none")
+                // B recalibrates, then A's calibration is put on every Mac.
+                var changedOnB = try b.devices().first { $0.uid == "headphones" }!
+                changedOnB.offset = 80
+                try b.save(changedOnB)
+                eb.sync()
+                ea.useThisMac()
+                eb.sync()
+                let kept = try b.devices().first { $0.uid == "headphones" }?.offset
+                check("sync: start from this Mac", kept == 91.5, "\(kept ?? 0)")
+                // Earlier listening from one Mac only (A: 60 s at `now`, B: 30 s a minute later).
+                let me = SyncEngine.machineID(da), them = SyncEngine.machineID(db)
+                try a.setEarlierListening(keep: me, before: Double(now + 120), me: me)
+                let onlyA = try a.summary(for: .week).seconds
+                try a.setEarlierListening(keep: them, before: Double(now + 120), me: me)
+                let onlyB = try a.summary(for: .week).seconds
+                try a.setEarlierListening(keep: nil, before: 0, me: me)
+                let all = try a.summary(for: .week).seconds
+                check("sync: earlier listening from one Mac or both", onlyA == 60 && onlyB == 30 && all == 90,
+                      "\(onlyA), \(onlyB), \(all)")
             } catch {
                 check("sync", false, error.localizedDescription)
             }

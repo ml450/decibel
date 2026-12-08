@@ -86,6 +86,9 @@ struct PanelView: View {
             case .settings:
                 SettingsPage()
                     .transition(Self.pageTransition)
+            case .sync:
+                SyncPage()
+                    .transition(Self.pageTransition)
             case .loudnessHistory:
                 LoudnessHistoryPage()
                     .transition(Self.pageTransition)
@@ -415,6 +418,7 @@ struct LevelsCard: View {
     @State private var lastStep = -1
     /// How far the chart follows the fingers during a sideways swipe.
     @State private var dragOffset: CGFloat = 0
+    @State private var mouseDrag = false
     /// The bar that was hovered last; the others stay dimmed until their colour has risen back.
     @State private var dimmedExcept: Date?
     /// When the colour started rising back into the dimmed bars (nil = not rising). The level is worked
@@ -606,6 +610,10 @@ final class PeriodScroller {
     private var monitor: Any?
     private var dragging = false
     private var travelled: CGFloat = 0
+    /// Sideways and up-down travel before the swipe is decided, so a slightly slanted start still counts.
+    private var early = CGSize.zero
+    /// The last few sideways deltas, to tell a flick from a slow drag that stops.
+    private var recent: [CGFloat] = []
     private var lastWheelStep = Date.distantPast
 
     struct Handlers {
@@ -613,8 +621,8 @@ final class PeriodScroller {
         var step: (Int) -> Void
         /// Trackpad: the fingers' sideways travel so far.
         var drag: (CGFloat) -> Void
-        /// Trackpad: fingers lifted after travelling this far.
-        var end: (CGFloat) -> Void
+        /// Trackpad: fingers lifted after travelling this far, and where a flick would have carried them.
+        var end: (CGFloat, CGFloat) -> Void
     }
 
     func start(_ handlers: Handlers) {
@@ -634,18 +642,22 @@ final class PeriodScroller {
         if event.hasPreciseScrollingDeltas {
             // Trackpad / Magic Mouse: the chart follows the fingers; lifting them decides. Momentum is ignored.
             guard event.momentumPhase.isEmpty else { return }
-            if event.phase.contains(.began) { travelled = 0; dragging = false }
+            if event.phase.contains(.began) { travelled = 0; dragging = false; early = .zero; recent = [] }
             if event.phase.contains(.changed) {
                 if !dragging {
-                    // Only sideways swipes take over; vertical ones are left alone.
-                    guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return }
+                    // Mostly sideways takes over (a slanted start too); mostly up-down is left alone.
+                    early.width += event.scrollingDeltaX
+                    early.height += event.scrollingDeltaY
+                    guard abs(early.width) > 3, abs(early.width) > abs(early.height) * 0.7 else { return }
                     dragging = true
+                    travelled = early.width - event.scrollingDeltaX
                 }
                 travelled += event.scrollingDeltaX
+                recent = Array((recent + [event.scrollingDeltaX]).suffix(3))
                 h.drag(travelled)
             }
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
-                if dragging { h.end(travelled) }
+                if dragging { h.end(travelled, travelled + recent.reduce(0, +) * 4) }
                 dragging = false
                 travelled = 0
             }
@@ -661,7 +673,7 @@ final class PeriodScroller {
 
 /// Empty "track" bars behind the data for the short ranges.
     private func startScrolling() {
-        scroller.start(.init(step: { page($0) }, drag: { follow($0) }, end: { release($0) }))
+        scroller.start(.init(step: { page($0) }, drag: { follow($0) }, end: { release($0, carried: $1) }))
     }
 
     /// The chart follows the fingers (right = the past), rubber-banding where there's nothing more to show.
@@ -670,10 +682,11 @@ final class PeriodScroller {
         dragOffset = model.canShiftPeriod(travelled > 0 ? -1 : 1) ? travelled : travelled * 0.25
     }
 
-    /// Far enough: page over. Otherwise spring back.
-    private func release(_ travelled: CGFloat) {
+    /// Far enough, or flicked that way: page over. Otherwise spring back.
+    private func release(_ travelled: CGFloat, carried: CGFloat) {
         let delta = travelled > 0 ? -1 : 1
-        if abs(travelled) > 40, model.canShiftPeriod(delta) {
+        let flicked = abs(carried) > 60 && (carried > 0) == (travelled > 0) && abs(travelled) > 6
+        if abs(travelled) > 24 || flicked, model.canShiftPeriod(delta) {
             page(delta)
         } else {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { dragOffset = 0 }
@@ -717,9 +730,20 @@ final class PeriodScroller {
 
     /// Press on a bar and keep holding: the hold starts at once and deletes when the ring is full. Moving
     /// off (more than a few points) or letting go cancels it.
+    /// Pressing and dragging sideways (with a mouse) pages like a swipe instead.
     private var holdGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)   // global: the chart itself slides along
             .onChanged { value in
+                let w = value.translation.width, h = value.translation.height
+                if mouseDrag || (abs(w) > 6 && abs(w) > abs(h)) {
+                    if !mouseDrag {
+                        mouseDrag = true
+                        endHold()
+                        pressSpent = true
+                    }
+                    follow(w)
+                    return
+                }
                 if held == nil {
                     guard !pressSpent else { return }
                     startHold()
@@ -729,7 +753,11 @@ final class PeriodScroller {
                     pressSpent = true
                 }
             }
-            .onEnded { _ in
+            .onEnded { value in
+                if mouseDrag {
+                    mouseDrag = false
+                    release(value.translation.width, carried: value.predictedEndTranslation.width)
+                }
                 endHold()
                 pressSpent = false
             }
@@ -960,6 +988,8 @@ private struct DevicesCard: View {
     /// The row whose right side is under the pointer: its › takes the accent colour, the way to its page.
     @State private var infoRow: String?
     @State private var rightClicks = RightClickWatcher()
+    /// The row whose name is being edited in place.
+    @State private var renaming: String?
     /// The row swiped open, if any.
     @State private var openRow: String? =
         CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("swiped") ? "" : nil
@@ -1007,6 +1037,7 @@ private struct DevicesCard: View {
                     // (paired, not connected) and disconnect (the one playing). Only the ⓘ opens its page;
                     // a row that can't do any of that still lights up under the pointer, like the rest.
                     Button {
+                        guard renaming != p.uid else { return }   // a click in its own name field
                         // Any other row stops a connection still being tried (clicked the wrong one).
                         if let trying = model.bluetoothConnecting, trying != p.uid { model.cancelBluetoothConnect() }
                         if switchable(p) { useOutput(p) }
@@ -1023,6 +1054,7 @@ private struct DevicesCard: View {
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
+                    .accessibilityAction(named: L("Rename")) { renaming = p.uid }
                     .accessibilityAction(named: p.hidden ? L("Unhide") : L("Hide")) { model.setHidden(p.uid, !p.hidden) }
                     .accessibilityAction(named: L("Remove")) { confirmRemove(p) }
                 }
@@ -1136,8 +1168,12 @@ private struct DevicesCard: View {
             HStack(spacing: 9) {
             OutputIcon(profile: p)
             VStack(alignment: .leading, spacing: 0) {
-                Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
-                    .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
+                if renaming == p.uid {
+                    RenameField(current: p.displayName, commit: { model.rename(p.uid, to: $0) }, done: { renaming = nil })
+                } else {
+                    Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
+                        .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
+                }
                 // Just the name: playing, connected or not is the icon's colour (blue, grey, faint).
             }
             }
@@ -1200,12 +1236,13 @@ private struct DevicesCard: View {
             .padding(.horizontal, -9)
     }
 
-    /// Right-click a device: hide, remove (in red), nothing else (a click already plays through it). The device in use can't be hidden or removed
+    /// Right-click a device: rename, hide, remove (in red). The device in use can't be hidden or removed
     /// (it's right there). The row keeps its ring while the menu, or the "are you sure" after it, is open.
     private func openMenu(_ event: NSEvent) -> Bool {
         guard let uid = hoveredRow, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
         var items: [PopupMenu.Item] = []
+        items.append(.init(L("Rename")) { renaming = uid })
         items.append(.init(p.hidden ? L("Unhide") : L("Hide"), enabled: !(inUse && !p.hidden)) {
             withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
         })
@@ -1334,6 +1371,7 @@ private struct SettingsGear: View {
             withAnimation(.easeOut(duration: 0.3)) { turn += 90 }
             // On Settings it takes you back, like the back arrow.
             if model.page == .settings { model.goBack(); return }
+            if model.page == .sync { model.page = .settings; return }
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
         } label: {
@@ -1344,7 +1382,7 @@ private struct SettingsGear: View {
                 .contentShape(Rectangle())
         }
         // Like every icon: grey, white under the pointer, the accent pressed (and while Settings is open).
-        .buttonStyle(IconButton(active: model.page == .settings))
+        .buttonStyle(IconButton(active: model.page == .settings || model.page == .sync))
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityLabel("Settings")
     }

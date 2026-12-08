@@ -278,11 +278,24 @@ final class TabSwiper {
     /// nil = not decided yet this swipe; false = not ours (vertical, or it began over a zone).
     private var ours: Bool?
     private var switched = false
+    /// The last wheel notch of a mouse; a spin goes one tab, the next one needs a short pause first.
+    private var lastNotch = Date.distantPast
 
     func start(_ go: @escaping (Int) -> Void) {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, event.hasPreciseScrollingDeltas else { return event }
+            guard let self else { return event }
+            if !event.hasPreciseScrollingDeltas {
+                // A mouse: its sideways wheel (or Shift + wheel) anywhere, or the plain wheel over the tab bar.
+                guard SideSwipeZones.hovered.isEmpty else { return event }
+                let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+                let d: CGFloat
+                if dx != 0, abs(dx) >= abs(dy) { d = dx } else if PanelTabs.pointerInside, dy != 0 { d = dy } else { return event }
+                let now = Date()
+                if now.timeIntervalSince(self.lastNotch) > 0.25 { go(d < 0 ? 1 : -1) }
+                self.lastNotch = now
+                return nil
+            }
             if !event.momentumPhase.isEmpty { return self.ours == true ? nil : event }
             if event.phase.contains(.began) {
                 self.travelled = 0

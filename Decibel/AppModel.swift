@@ -10,7 +10,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
+    case home, loudness, settings, sync, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
 }
 
 enum CaptureState: Equatable {
@@ -131,6 +131,7 @@ final class AppModel {
     func goBack() {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
+        if page == .sync { page = .settings; return }
         page = backPage
         backPage = .home
     }
@@ -1093,6 +1094,13 @@ final class AppModel {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         p.customName = trimmed.isEmpty || trimmed == p.name ? nil : trimmed
         if p != profiles[uid] { save(p) }
+        renameInSystem(p, to: trimmed)
+    }
+
+    /// The same name for the whole Mac, where macOS lets it change (see SystemRename).
+    func renameInSystem(_ p: DeviceProfile, to name: String) {
+        guard !isSnapshot, !name.isEmpty, name != p.name else { return }
+        SystemRename.apply(uid: p.uid, transport: p.transport, name: name)
     }
 
     func setHidden(_ uid: String, _ hidden: Bool) {
@@ -1137,6 +1145,14 @@ final class AppModel {
         reloadStats()
     }
 
+    /// What a click on "Not playing" opens (a bundle ID).
+    var musicApp: String = MusicApp.resolve(UserDefaults.standard.string(forKey: MusicApp.key)) {
+        didSet {
+            guard musicApp != oldValue, !isSnapshot else { return }
+            UserDefaults.standard.set(musicApp, forKey: MusicApp.key)
+        }
+    }
+
     // MARK: Syncing between Macs
 
     /// Keeps this Mac alike with the user's others through iCloud Drive (per Mac, never synced itself).
@@ -1145,7 +1161,7 @@ final class AppModel {
             guard syncEnabled != oldValue else { return }
             UserDefaults.standard.set(syncEnabled, forKey: "syncEnabled")
             updateSync()
-            if !syncEnabled {
+                if !syncEnabled {
                 try? store.forgetRemoteMinutes()
                 reloadStats()
             }
@@ -1154,17 +1170,69 @@ final class AppModel {
     /// Bumped when settings came from another Mac, for views that read them once (the cards' order).
     private(set) var settingsRevision = 0
     @ObservationIgnored private var sync: SyncEngine?
+    /// The user's other Macs syncing with this one, and when each last wrote.
+    private(set) var syncPeers: [SyncPeer] = []
+    /// This Mac, as the others know it.
+    var syncMachineID: String { SyncEngine.machineID() }
+
+    /// Whose listening from before a moment counts in Hearing: "" = every Mac's added up, or "<mac>@<unix
+    /// seconds>" = only that Mac's from before then. Shared by all the Macs.
+    private(set) var earlierListening = UserDefaults.standard.string(forKey: "syncEarlierListening") ?? ""
+
+    /// The Mac whose earlier listening is kept; nil = all of them.
+    var earlierListeningMac: String? {
+        let id = earlierListening.split(separator: "@").first.map(String.init) ?? ""
+        return id.isEmpty ? nil : id
+    }
+
+    func keepEarlierListening(from mac: String?) {
+        earlierListening = mac.map { "\($0)@\(Int(Date().timeIntervalSince1970))" } ?? ""
+        UserDefaults.standard.set(earlierListening, forKey: "syncEarlierListening")
+        applyEarlierListening()
+        sync?.sync()
+    }
+
+    private func applyEarlierListening() {
+        let parts = earlierListening.split(separator: "@")
+        let keep = syncEnabled && parts.count == 2 ? String(parts[0]) : nil
+        let before = parts.count == 2 ? Double(parts[1]) ?? 0 : 0
+        guard !isSnapshot else { return }
+        do { try store.setEarlierListening(keep: keep, before: before, me: syncMachineID) } catch {
+            log.error("Choosing earlier listening failed: \(error.localizedDescription, privacy: .public)")
+        }
+        firstListeningLoaded = false
+        reloadStats()
+    }
+
+    /// Every Mac starts from this one's settings, devices and calibration.
+    func syncUseThisMac() { flush(); sync?.useThisMac() }
+
+    /// This Mac starts from another's settings, devices and calibration.
+    func syncAdopt(from mac: String) { sync?.adopt(from: mac) }
+
+    /// Forgets all the listening behind Hearing (on every Mac, when syncing). Measurements stay.
+    func resetAllListening() {
+        resetListening(in: DateInterval(start: Date(timeIntervalSince1970: 0), end: Date().addingTimeInterval(60)), device: nil)
+        sync?.sync()
+    }
 
     func updateSync() {
         guard !isSnapshot, syncEnabled, SyncEngine.isAvailable else {
             sync?.stop()
             sync = nil
+            if !syncPeers.isEmpty { syncPeers = [] }
+            applyEarlierListening()
             return
         }
         guard sync == nil else { return }
+        applyEarlierListening()
         let engine = SyncEngine(store: store)
         engine.onSettings = { [weak self] keys in self?.takeSyncedSettings(keys) }
         engine.onData = { [weak self] in self?.takeSyncedData() }
+        engine.onPeers = { [weak self] peers in
+            guard let self, peers != self.syncPeers else { return }
+            self.syncPeers = peers
+        }
         sync = engine
         flush()
         engine.start()
@@ -1201,6 +1269,13 @@ final class AppModel {
                 $0.hasSuffix($1) ? String($0.dropLast($1.count)) : $0
             }
         }) { softwareEQ.reload(uid) }
+        let music = MusicApp.resolve(d.string(forKey: MusicApp.key))
+        if music != musicApp { musicApp = music }
+        let earlier = d.string(forKey: "syncEarlierListening") ?? ""
+        if earlier != earlierListening {
+            earlierListening = earlier
+            applyEarlierListening()
+        }
         settingsRevision += 1
     }
 

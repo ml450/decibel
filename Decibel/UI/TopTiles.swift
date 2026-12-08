@@ -188,7 +188,7 @@ struct NowPlayingTile: View {
         Card {
             HStack(alignment: .center, spacing: 0) {
                 artwork(track == nil ? nil : np.artwork, idle: track == nil)
-                    .modifier(PlayerLink(enabled: track != nil) { np.open(.album) })
+                    .modifier(PlayerLink(enabled: true) { if track == nil { openMusicApp() } else { np.open(.album) } })
                 // Centred between the cover and the card's wall (the card's 12 pt padding included),
                 // and between the card's top and the title, which is the cover's centre line.
                 controls(np, playing: track?.isPlaying ?? false)
@@ -202,10 +202,12 @@ struct NowPlayingTile: View {
                 Text(track?.title ?? L("Not playing"))
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     .foregroundStyle(track == nil ? .secondary : .primary)
-                    .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.song) })
-                Text(track?.artist ?? L("Spotify or Music"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.artist) })
+                    .modifier(PlayerLink(enabled: true, isText: true) { if track == nil { openMusicApp() } else { np.open(.song) } })
+                // Nothing playing: says where a click goes, the picked app (Settings → Music app).
+                Text(track?.artist ?? L("Open %@", MusicApp.name(model.musicApp)))
+                    .font(.caption).lineLimit(1)
+                    .foregroundStyle(track == nil ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                    .modifier(PlayerLink(enabled: true, isText: true) { if track == nil { openMusicApp() } else { np.open(.artist) } })
             }
             Spacer(minLength: 0)
             if let track {
@@ -219,9 +221,14 @@ struct NowPlayingTile: View {
                     .frame(height: DeviceTile.bottomRow)
             }
         }
-        // Anywhere else on the card: to Spotify or Music.
+        // Anywhere else on the card: to Spotify or Music (nothing playing: the picked app).
         .contentShape(Rectangle())
-        .onTapGesture { if track != nil { np.openPlayer() } }
+        .onTapGesture { if track != nil { np.openPlayer() } else { openMusicApp() } }
+    }
+
+    private func openMusicApp() {
+        guard !model.isSnapshot else { return }
+        MusicApp.open(model.musicApp)
     }
 
     private func artwork(_ image: NSImage?, idle: Bool) -> some View {
@@ -229,11 +236,20 @@ struct NowPlayingTile: View {
             if let image {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
+                if idle, let icon = MusicApp.monoIcon(model.musicApp) {
+                    // Nothing playing: the logo of the app a click opens, in white, like the note.
+                    ZStack {
+                        Rectangle().fill(Color.secondary.opacity(0.18))
+                        Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+                            .foregroundStyle(Color.primary.opacity(0.85))
+                    }
+                } else {
                 ZStack {
                     // Grey while the cover loads (or there's none), a touch brighter than when nothing plays.
                     Rectangle().fill(Color.secondary.opacity(idle ? 0.18 : 0.26))
                     Image(systemName: "music.note").font(.system(size: 14, weight: .medium))
                         .foregroundStyle(idle ? Color.secondary : Color.primary.opacity(0.7))
+                }
                 }
             }
         }

@@ -18,20 +18,6 @@ struct SettingsPage: View {
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
-                    // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
-                    toggleRow("Sync with iCloud",
-                              isOn: Binding(get: { model.syncEnabled }, set: { on in
-                                  if on && !SyncEngine.isAvailable {
-                                      NSApp.activate(ignoringOtherApps: true)
-                                      let alert = NSAlert()
-                                      alert.messageText = L("Turn on iCloud Drive")
-                                      alert.informativeText = L("Decibel syncs through iCloud Drive. Turn it on in System Settings, under your Apple Account, then try again.")
-                                      alert.runModal()
-                                      return
-                                  }
-                                  model.syncEnabled = on
-                              }))
-                    Divider()
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
                             if let combo { model.openCombo = combo }
@@ -49,6 +35,20 @@ struct SettingsPage: View {
                     }
                     Divider()
                     row("Language") { LanguagePicker() }
+                    Divider()
+                    // What a click on "Not playing" opens.
+                    row("Music app") { MusicAppPicker() }
+                    Divider()
+                    // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
+                    row("Sync with Other Macs") {
+                        OutlineButton(title: L(model.syncEnabled ? "On" : "Set Up")) {
+                            withAnimation(.smooth(duration: 0.3)) { model.page = .sync }
+                        }
+                    }
+                    Divider()
+                    row("Listening history") {
+                        OutlineButton(title: L("Reset…"), destructive: true) { confirmReset() }
+                    }
                 }
 
                 section("Appearance") {
@@ -75,6 +75,20 @@ struct SettingsPage: View {
         }
     }
 
+
+    /// Hearing's charts, Average and the dose start over. Measurements, devices and settings stay.
+    private func confirmReset() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L("Reset listening history?")
+        alert.informativeText = model.syncEnabled
+            ? L("Average, the charts and the dose start over on all your Macs. Measurements, devices and settings stay.")
+            : L("Average, the charts and the dose start over. Measurements, devices and settings stay.")
+        alert.addButton(withTitle: L("Reset")).hasDestructiveAction = true
+        alert.addButton(withTitle: L("Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        withAnimation(.smooth(duration: 0.3)) { model.resetAllListening() }
+    }
 
     // MARK: Building blocks
 
@@ -500,6 +514,102 @@ private struct ShortcutField: View {
 }
 
 /// English or Norsk (shown as 🇺🇸 and 🇳🇴), as a menu like the others. Picking the other one restarts Decibel in it.
+/// A word in a thin box, the size of the shortcut and language boxes: white outline under the pointer.
+private struct OutlineButton: View {
+    let title: String
+    var destructive = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
+                .padding(.horizontal, 10)
+                .frame(minWidth: 44, minHeight: 22)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .onHover { hovering = $0 }
+                .animation(.smooth(duration: 0.3), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+}
+
+/// The app a click on "Not playing" opens, shown as its icon in a box like the language's flag.
+private struct MusicAppPicker: View {
+    @Environment(AppModel.self) private var model
+    @State private var frame: CGRect = .zero
+    @State private var hovering = false
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+            DispatchQueue.main.async {
+                show()
+                open = false
+            }
+        } label: {
+            Group {
+                if let icon = MusicApp.monoIcon(model.musicApp) {
+                    Image(nsImage: icon).resizable().frame(width: 15, height: 15).foregroundStyle(.primary)
+                } else {
+                    Image(systemName: "music.note").font(.system(size: 12, weight: .semibold))
+                }
+            }
+            .frame(width: 44, height: 22)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(open ? AnyShapeStyle(Theme.accent)
+                                  : AnyShapeStyle(Color.primary.opacity(hovering ? 1 : 0.25)), lineWidth: 1.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .onHover { hovering = $0 }
+            .animation(.smooth(duration: 0.3), value: hovering)
+            .animation(.smooth(duration: 0.2), value: open)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel(L("Music app"))
+        .accessibilityValue(MusicApp.name(model.musicApp))
+    }
+
+    /// The music apps on this Mac, the picked one ticked (also when it came from Other…), and Other….
+    private func show() {
+        let menu = NSMenu()
+        var ids = MusicApp.known.filter { MusicApp.url($0) != nil }
+        if !ids.contains(model.musicApp) { ids.append(model.musicApp) }
+        for id in ids {
+            let item = ClosureMenuItem(MusicApp.name(id)) { model.musicApp = id }
+            item.image = MusicApp.icon(id, size: 16)
+            item.state = model.musicApp == id ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(L("Other…")) { pickOther() })
+        PanelMenu.popUp(menu, below: frame, trailing: true)
+    }
+
+    private func pickOther() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
+        model.musicApp = id
+    }
+}
+
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero

@@ -36,6 +36,8 @@ struct DeviceEditPage: View {
     @State private var infoHovered = false
     @State private var bubbleHovered = false
     @State private var clickMonitor: Any?
+    @State private var renaming = false
+    @State private var rightClicks = RightClickWatcher()
     @Environment(\.colorScheme) private var scheme
 
     init(profile: DeviceProfile) {
@@ -69,15 +71,20 @@ struct DeviceEditPage: View {
                         .fill(Color.primary.opacity((scheme == .dark ? 0.10 : 0.06) + (headerHovered && toggles ? 0.04 : 0)))
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .onHover { headerHovered = $0 }
+                .onHover { inside in
+                    headerHovered = inside
+                    if inside { rightClicks.start { menu($0) } } else { rightClicks.stop() }
+                }
+                .onDisappear { rightClicks.stop() }
                 .animation(.smooth(duration: 0.3), value: headerHovered)
-                .onTapGesture { toggle() }
+                .onTapGesture { if !renaming { toggle() } }
+                .accessibilityAction(named: L("Rename")) { renaming = true }
                 // The ⓘ's details in a bubble under it, over the cards below and inside the panel
                 // (a popover would stick out past its edge).
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                 .overlay(alignment: .topTrailing) {
                     if showInfo {
-                        InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn) }
+                        InfoBubble { DeviceInfoView(profile: profile, isMac: profile.transport == .builtIn, rename: rename) }
                             .fixedSize(horizontal: false, vertical: true)
                             .onHover { bubbleHovered = $0 }
                             .offset(y: headerHeight + 1)   // the arrow just under the card, pointing up at the ⓘ
@@ -193,8 +200,29 @@ struct DeviceEditPage: View {
         }
     }
 
+    @ViewBuilder
     private var name: some View {
-        Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
+        if renaming {
+            RenameField(current: profile.displayName, commit: rename, done: { renaming = false })
+        } else {
+            Text(profile.displayName).font(.system(size: 13)).lineLimit(1)
+        }
+    }
+
+    /// Here and for the whole Mac where it can be. Saved with the rest of the page's changes.
+    private func rename(_ newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        profile.customName = trimmed.isEmpty || trimmed == profile.name ? nil : trimmed
+        model.renameInSystem(profile, to: trimmed)
+    }
+
+    /// Right-click the card: Rename.
+    private func menu(_ event: NSEvent) -> Bool {
+        guard !renaming else { return false }
+        DispatchQueue.main.async {
+            PopupMenu.show([.init(L("Rename")) { renaming = true }], for: event)
+        }
+        return true
     }
 
     /// Like a popover: a click anywhere outside the bubble closes it, and does nothing else (so it can't
@@ -646,12 +674,16 @@ private struct ImpedanceMenu: View {
 private struct DeviceInfoView: View {
     let profile: DeviceProfile
     let isMac: Bool
+    let rename: (String) -> Void
     @State private var details: DeviceDetails.Bluetooth?
+    @State private var renaming = false
+    @State private var nameHovered = false
+    @State private var rightClicks = RightClickWatcher()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 10) {
-            group([("Name", profile.displayName)])
+            nameRow
             if isMac {
                 group([("macOS", DeviceDetails.macOS)])
             } else {
@@ -664,6 +696,38 @@ private struct DeviceInfoView: View {
                   let address = AppModel.bluetoothAddress(profile.uid) else { return }
             details = await DeviceDetails.bluetooth(address: address)
         }
+    }
+
+    /// A click on the name (or right-click → Rename) edits it right there.
+    private var nameRow: some View {
+        HStack {
+            Text(L("Name"))
+            Spacer(minLength: 12)
+            if renaming {
+                RenameField(current: profile.displayName, alignment: .trailing, commit: rename, done: { renaming = false })
+            } else {
+                Text(profile.displayName).lineLimit(1)
+                    .foregroundStyle(nameHovered ? .primary : .secondary)
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 34)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            withAnimation(.smooth(duration: 0.3)) { nameHovered = inside }
+            if inside {
+                rightClicks.start { event in
+                    guard !renaming else { return false }
+                    DispatchQueue.main.async { PopupMenu.show([.init(L("Rename")) { renaming = true }], for: event) }
+                    return true
+                }
+            } else { rightClicks.stop() }
+        }
+        .onDisappear { rightClicks.stop() }
+        .onTapGesture { renaming = true }
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(scheme == .dark ? 0.10 : 0.06)))
+        .accessibilityAction(named: L("Rename")) { renaming = true }
     }
 
     private func group(_ rows: [(String, String)]) -> some View {

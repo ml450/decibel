@@ -271,7 +271,7 @@ struct DeviceIcon: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        let shape = Circle()   // flat, like the device list's icons: no gradient, no shine
         Image(systemName: symbol)
             .font(.system(size: size * 0.48, weight: .medium))
             .foregroundStyle(muted ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.onAccent))
@@ -281,7 +281,7 @@ struct DeviceIcon: View {
                 ZStack {
                     shape.fill(Color.primary.opacity(scheme == .dark ? (highlighted ? 0.24 : 0.14)
                                                                      : (highlighted ? 0.16 : 0.08)))
-                    shape.fill(Theme.accent.gradient).opacity(muted ? 0 : 1)
+                    shape.fill(Theme.accent).opacity(muted ? 0 : 1)
                 }
             }
     }

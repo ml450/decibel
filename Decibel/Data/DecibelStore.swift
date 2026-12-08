@@ -202,8 +202,10 @@ final class DecibelStore {
                                "showLevelInMenuBar", "openCombo", "pinCombo", "AppleLanguages",
                                "accent", "customHue", "customSaturation", "safeHue", "safeSaturation", "safePickHue",
                                // Hearing and Loudness
-                               "homeCardOrder", "hiddenNearbyBluetooth", "forgottenPairedBluetooth",
-                               "loudnessTarget", "loudnessSource", "customLoudnessTargets"] + Equalizer.keys("sony")
+                               "musicApp", "homeCardOrder", "hiddenNearbyBluetooth", "forgottenPairedBluetooth",
+                               "loudnessTarget", "loudnessSource", "customLoudnessTargets",
+                               // Syncing: whose listening from before counts
+                               "syncEarlierListening"] + Equalizer.keys("sony")
     private var settingsObserver: NSObjectProtocol?
     private var lastSaved: [String: String] = [:]
 
@@ -476,6 +478,31 @@ extension DecibelStore {
     /// Syncing turned off: only this Mac's own listening is left.
     func forgetRemoteMinutes() throws { try db.run("DELETE FROM remote_minutes") }
 
+    /// Which Mac's listening from before `before` counts: nil = every Mac's, added up. After it, all of it does.
+    func setEarlierListening(keep: String?, before: Double, me: String) throws {
+        let columns = "ts, device_uid, avg_db, seconds, energy"
+        var own = "", remote = ""
+        if let keep {
+            let id = keep.filter { $0.isHexDigit || $0 == "-" }
+            let after = "ts >= \(Int64(before))"
+            if id != me { own = " WHERE " + after }
+            remote = " WHERE machine = '\(id)' OR " + after
+        }
+        try db.execute("""
+            DROP VIEW IF EXISTS all_minutes;
+            CREATE VIEW all_minutes AS
+                SELECT \(columns) FROM minutes\(own)
+                UNION ALL SELECT \(columns) FROM remote_minutes\(remote);
+            """)
+    }
+
+    /// "Start from this Mac": its synced settings and devices count as changed now, so the others take them.
+    func claimAll(at now: Double = Date().timeIntervalSince1970) throws {
+        try db.run("UPDATE sync_settings SET changed = ?", [.double(now)])
+        try db.run("UPDATE devices SET changed = ? WHERE transport != 'builtIn'", [.double(now)])
+        revision += 1
+    }
+
     // Settings
 
     /// The synced settings as last seen here, with when each last changed.
@@ -523,14 +550,15 @@ extension DecibelStore {
     }
 
     /// Takes another Mac's profile if it was set up later (or, both from before syncing, if that Mac synced first).
-    func apply(_ d: SyncDevice, theirsFirst: Bool) throws -> Bool {
+    /// `force`: taken whatever its date (the user chose to start from that Mac).
+    func apply(_ d: SyncDevice, theirsFirst: Bool, force: Bool = false) throws -> Bool {
         guard d.transport != "builtIn" else { return false }
         var local: Double?
         try db.query("SELECT changed FROM devices WHERE uid = ?", [.text(d.uid)]) { local = $0.double(0) }
         var deleted: Double?
         try db.query("SELECT at FROM deletions WHERE key = ?", [.text("device|" + d.uid)]) { deleted = $0.double(0) }
         if let deleted, deleted >= d.changed { return false }
-        if let local, !(d.changed > local || (d.changed == local && theirsFirst)) { return false }
+        if !force, let local, !(d.changed > local || (d.changed == local && theirsFirst)) { return false }
         let p = DeviceProfile(uid: d.uid, name: d.name, transport: Transport(rawValue: d.transport) ?? .other,
                               kind: DeviceKind(rawValue: d.kind) ?? .externalSpeakers, offset: d.offset,
                               calibrated: d.calibrated, customName: d.customName.isEmpty ? nil : d.customName,

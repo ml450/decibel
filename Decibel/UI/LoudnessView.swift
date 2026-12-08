@@ -6,6 +6,11 @@ struct PanelTabs: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @State private var hovered: PanelPage?
+    @State private var width: CGFloat = 0
+    /// Held down on a tab: dragging along the bar switches to whichever tab is under the pointer.
+    @State private var pressing = false
+    /// The pointer is over the bar, where a mouse's plain wheel goes from tab to tab.
+    @MainActor static var pointerInside = false
 
     /// The labels are drawn three times: grey, brighter under the hover pill, and white under the accent
     /// thumb. So the colour changes exactly where the pills are as they move, and no label ever
@@ -39,6 +44,18 @@ struct PanelTabs: View {
                 segment(current, through: current).foregroundStyle(Theme.accent)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(Capsule())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if !pressing { pressing = true; hovered = nil }
+                    pick(at: value.location.x)
+                }
+                .onEnded { _ in pressing = false }
+        )
+        .onHover { Self.pointerInside = $0 }
+        .onDisappear { Self.pointerInside = false }
         .padding(2)
         .background(Capsule().fill(Color.secondary.opacity(0.12)))
         .animation(.snappy(duration: 0.25), value: current)
@@ -55,6 +72,16 @@ struct PanelTabs: View {
     }
 
     static let count = 3
+    private static let pages: [PanelPage] = [.home, .loudness, .calibrate]
+
+    /// The tab under x, chosen the moment the button goes down and again as it moves along the bar.
+    private func pick(at x: CGFloat) {
+        guard width > 0 else { return }
+        let i = max(0, min(Self.count - 1, Int(x / (width / CGFloat(Self.count)))))
+        let page = Self.pages[i]
+        guard Self.index(of: model.page) != i else { return }
+        withAnimation(.snappy(duration: 0.25)) { model.page = page }
+    }
 
     /// Where a page sits in the bar: 0 = Hearing, 1 = Loudness, 2 = Calibrate.
     static func index(of page: PanelPage) -> Int {
@@ -91,10 +118,11 @@ struct PanelTabs: View {
             label
                 .contentShape(Capsule())
                 .onHover { inside in
+                    guard !pressing else { return }
                     if inside { hovered = page } else if hovered == page { hovered = nil }
                 }
-                .onTapGesture { withAnimation(.snappy(duration: 0.25)) { model.page = page } }
                 .accessibilityElement(children: .combine)
+                .accessibilityAction { withAnimation(.snappy(duration: 0.25)) { model.page = page } }
                 .accessibilityAddTraits(model.page == page ? [.isButton, .isSelected] : .isButton)
         } else {
             label
