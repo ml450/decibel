@@ -72,6 +72,16 @@
         }
       }
     },
+    "%@ will disconnect, and can't be used until Bluetooth is on again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kobles fra og kan ikke brukes før Bluetooth er på igjen."
+          }
+        }
+      }
+    },
     "%d times": {
       "localizations": {
         "nb": {
@@ -128,6 +138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "80 % av ukens lyddose"
+          }
+        }
+      }
+    },
+    "A Bluetooth device": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Bluetooth-enhet"
           }
         }
       }
@@ -1912,12 +1932,32 @@
         }
       }
     },
+    "Turn Off": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå av"
+          }
+        }
+      }
+    },
     "Turn a wheel until both sound equally loud.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Drei på et hjul til begge låter like høyt."
+          }
+        }
+      }
+    },
+    "Turn off Bluetooth?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå av Bluetooth?"
           }
         }
       }

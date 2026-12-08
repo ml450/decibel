@@ -25,6 +25,31 @@ enum BluetoothPower {
         return true
     }
 
+    /// Connected Bluetooth mice, keyboards and trackpads: switching Bluetooth off cuts them off too, and on
+    /// a desktop Mac that can leave no way to switch it back on.
+    static var connectedInputDevices: [String] {
+        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
+        return paired
+            .filter { $0.isConnected() && $0.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorPeripheral) }
+            .map { $0.name ?? L("A Bluetooth device") }
+    }
+
+    /// Asks first when switching off would take a mouse, keyboard or trackpad with it. True = go ahead.
+    @MainActor
+    static func confirmTurningOff() -> Bool {
+        let inputs = connectedInputDevices
+        guard !inputs.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L("Turn off Bluetooth?")
+        alert.informativeText = L("%@ will disconnect, and can't be used until Bluetooth is on again.",
+                                  ListFormatter.localizedString(byJoining: inputs))
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: L("Cancel"))
+        alert.addButton(withTitle: L("Turn Off")).hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     static func openSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
             NSWorkspace.shared.open(url)

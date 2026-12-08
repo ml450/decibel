@@ -113,6 +113,8 @@ struct BluetoothSwitch: View {
         Button {
             let want = !on
             if model.isSnapshot { return }
+            // Never cut off the mouse or keyboard without asking.
+            if !want, !BluetoothPower.confirmTurningOff() { return }
             guard BluetoothPower.set(want) else { BluetoothPower.openSettings(); return }
             withAnimation(.smooth(duration: 0.3)) { on = want }
             settling = Date()
