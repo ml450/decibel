@@ -26,20 +26,43 @@ enum BluetoothPower {
         return true
     }
 
-    /// What switching Bluetooth off would cut off: every Bluetooth device connected now that isn't for sound
-    /// (mice, keyboards, trackpads, controllers…), and whether there is any other keyboard to switch it back
-    /// on with (built in, or on a cable or receiver). A sleeping Magic Keyboard isn't connected at that
-    /// moment, so a Mac with no other keyboard is always asked about.
-    private static func inputs() -> (bluetooth: [String], otherKeyboard: Bool) {
-        let audio = Set(OutputDeviceMonitor.outputDevices().map { $0.name.lowercased() })
-        var names: [String] = []
-        func add(_ name: String) {
-            guard !audio.contains(name.lowercased()), !names.contains(name) else { return }
-            names.append(name)
+    /// What a connected Bluetooth device is, for the list in the warning.
+    enum Kind: Int, Comparable {
+        case keyboard, mouse, trackpad, headphones, speaker, other   // most specific first
+
+        var label: String {
+            switch self {
+            case .keyboard: L("Keyboard")
+            case .mouse: L("Mouse")
+            case .trackpad: L("Trackpad")
+            case .headphones: L("Headphones")
+            case .speaker: L("Speaker")
+            case .other: L("Other")
+            }
+        }
+        static func < (a: Kind, b: Kind) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    /// Everything switching Bluetooth off would disconnect, each with what it is, and whether there is any
+    /// other keyboard to switch it back on with (built in, or on a cable or receiver). A sleeping Magic
+    /// Keyboard isn't connected at that moment, so a Mac with no other keyboard is always asked about.
+    private static func connected() -> (devices: [(name: String, kind: Kind)], otherKeyboard: Bool) {
+        var found: [String: Kind] = [:]
+        var order: [String] = []
+        func add(_ name: String, _ kind: Kind) {
+            if let known = found[name] { found[name] = min(known, kind); return }
+            found[name] = kind
+            order.append(name)
         }
         var otherKeyboard = false
 
-        // The input devices themselves: readable without any permission.
+        // Sound: headphones and speakers on Bluetooth.
+        for device in OutputDeviceMonitor.outputDevices() where device.transport == .bluetooth {
+            add(device.name, DeviceProfile.guessKind(name: device.name, transport: device.transport) == .headphones
+                ? .headphones : .speaker)
+        }
+
+        // Input devices: readable without any permission.
         var iterator: io_iterator_t = 0
         if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator) == KERN_SUCCESS {
             defer { IOObjectRelease(iterator) }
@@ -52,40 +75,46 @@ enum BluetoothPower {
                 if let page = property("PrimaryUsagePage") as? Int, let usage = property("PrimaryUsage") as? Int {
                     usages.append(["DeviceUsagePage": page, "DeviceUsage": usage])
                 }
+                func has(_ page: Int, _ list: [Int]? = nil) -> Bool {
+                    usages.contains { $0["DeviceUsagePage"] == page && (list == nil || list!.contains($0["DeviceUsage"] ?? -1)) }
+                }
                 let pages = Set(usages.compactMap { $0["DeviceUsagePage"] })
-                let keyboard = usages.contains { $0["DeviceUsagePage"] == 1 && [6, 7].contains($0["DeviceUsage"]) }
                 let transport = property("Transport") as? String ?? ""
                 if transport.localizedCaseInsensitiveContains("Bluetooth") {
-                    // Headphones' play/pause and volume buttons (the consumer page alone) are sound, not input.
+                    // Headphones' play/pause and volume buttons alone: already listed above as sound.
                     guard !pages.isEmpty, !pages.isSubset(of: [12]) else { continue }
-                    add(property("Product") as? String ?? L("A Bluetooth device"))
-                } else if keyboard, (property("Built-In") as? Bool) == true
+                    // A mouse can also say it's a keyboard (for its extra buttons), so pointing wins.
+                    let kind: Kind = has(13) ? .trackpad : has(1, [1, 2]) ? .mouse : has(1, [6, 7]) ? .keyboard : .other
+                    add(property("Product") as? String ?? L("A Bluetooth device"), kind)
+                } else if has(1, [6, 7]), (property("Built-In") as? Bool) == true
                             || ["USB", "FIFO", "SPI", "I2C"].contains(transport) {
                     otherKeyboard = true
                 }
             }
         }
-        // Bluetooth's own list too, where it's allowed to answer: all but sound, phones and computers.
-        let skip: Set<BluetoothDeviceClassMajor> = [1, 2, 3, 4]
+
+        // Bluetooth's own list too, where it's allowed to answer (phones and computers stay out of it).
         for device in IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
-        where device.isConnected() && !skip.contains(device.deviceClassMajor) {
-            add(device.name ?? L("A Bluetooth device"))
+        where device.isConnected() && ![1, 2, 3].contains(device.deviceClassMajor) {
+            add(device.name ?? L("A Bluetooth device"), device.deviceClassMajor == 4 ? .headphones : .other)
         }
-        return (names, otherKeyboard)
+        return (order.map { ($0, found[$0]!) }, otherKeyboard)
     }
 
-    /// Asks first when switching off could take a mouse, keyboard or trackpad with it. True = go ahead.
+    /// Asks first when Bluetooth is in use, or when it's the only way this Mac has a keyboard. True = go ahead.
     @MainActor
     static func confirmTurningOff() -> Bool {
-        let (names, otherKeyboard) = inputs()
-        guard !names.isEmpty || !otherKeyboard else { return true }
+        let (devices, otherKeyboard) = connected()
+        guard !devices.isEmpty || !otherKeyboard else { return true }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Turn off Bluetooth?")
-        alert.informativeText = otherKeyboard
-            ? L("%@ will disconnect, and can't be used until Bluetooth is on again.",
-                ListFormatter.localizedString(byJoining: names))
-            : L("Your Bluetooth keyboard and mouse will disconnect, and can't be used until Bluetooth is on again.")
+        if devices.isEmpty {
+            alert.informativeText = L("Your Bluetooth keyboard and mouse will disconnect, and can't be used until Bluetooth is on again.")
+        } else {
+            let list = devices.sorted { $0.kind < $1.kind }.map { "\($0.name) · \($0.kind.label)" }
+            alert.informativeText = L("These will disconnect:") + "\n\n" + list.joined(separator: "\n")
+        }
         alert.alertStyle = .warning
         alert.addButton(withTitle: L("Cancel"))
         alert.addButton(withTitle: L("Turn Off")).hasDestructiveAction = true
