@@ -49,9 +49,9 @@ enum DeviceKind: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .macSpeakers: "Mac speakers"
-        case .headphones: "Headphones"
-        case .externalSpeakers: "External speakers"
+        case .macSpeakers: L("Mac speakers")
+        case .headphones: L("Headphones")
+        case .externalSpeakers: L("External speakers")
         }
     }
 

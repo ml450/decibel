@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+/// The text in the app's language (Settings › Language), for words built in code or passed around as a
+/// String. Unknown keys come back as they are, so a device or app name passes through untouched.
+func L(_ key: String) -> String {
+    Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+}
+
+/// `L` with values filled in: L("%@ LU louder", "1.2").
+func L(_ key: String, _ args: CVarArg...) -> String {
+    String(format: L(key), locale: Locale.current, arguments: args)
+}
+
 /// The accent colour the user picked in Settings.
 enum AccentChoice: String, CaseIterable, Identifiable {
     case blue, pink, magenta, orange, red, green, teal, custom
@@ -9,14 +20,14 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .blue: "Decibel blue"
-        case .pink: "Pink"
-        case .magenta: "Magenta"
-        case .orange: "Orange"
-        case .red: "Red"
-        case .green: "Green"
-        case .teal: "Teal"
-        case .custom: "Custom"
+        case .blue: L("Decibel blue")
+        case .pink: L("Pink")
+        case .magenta: L("Magenta")
+        case .orange: L("Orange")
+        case .red: L("Red")
+        case .green: L("Green")
+        case .teal: L("Teal")
+        case .custom: L("Custom")
         }
     }
 
@@ -122,7 +133,7 @@ enum Theme {
 
 enum Format {
     static func duration(_ seconds: Double) -> String {
-        if seconds <= 0 { return "0 min" }
+        if seconds <= 0 { return L("0 min") }
         if seconds < 60 { return "\(Int(seconds)) s" }
         let f = DateComponentsFormatter()
         f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
@@ -137,8 +148,8 @@ enum Format {
     static func rangeLabel(_ range: TimeRange, _ interval: DateInterval) -> String {
         if range == .day {
             let cal = Calendar.current
-            if cal.isDateInToday(interval.start) { return "Today" }
-            if cal.isDateInYesterday(interval.start) { return "Yesterday" }
+            if cal.isDateInToday(interval.start) { return L("Today") }
+            if cal.isDateInYesterday(interval.start) { return L("Yesterday") }
             return interval.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
         }
         let f = DateIntervalFormatter()
@@ -166,7 +177,7 @@ struct SectionCard<Content: View>: View {
 
     var body: some View {
         Card {
-            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
+            Text(L(title)).font(Theme.cardHeading).foregroundStyle(.secondary)
             content
         }
     }
@@ -179,7 +190,7 @@ struct CardTitle: View {
 
     var body: some View {
         HStack {
-            Label(title, systemImage: symbol)
+            Label(L(title), systemImage: symbol)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.accent)
             Spacer()

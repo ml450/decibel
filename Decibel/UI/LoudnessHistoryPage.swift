@@ -89,11 +89,11 @@ struct LoudnessHistoryPage: View {
     private func confirmClear() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Clear the history?"
-        alert.informativeText = "All saved loudness measurements are deleted. This can't be undone."
+        alert.messageText = L("Clear the history?")
+        alert.informativeText = L("All saved loudness measurements are deleted. This can't be undone.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Clear").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: L("Clear")).hasDestructiveAction = true
+        alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         withAnimation(.smooth(duration: 0.25)) { model.clearLoudnessHistory() }
     }
@@ -153,7 +153,7 @@ private struct HistoryRow: View {
             Button("Delete", role: .destructive) { delete() }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Delete") { delete() }
+        .accessibilityAction(named: L("Delete")) { delete() }
     }
 
     private var content: some View {
@@ -265,10 +265,10 @@ private struct HistoryRow: View {
     private var details: String {
         let cal = Calendar.current
         let time = entry.started.formatted(date: .omitted, time: .shortened)
-        let day = cal.isDateInToday(entry.started) ? "Today"
-            : cal.isDateInYesterday(entry.started) ? "Yesterday"
+        let day = cal.isDateInToday(entry.started) ? L("Today")
+            : cal.isDateInYesterday(entry.started) ? L("Yesterday")
             : entry.started.formatted(.dateTime.day().month(.abbreviated))
         let target = LoudnessTarget.format(entry.target)
-        return "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · Target \(target)"
+        return "\(day) \(time) · \(LoudnessTab.duration(entry.seconds)) · \(L("Target")) \(target)"
     }
 }

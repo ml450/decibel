@@ -1,0 +1,1836 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "%@ %lld hidden": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$lld skjult"
+          }
+        }
+      }
+    },
+    "%@ (not running)": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (kjører ikke)"
+          }
+        }
+      }
+    },
+    "%@ LU louder than %@ LUFS.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ LU høyere enn %2$@ LUFS."
+          }
+        }
+      }
+    },
+    "%@ LU quieter than %@ LUFS.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ LU lavere enn %2$@ LUFS."
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld av %2$lld"
+          }
+        }
+      }
+    },
+    ", cable or USB dongle.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", kabel eller USB-dongle."
+          }
+        }
+      }
+    },
+    "0 min": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0 min"
+          }
+        }
+      }
+    },
+    "7-day listening limit reached": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grensen for 7 dager er nådd"
+          }
+        }
+      }
+    },
+    "80% of this week's sound dose": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "80 % av ukens lyddose"
+          }
+        }
+      }
+    },
+    "About %lld hours left at 80 dB. Turning it down a little helps.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omtrent %lld timer igjen ved 80 dB. Skru gjerne litt ned."
+          }
+        }
+      }
+    },
+    "Accent color": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aksentfarge"
+          }
+        }
+      }
+    },
+    "All apps": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle apper"
+          }
+        }
+      }
+    },
+    "All saved loudness measurements are deleted. This can't be undone.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle lagrede lydstyrkemålinger slettes. Dette kan ikke angres."
+          }
+        }
+      }
+    },
+    "Allow": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tillat"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utseende"
+          }
+        }
+      }
+    },
+    "Audio Access Needed": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenger lydtilgang"
+          }
+        }
+      }
+    },
+    "Average": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gjennomsnitt"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilbake"
+          }
+        }
+      }
+    },
+    "Both rounds are averaged into %@'s offset.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Begge rundene gir et snitt som blir forskyvningen til %@."
+          }
+        }
+      }
+    },
+    "By ": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Via "
+          }
+        }
+      }
+    },
+    "Calibrate": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalibrer"
+          }
+        }
+      }
+    },
+    "Calibrating against %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalibrerer mot %@"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avbryt"
+          }
+        }
+      }
+    },
+    "Centre the sound again": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sentrer lyden igjen"
+          }
+        }
+      }
+    },
+    "Checking for updates…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ser etter oppdateringer …"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tøm"
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tøm historikken"
+          }
+        }
+      }
+    },
+    "Clear the history?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tømme historikken?"
+          }
+        }
+      }
+    },
+    "Color under 80 dB": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farge under 80 dB"
+          }
+        }
+      }
+    },
+    "Connect both %@ and %@ to this Mac.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble både %1$@ og %2$@ til denne Macen."
+          }
+        }
+      }
+    },
+    "Connect both headsets": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble til begge headsettene"
+          }
+        }
+      }
+    },
+    "Connect two headsets": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble til to headset"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilkoblet"
+          }
+        }
+      }
+    },
+    "Connecting…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kobler til …"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier"
+          }
+        }
+      }
+    },
+    "Copy Link": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier lenke"
+          }
+        }
+      }
+    },
+    "Couldn't check for updates": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke se etter oppdateringer"
+          }
+        }
+      }
+    },
+    "Couldn't connect": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke koble til"
+          }
+        }
+      }
+    },
+    "Couldn't play through both. Check they're connected.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke spille gjennom begge. Sjekk at de er tilkoblet."
+          }
+        }
+      }
+    },
+    "Custom": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egendefinert"
+          }
+        }
+      }
+    },
+    "Custom…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egendefinert …"
+          }
+        }
+      }
+    },
+    "Cut": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klipp ut"
+          }
+        }
+      }
+    },
+    "Decibel %@ is up to date": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel %@ er oppdatert"
+          }
+        }
+      }
+    },
+    "Decibel blue": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel-blå"
+          }
+        }
+      }
+    },
+    "Decibel calculates how loud your Mac's sound output is, once per second. macOS asks before an app can read the system audio (**System Audio Recording Only**). Audio is never recorded or stored, and your screen is not captured.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel regner ut hvor høyt Macen spiller, én gang i sekundet. macOS spør før en app kan lese systemlyden (**Bare systemlydopptak**). Lyd blir aldri tatt opp eller lagret, og skjermen din blir ikke fanget."
+          }
+        }
+      }
+    },
+    "Decibel couldn't open its database": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel kunne ikke åpne databasen sin"
+          }
+        }
+      }
+    },
+    "Decibel forgets this device and deletes its listening history. This can't be undone. To keep its history, hide it instead.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel glemmer denne enheten og sletter lyttehistorikken. Dette kan ikke angres. Vil du beholde historikken, kan du skjule den i stedet."
+          }
+        }
+      }
+    },
+    "Decibel is moved to the Bin, and its login item, audio permission and settings are removed.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel flyttes til papirkurven, og påloggingsobjektet, lydtillatelsen og innstillingene fjernes."
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slett"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detaljer"
+          }
+        }
+      }
+    },
+    "Device": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhet"
+          }
+        }
+      }
+    },
+    "Device Type": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhetstype"
+          }
+        }
+      }
+    },
+    "Devices": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enheter"
+          }
+        }
+      }
+    },
+    "EQ applied to %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EQ brukt på %@"
+          }
+        }
+      }
+    },
+    "Equalizer": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equalizer"
+          }
+        }
+      }
+    },
+    "Every headset plays at its own loudness. Calibrate teaches Decibel how loud yours is, for accurate dB readings.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvert headset spiller med sin egen lydstyrke. Kalibrer lærer Decibel hvor høyt ditt spiller, så dB-tallene blir riktige."
+          }
+        }
+      }
+    },
+    "External speakers": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksterne høyttalere"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generelt"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grønn"
+          }
+        }
+      }
+    },
+    "Headphones": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hodetelefoner"
+          }
+        }
+      }
+    },
+    "Hearing": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hørsel"
+          }
+        }
+      }
+    },
+    "Hidden": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjult"
+          }
+        }
+      }
+    },
+    "Hide": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjul"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historikk"
+          }
+        }
+      }
+    },
+    "Impedance": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impedans"
+          }
+        }
+      }
+    },
+    "In %@ Sound in the menu bar, select your first headset. Turn the volume down to 0%%, then press volume up 6 times on your keyboard. Repeat with your second headset.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Under %@ Lyd i menylinjen velger du det første headsettet. Skru volumet ned til 0 %%, og trykk volum opp 6 ganger på tastaturet. Gjør det samme med det andre headsettet."
+          }
+        }
+      }
+    },
+    "Install": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer"
+          }
+        }
+      }
+    },
+    "Installing update…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installerer oppdatering …"
+          }
+        }
+      }
+    },
+    "Integrated": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Integrert"
+          }
+        }
+      }
+    },
+    "Keep my listening history and calibrations": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behold lyttehistorikken og kalibreringene mine"
+          }
+        }
+      }
+    },
+    "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Play your video or song from start to end and see if it lands on the target.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LUFS er hvor høyt noe oppleves, målt slik YouTube, Spotify og TV gjør det. Spill av videoen eller låten fra start til slutt, og se om den treffer målet."
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Språk"
+          }
+        }
+      }
+    },
+    "Launch at login": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start ved pålogging"
+          }
+        }
+      }
+    },
+    "Limit": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grense"
+          }
+        }
+      }
+    },
+    "Listen for where the sound sits": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lytt etter hvor lyden er"
+          }
+        }
+      }
+    },
+    "Listening…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lytter …"
+          }
+        }
+      }
+    },
+    "Loud": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høyt"
+          }
+        }
+      }
+    },
+    "Louder in your left ear? Go to a higher number. Louder in your right? A lower one.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høyere i venstre øre? Gå til et høyere tall. Høyere i høyre? Et lavere."
+          }
+        }
+      }
+    },
+    "Louder in your right ear? Go to a higher number. Louder in your left? A lower one.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høyere i høyre øre? Gå til et høyere tall. Høyere i venstre? Et lavere."
+          }
+        }
+      }
+    },
+    "Loudness": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lydstyrke"
+          }
+        }
+      }
+    },
+    "Mac speakers": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-høyttalere"
+          }
+        }
+      }
+    },
+    "Mail": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail"
+          }
+        }
+      }
+    },
+    "Match the other by ear": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match det andre på gehør"
+          }
+        }
+      }
+    },
+    "Measurements you save show up here.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Målinger du lagrer, havner her."
+          }
+        }
+      }
+    },
+    "Measuring Stopped": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Målingen stoppet"
+          }
+        }
+      }
+    },
+    "Messages": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldinger"
+          }
+        }
+      }
+    },
+    "Mute": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demp"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dempet"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navn"
+          }
+        }
+      }
+    },
+    "Needs Accessibility access": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenger tilgang til Tilgjengelighet"
+          }
+        }
+      }
+    },
+    "No data": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen data"
+          }
+        }
+      }
+    },
+    "No listening": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen lytting"
+          }
+        }
+      }
+    },
+    "No listening yet": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen lytting ennå"
+          }
+        }
+      }
+    },
+    "No measurements yet": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen målinger ennå"
+          }
+        }
+      }
+    },
+    "No output device": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen lydutgang"
+          }
+        }
+      }
+    },
+    "No sound measured.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen lyd målt."
+          }
+        }
+      }
+    },
+    "Not answering": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svarer ikke"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikke tilkoblet"
+          }
+        }
+      }
+    },
+    "Not measuring": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Måler ikke"
+          }
+        }
+      }
+    },
+    "Not playing": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spiller ikke"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av"
+          }
+        }
+      }
+    },
+    "Offset": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forskyvning"
+          }
+        }
+      }
+    },
+    "Offset for %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forskyvning for %@"
+          }
+        }
+      }
+    },
+    "On target": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffer målet"
+          }
+        }
+      }
+    },
+    "Orange": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oransje"
+          }
+        }
+      }
+    },
+    "Pass %lld of 2": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runde %lld av 2"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lim inn"
+          }
+        }
+      }
+    },
+    "Paused because you changed the target. Resume to continue, or reset to start over.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satt på pause fordi du endret målet. Fortsett, eller nullstill for å starte på nytt."
+          }
+        }
+      }
+    },
+    "Pick the headset you trust": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg headsettet du stoler på"
+          }
+        }
+      }
+    },
+    "Pink": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosa"
+          }
+        }
+      }
+    },
+    "Press Control ⌃ twice to open": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk Control ⌃ to ganger for å åpne"
+          }
+        }
+      }
+    },
+    "Press Save": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk Lagre"
+          }
+        }
+      }
+    },
+    "Press Start": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk Start"
+          }
+        }
+      }
+    },
+    "Press Swap Ears": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk Bytt ører"
+          }
+        }
+      }
+    },
+    "Quit Decibel": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avslutt Decibel"
+          }
+        }
+      }
+    },
+    "Quit and remove ArctisVolum": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avslutt og fjern ArctisVolum"
+          }
+        }
+      }
+    },
+    "Range (LU)": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spenn (LU)"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rød"
+          }
+        }
+      }
+    },
+    "Reference": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Referanse"
+          }
+        }
+      }
+    },
+    "Relaunch": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start på nytt"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern"
+          }
+        }
+      }
+    },
+    "Remove “%@”?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjerne «%@»?"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nullstill"
+          }
+        }
+      }
+    },
+    "Reset offset": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nullstill forskyvning"
+          }
+        }
+      }
+    },
+    "Reset target to −14 LUFS": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sett målet tilbake til −14 LUFS"
+          }
+        }
+      }
+    },
+    "Reset to green": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilbake til grønn"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagre"
+          }
+        }
+      }
+    },
+    "Save Offset": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagre forskyvning"
+          }
+        }
+      }
+    },
+    "Save to History": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagre i historikken"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagret"
+          }
+        }
+      }
+    },
+    "Select All": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker alt"
+          }
+        }
+      }
+    },
+    "Set both to the same volume": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sett begge til samme volum"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Innstillinger"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del"
+          }
+        }
+      }
+    },
+    "Short": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kort"
+          }
+        }
+      }
+    },
+    "Short Max": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kort maks"
+          }
+        }
+      }
+    },
+    "Show level in menu bar": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis nivå i menylinjen"
+          }
+        }
+      }
+    },
+    "Silent": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stille"
+          }
+        }
+      }
+    },
+    "Something else": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noe annet"
+          }
+        }
+      }
+    },
+    "Source: %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilde: %@"
+          }
+        }
+      }
+    },
+    "Spotify or Music": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify eller Musikk"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Start Calibration": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start kalibrering"
+          }
+        }
+      }
+    },
+    "Start measuring": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start måling"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starter …"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopp"
+          }
+        }
+      }
+    },
+    "Swap Ears": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bytt ører"
+          }
+        }
+      }
+    },
+    "Swap the headsets": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bytt headsettene"
+          }
+        }
+      }
+    },
+    "Target": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mål"
+          }
+        }
+      }
+    },
+    "Teal": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blågrønn"
+          }
+        }
+      }
+    },
+    "The changes you made %@ are saved and in use.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endringene du gjorde %@ er lagret og i bruk."
+          }
+        }
+      }
+    },
+    "The other one is matched to it.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det andre blir matchet mot det."
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dag"
+          }
+        }
+      }
+    },
+    "Too loud for broadcast.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For høyt for kringkasting."
+          }
+        }
+      }
+    },
+    "True Peak": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "True Peak"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prøv igjen"
+          }
+        }
+      }
+    },
+    "Turn %@ up for a clearer sound.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skru opp %@ for tydeligere lyd."
+          }
+        }
+      }
+    },
+    "Turn a wheel until both sound equally loud.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei på et hjul til begge låter like høyt."
+          }
+        }
+      }
+    },
+    "Turn the wheel to centre it": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei hjulet til lyden er i midten"
+          }
+        }
+      }
+    },
+    "Turn up and unmute both.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skru opp og slå på lyden på begge."
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angre"
+          }
+        }
+      }
+    },
+    "Unhide": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis"
+          }
+        }
+      }
+    },
+    "Uninstall": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avinstaller"
+          }
+        }
+      }
+    },
+    "Uninstall Decibel?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avinstallere Decibel?"
+          }
+        }
+      }
+    },
+    "Unmute": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå på lyd"
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oppdater"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versjon"
+          }
+        }
+      }
+    },
+    "Version %@ available": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versjon %@ er tilgjengelig"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volum"
+          }
+        }
+      }
+    },
+    "Volume keys": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volumtaster"
+          }
+        }
+      }
+    },
+    "Wear one earcup of each": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha på én øreklokke fra hvert"
+          }
+        }
+      }
+    },
+    "What did you plug in?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hva koblet du til?"
+          }
+        }
+      }
+    },
+    "What is LUFS?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hva er LUFS?"
+          }
+        }
+      }
+    },
+    "When both are equally loud, it seems to come from the middle of your head.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Når begge er like høye, virker det som lyden kommer fra midt i hodet."
+          }
+        }
+      }
+    },
+    "Why calibrate?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvorfor kalibrere?"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I går"
+          }
+        }
+      }
+    },
+    "You'll do it once more with the headsets on the other ears.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du gjør det én gang til med headsettene på motsatt øre."
+          }
+        }
+      }
+    },
+    "You'll hear a soft, pulsing noise in both ears.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hører en svak, pulserende støy i begge ørene."
+          }
+        }
+      }
+    },
+    "You've reached 100% of the recommended weekly sound dose (80 dB for 40 hours). Consider turning the volume down.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du har nådd 100 % av anbefalt lyddose for uken (80 dB i 40 timer). Vurder å skru ned volumet."
+          }
+        }
+      }
+    },
+    "YouTube and the others will turn it down.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube og de andre vil skru den ned."
+          }
+        }
+      }
+    },
+    "from the Mac": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fra Macen"
+          }
+        }
+      }
+    },
+    "headphones": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hodetelefoner"
+          }
+        }
+      }
+    }
+  }
+}

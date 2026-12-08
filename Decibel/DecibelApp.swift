@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             model = AppModel(store: store)
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Decibel couldn't open its database"
+            alert.messageText = L("Decibel couldn't open its database")
             alert.informativeText = error.localizedDescription
             alert.runModal()
             NSApp.terminate(nil)
@@ -227,6 +227,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         model.configureLoginItemOnFirstRun()
 
+        // Back from a language switch: straight to Settings, where it was picked.
+        if UserDefaults.standard.bool(forKey: "openSettingsOnLaunch") {
+            UserDefaults.standard.removeObject(forKey: "openSettingsOnLaunch")
+            model.page = .settings
+        }
         // Open the panel whenever you launch the app yourself; stay quiet when started at login.
         if model.captureState == .needsPermission || !launchedAtLogin {
             showPanel()

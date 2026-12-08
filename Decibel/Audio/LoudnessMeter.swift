@@ -249,8 +249,8 @@ enum LoudnessTarget: Hashable {
     /// Follows "N LU louder than …" in the verdict.
     var tooLoudNote: String {
         switch self {
-        case .social: " YouTube and the others will turn it down."
-        case .broadcast: " Too loud for broadcast."
+        case .social: " " + L("YouTube and the others will turn it down.")
+        case .broadcast: " " + L("Too loud for broadcast.")
         case .custom: ""
         }
     }

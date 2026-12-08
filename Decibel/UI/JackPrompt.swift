@@ -184,7 +184,7 @@ private struct Choice: View {
                 Image(systemName: profile?.symbol ?? "plus")
                     .font(.system(size: 18, weight: .medium))
                     .frame(height: 22)
-                Text(profile?.displayName ?? "Something else")
+                Text(profile?.displayName ?? L("Something else"))
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)

@@ -9,13 +9,13 @@ enum Uninstaller {
     static func confirmAndUninstall(model: AppModel) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Uninstall Decibel?"
-        alert.informativeText = "Decibel is moved to the Bin, and its login item, audio permission and settings are removed."
+        alert.messageText = L("Uninstall Decibel?")
+        alert.informativeText = L("Decibel is moved to the Bin, and its login item, audio permission and settings are removed.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Uninstall").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: L("Uninstall")).hasDestructiveAction = true
+        alert.addButton(withTitle: L("Cancel"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Keep my listening history and calibrations"
+        alert.suppressionButton?.title = L("Keep my listening history and calibrations")
         alert.suppressionButton?.state = .on
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
@@ -82,9 +82,9 @@ enum ShareDecibel {
     /// `button` is the button's frame in the hosting view, measured from the top (PanelRoot.space).
     static func showMenu(below button: CGRect) {
         let menu = NSMenu()
-        menu.addItem(ClosureMenuItem("Copy Link") { copyLink() })
-        menu.addItem(ClosureMenuItem("Messages") { share(via: .composeMessage) })
-        menu.addItem(ClosureMenuItem("Mail") { share(via: .composeEmail) })
+        menu.addItem(ClosureMenuItem(L("Copy Link")) { copyLink() })
+        menu.addItem(ClosureMenuItem(L("Messages")) { share(via: .composeMessage) })
+        menu.addItem(ClosureMenuItem(L("Mail")) { share(via: .composeEmail) })
         menu.addItem(ClosureMenuItem("AirDrop") { share(via: .sendViaAirDrop) })
         PanelMenu.popUp(menu, below: button, width: max(menu.size.width, 120), centred: true)
     }

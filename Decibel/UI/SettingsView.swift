@@ -23,6 +23,8 @@ struct SettingsPage: View {
                             Button("Allow") { VolumeKeys.openAccessibilitySettings() }.buttonStyle(.pill(.prominent))
                         }
                     }
+                    Divider()
+                    row("Language") { LanguagePicker() }
                 }
 
                 section("Appearance") {
@@ -65,7 +67,7 @@ struct SettingsPage: View {
 
     private func row(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
         HStack {
-            Text(title).font(.system(size: 13))
+            Text(L(title)).font(.system(size: 13))
             Spacer()
             trailing()
         }
@@ -74,13 +76,13 @@ struct SettingsPage: View {
 
     /// Equal shares of the row.
     private func actionButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(title, role: destructive ? .destructive : nil, action: action)
+        Button(L(title), role: destructive ? .destructive : nil, action: action)
             .buttonStyle(.pill(destructive ? .destructive : .normal, wide: true))
     }
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         row(title) {
-            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            Toggle(L(title), isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
                 .tint(Theme.accent)   // only the switches take the accent; buttons and menus stay neutral
         }
     }
@@ -254,5 +256,38 @@ private struct UpdateButton: View {
             Button("Update") { Task { await updater.check() } }
                 .buttonStyle(.pill(.normal, wide: true))
         }
+    }
+}
+
+/// EN | NO. Picking the other one restarts Decibel in it.
+private struct LanguagePicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovered: String?
+
+    private static let choices = [("en", "EN"), ("nb", "NO")]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Self.choices, id: \.0) { code, label in
+                let on = model.language == code
+                Button { model.setLanguage(code) } label: {
+                    Text(label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(on ? Color.white : hovered == code ? Color.primary : Color.secondary)
+                        .frame(width: 34, height: 22)
+                        .background(Capsule().fill(on ? AnyShapeStyle(Theme.accent)
+                                                      : AnyShapeStyle(Color.primary.opacity(hovered == code ? (scheme == .dark ? 0.14 : 0.09) : 0))))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? code : (hovered == code ? nil : hovered) }
+                .accessibilityLabel(code == "en" ? "English" : "Norsk")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.05)))
+        .animation(.easeOut(duration: 0.12), value: hovered)
     }
 }

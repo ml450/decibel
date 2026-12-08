@@ -79,7 +79,7 @@ struct PanelTabs: View {
     private func tab(_ title: String, symbol: String, page: PanelPage, live: Bool = false, interactive: Bool) -> some View {
         let label = HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-            Text(title)
+            Text(L(title))
             if live && model.page != page {
                 Circle().fill(.red).frame(width: 6, height: 6)   // measuring in the background
             }
@@ -230,7 +230,7 @@ struct LoudnessTab: View {
 
     private func stat(_ title: String, _ value: Double?, unit: String, warn: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(L(title)).font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value.map(Self.number) ?? "–")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
@@ -247,16 +247,16 @@ struct LoudnessTab: View {
     private func verdict(_ r: LoudnessReading?, _ target: LoudnessTarget, _ goal: Double) -> String {
         guard let r else { return "" }
         guard let integrated = r.integrated else {
-            return model.loudnessRunning ? "Listening…" : "No sound measured."
+            return model.loudnessRunning ? L("Listening…") : L("No sound measured.")
         }
         let diff = integrated - goal
         let time = " · \(Self.duration(r.seconds))"
-        if abs(diff) < 1 { return "On target" + time }
+        if abs(diff) < 1 { return L("On target") + time }
         let amount = String(format: "%.1f", abs(diff))
         let goalText = Self.number(goal).replacingOccurrences(of: ".0", with: "")
         return (diff > 0
-            ? "\(amount) LU louder than \(goalText) LUFS.\(target.tooLoudNote)"
-            : "\(amount) LU quieter than \(goalText) LUFS.") + time
+            ? L("%@ LU louder than %@ LUFS.", amount, goalText) + target.tooLoudNote
+            : L("%@ LU quieter than %@ LUFS.", amount, goalText)) + time
     }
 
     /// Green within ±1 LU of the target, yellow within ±2, orange beyond.
@@ -283,7 +283,7 @@ private struct LiveBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(title).font(.caption).foregroundStyle(.secondary)
+                Text(L(title)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text(value.map(LoudnessTab.number) ?? "–")
                     .font(.caption.weight(.semibold)).monospacedDigit()
@@ -597,7 +597,7 @@ private struct SourceMenu: View {
     var body: some View {
         let locked = model.loudness != nil
         Button { locked ? refusal.play() : show() } label: {
-            MenuLabel(title: model.loudnessSource ?? "All apps", dimmed: model.loudnessSource == nil,   // grey until an app is picked
+            MenuLabel(title: model.loudnessSource ?? L("All apps"), dimmed: model.loudnessSource == nil,   // grey until an app is picked
                       greyed: refusal.greyed, shakes: refusal.shakes, locked: locked)
         }
         .buttonStyle(.plain)
@@ -610,8 +610,8 @@ private struct SourceMenu: View {
 
     private func show() {
         let apps = model.audioApps
-        var options: [(String, String?)] = [("All apps", nil)] + apps.map { ($0, $0) }
-        if let chosen = model.loudnessSource, !apps.contains(chosen) { options.append(("\(chosen) (not running)", chosen)) }
+        var options: [(String, String?)] = [(L("All apps"), nil)] + apps.map { ($0, $0) }
+        if let chosen = model.loudnessSource, !apps.contains(chosen) { options.append((L("%@ (not running)", chosen), chosen)) }
         let menu = NSMenu()
         for (title, source) in options {
             let item = ClosureMenuItem(title) { model.loudnessSource = source }

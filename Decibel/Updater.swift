@@ -93,7 +93,7 @@ final class Updater {
             }
         } catch {
             log.error("Update check failed: \(error.localizedDescription, privacy: .public)")
-            state = userInitiated ? .failed("Couldn't check for updates") : previous
+            state = userInitiated ? .failed(L("Couldn't check for updates")) : previous
             if userInitiated { resetAfterDelay() }
         }
     }

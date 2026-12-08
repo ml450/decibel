@@ -808,8 +808,8 @@ private struct DevicesCard: View {
                     .onHover { inside in
                         if inside { hoveredRow = p.uid } else if hoveredRow == p.uid { hoveredRow = nil }
                     }
-                    .accessibilityAction(named: p.hidden ? "Unhide" : "Hide") { model.setHidden(p.uid, !p.hidden) }
-                    .accessibilityAction(named: "Remove") { confirmRemove(p) }
+                    .accessibilityAction(named: p.hidden ? L("Unhide") : L("Hide")) { model.setHidden(p.uid, !p.hidden) }
+                    .accessibilityAction(named: L("Remove")) { confirmRemove(p) }
                 }
                 .opacity(fades ? hiddenFade : 1)
             }
@@ -931,10 +931,10 @@ private struct DevicesCard: View {
         guard let uid = hoveredRow, let p = model.profiles[uid] else { return false }
         let inUse = p.uid == model.device?.uid
         var items: [PopupMenu.Item] = []
-        items.append(.init(p.hidden ? "Unhide" : "Hide", enabled: !(inUse && !p.hidden)) {
+        items.append(.init(p.hidden ? L("Unhide") : L("Hide"), enabled: !(inUse && !p.hidden)) {
             withAnimation(.smooth(duration: 0.25)) { model.setHidden(p.uid, !p.hidden) }
         })
-        items.append(.init("Remove", destructive: true, enabled: !inUse) { confirmRemove(p) })
+        items.append(.init(L("Remove"), destructive: true, enabled: !inUse) { confirmRemove(p) })
         menuRow = uid
         DispatchQueue.main.async {   // draw the ring before the menu opens
             PopupMenu.show(items, for: event)
@@ -946,12 +946,11 @@ private struct DevicesCard: View {
     private func confirmRemove(_ p: DeviceProfile) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Remove “\(p.displayName)”?"
-        alert.informativeText = "Decibel forgets this device and deletes its listening history. This can't be undone. "
-            + "To keep its history, hide it instead."
+        alert.messageText = L("Remove “%@”?", p.displayName)
+        alert.informativeText = L("Decibel forgets this device and deletes its listening history. This can't be undone. To keep its history, hide it instead.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: L("Remove")).hasDestructiveAction = true
+        alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         withAnimation(.smooth(duration: 0.25)) { model.remove(p.uid) }
     }

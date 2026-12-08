@@ -152,7 +152,7 @@ struct CalibratePage: View {
     /// The two cards share the tab's height between them, the carousel centred in each.
     private func fillCard(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Theme.cardHeading).foregroundStyle(.secondary)
+            Text(L(title)).font(Theme.cardHeading).foregroundStyle(.secondary)
             Spacer(minLength: 8)
             content()
             Spacer(minLength: 4)
@@ -464,7 +464,7 @@ private struct MatchSession: View {
     private func buttonLabel(_ title: String, _ symbol: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
-            Text(title)
+            Text(L(title))
         }
     }
 
@@ -488,7 +488,7 @@ private struct MatchSession: View {
             Step("Swap the headsets", ears: (left: this, right: ref)),
             Step("Centre the sound again",
              "Louder in your left ear? Go to a higher number. Louder in your right? A lower one."),
-            Step("Press Save", "Both rounds are averaged into \(this)'s offset."),
+            Step("Press Save", L("Both rounds are averaged into %@'s offset.", this)),
         ]
         }
     }
@@ -498,7 +498,7 @@ private struct MatchSession: View {
         case 0:
             value = profile.offset
             guard player.start(devices: [refDevice.id, device.id]) else {
-                problem = "Couldn't play through both. Check they're connected."
+                problem = L("Couldn't play through both. Check they're connected.")
                 return
             }
             model.calibrating = true
@@ -529,7 +529,7 @@ private struct MatchSession: View {
         let refVolume = model.volumeInfo(for: refDevice), volume = model.volumeInfo(for: device)
         guard let refDB = refVolume.decibels, let db = volume.decibels, !refVolume.muted, !volume.muted else {
             player.gains.forEach { $0.left = 0; $0.right = 0 }
-            problem = "Turn up and unmute both."
+            problem = L("Turn up and unmute both.")
             return
         }
         let refOffset = model.profiles[reference.uid]?.offset ?? reference.offset
@@ -542,7 +542,7 @@ private struct MatchSession: View {
         let excess = max(refGain, gain) - ceiling
         if excess > 0 { refGain -= excess; gain -= excess }
         // Only when it's getting hard to hear: ask for the one holding it back to be turned up.
-        problem = excess > 20 ? "Turn \(gain >= refGain ? profile.displayName : reference.displayName) up for a clearer sound." : nil
+        problem = excess > 20 ? L("Turn %@ up for a clearer sound.", gain >= refGain ? profile.displayName : reference.displayName) : nil
         let r = Float(pow(10, refGain / 20)), x = Float(pow(10, gain / 20))
         let refLeft = phase == 1
         player.gains[0].left = refLeft ? r : 0
@@ -571,9 +571,9 @@ private struct Step {
     var detail: Text? = nil
     var ears: (left: String, right: String)? = nil
 
-    init(_ title: String, _ detail: String) { self.title = title; self.detail = Text(detail) }
+    init(_ title: String, _ detail: String) { self.title = L(title); self.detail = Text(L(detail)) }
     init(_ title: String, text: Text) { self.title = title; self.detail = text }
-    init(_ title: String, ears: (left: String, right: String)) { self.title = title; self.ears = ears }
+    init(_ title: String, ears: (left: String, right: String)) { self.title = L(title); self.ears = ears }
 }
 
 /// "① Title" with its detail under it.
@@ -623,7 +623,7 @@ private struct HoverLink: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Text(title)
+        Text(L(title))
             .foregroundStyle(Theme.accent)
             .brightness(hovering ? 0.15 : 0)
             .onHover { inside in
@@ -653,7 +653,7 @@ private struct IntroStep<Detail: View>: View {
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(Theme.accent))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(L(title)).font(.system(size: 13, weight: .semibold))
                 detail.font(.system(size: 12)).foregroundStyle(.secondary)
             }
             .lineLimit(1)

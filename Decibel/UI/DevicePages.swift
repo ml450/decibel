@@ -8,7 +8,7 @@ struct PageHeader: View {
 
     var body: some View {
         ZStack {
-            Text(title).font(.headline)
+            Text(L(title)).font(.headline)
             HStack {
                 // A round button with just the arrow, like macOS's own.
                 Button { model.goBack() } label: {
@@ -495,10 +495,10 @@ private struct GameHubCard: View {
 
     private func status(_ s: GameHub.State) -> String {
         switch s {
-        case .absent: "Not connected"
-        case .checking: "Connecting…"
-        case .ready: "Connected"
-        case .notResponding: "Not answering"
+        case .absent: L("Not connected")
+        case .checking: L("Connecting…")
+        case .ready: L("Connected")
+        case .notResponding: L("Not answering")
         }
     }
 
@@ -595,7 +595,7 @@ private struct ImpedanceMenu: View {
             item.state = ohms == z ? .on : .off
             menu.addItem(item)
         }
-        menu.addItem(ClosureMenuItem("Custom…") {
+        menu.addItem(ClosureMenuItem(L("Custom…")) {
             text = ""
             editing = true
         })
@@ -638,7 +638,7 @@ private struct DeviceInfoView: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 if i > 0 { Divider().padding(.horizontal, 12) }
                 HStack {
-                    Text(row.0)
+                    Text(L(row.0))
                     Spacer(minLength: 12)
                     Text(row.1).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled)
                 }
@@ -741,14 +741,14 @@ struct HelpButton: View {
         .buttonStyle(.plain)
         .onHover { buttonHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: buttonHovered)
-        .accessibilityLabel(label)
+        .accessibilityLabel(L(label))
         // Centred 21 pt from the card's right edge, where the bubble's arrow points.
         .padding(.top, top)
         .padding(.trailing, 9)
         .overlay(alignment: .topTrailing) {
             if open {
                 InfoBubble {
-                    Text(text)
+                    Text(L(text))
                         .font(.system(size: 13))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)

@@ -85,7 +85,7 @@ struct DeviceTile: View {
         Card {
             LiveLevel()
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.currentProfile?.displayName ?? model.device?.name ?? "No output device")
+                Text(model.currentProfile?.displayName ?? model.device?.name ?? L("No output device"))
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     // Grows under the pointer like the song title next to it; a click opens its page.
                     .modifier(PlayerLink(enabled: model.currentProfile != nil, isText: true) {
@@ -129,11 +129,11 @@ struct NowPlayingTile: View {
             }
             .frame(height: Self.topRow)   // same as the device tile, so the titles line up
             VStack(alignment: .leading, spacing: 1) {
-                Text(track?.title ?? "Not playing")
+                Text(track?.title ?? L("Not playing"))
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     .foregroundStyle(track == nil ? .secondary : .primary)
                     .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.song) })
-                Text(track?.artist ?? "Spotify or Music")
+                Text(track?.artist ?? L("Spotify or Music"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .modifier(PlayerLink(enabled: track != nil, isText: true) { np.open(.artist) })
             }

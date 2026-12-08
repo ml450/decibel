@@ -129,7 +129,7 @@ final class AppModel {
             // Switching mid-measurement: pause, so the user decides whether to carry on or start over.
             if loudnessTarget != oldValue, loudnessRunning {
                 stopLoudness()
-                loudnessNotice = "Paused because you changed the target. Resume to continue, or reset to start over."
+                loudnessNotice = L("Paused because you changed the target. Resume to continue, or reset to start over.")
             }
         }
     }
@@ -389,11 +389,11 @@ final class AppModel {
         gameHub.equalizer.onCurve = { [weak self] in self?.updateMeterEQ() }
         softwareEQ.onRestored = { [weak self] uid, at in
             guard let self else { return }
-            self.notifyEQ(device: self.profiles[uid]?.displayName ?? "Mac speakers", changed: at)
+            self.notifyEQ(device: self.profiles[uid]?.displayName ?? L("Mac speakers"), changed: at)
         }
         sony.equalizer.onRestored = { [weak self] at in
             guard let self else { return }
-            self.notifyEQ(device: self.sony.uid.flatMap { self.profiles[$0]?.displayName } ?? "headphones", changed: at)
+            self.notifyEQ(device: self.sony.uid.flatMap { self.profiles[$0]?.displayName } ?? L("headphones"), changed: at)
         }
         monitor.start()
         volumeKeys.handler = { [weak self] key, fine in self?.volumeKey(key, fine: fine) ?? false }
@@ -483,6 +483,17 @@ final class AppModel {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// The app's language: "en" or "nb". Follows macOS until picked in Settings.
+    var language: String { Bundle.main.preferredLocalizations.first == "nb" ? "nb" : "en" }
+
+    /// Switching language restarts Decibel (macOS picks an app's language at launch) and comes back to Settings.
+    func setLanguage(_ code: String) {
+        guard code != language else { return }
+        UserDefaults.standard.set([code], forKey: "AppleLanguages")
+        UserDefaults.standard.set(true, forKey: "openSettingsOnLaunch")
+        relaunch()
     }
 
     func relaunch() {
@@ -648,7 +659,7 @@ final class AppModel {
     func saveLoudnessEntry() {
         guard let r = loudness, let integrated = r.integrated else { return }
         let entry = LoudnessEntry(id: loudnessEntryID, started: loudnessStarted,
-                                  title: loudnessTitle ?? loudnessSource ?? "All apps", source: loudnessSource,
+                                  title: loudnessTitle ?? loudnessSource ?? L("All apps"), source: loudnessSource,
                                   integrated: integrated, truePeak: r.truePeak, range: r.range,
                                   seconds: r.seconds, target: targetLUFS)
         do {
@@ -1027,8 +1038,8 @@ final class AppModel {
         let when = RelativeDateTimeFormatter()
         when.dateTimeStyle = .named
         let content = UNMutableNotificationContent()
-        content.title = "EQ applied to \(device)"
-        content.body = "The changes you made \(when.localizedString(for: changed, relativeTo: Date())) are saved and in use."
+        content.title = L("EQ applied to %@", device)
+        content.body = L("The changes you made %@ are saved and in use.", when.localizedString(for: changed, relativeTo: Date()))
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "eq-restored", content: content, trigger: nil))
     }
 
@@ -1040,8 +1051,8 @@ final class AppModel {
         if weeklyDose >= 1, !defaults.bool(forKey: key) {
             defaults.set(true, forKey: key)
             let content = UNMutableNotificationContent()
-            content.title = "7-day listening limit reached"
-            content.body = "You've reached 100% of the recommended weekly sound dose (80 dB for 40 hours). Consider turning the volume down."
+            content.title = L("7-day listening limit reached")
+            content.body = L("You've reached 100% of the recommended weekly sound dose (80 dB for 40 hours). Consider turning the volume down.")
             content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "weekly-dose", content: content, trigger: nil))
         } else if weeklyDose < 0.95 {
@@ -1053,8 +1064,8 @@ final class AppModel {
             defaults.set(true, forKey: early)
             let hours = Int(((1 - weeklyDose) * 40).rounded())
             let content = UNMutableNotificationContent()
-            content.title = "80% of this week's sound dose"
-            content.body = "About \(hours) hours left at 80 dB. Turning it down a little helps."
+            content.title = L("80% of this week's sound dose")
+            content.body = L("About %lld hours left at 80 dB. Turning it down a little helps.", hours)
             content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "weekly-dose-80", content: content, trigger: nil))
         } else if weeklyDose < 0.75 {

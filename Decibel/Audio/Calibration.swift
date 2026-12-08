@@ -41,7 +41,7 @@ enum ReferenceHeadphones: String, CaseIterable, Identifiable, Codable {
     /// "96 dB/mW, 250 Ω, 3 V from the Mac": where the number comes from.
     var basis: String {
         let volts = jackVolts == 3 ? "3" : "1.25"
-        return "\(Int(sensitivity)) dB/mW · \(Int(impedance)) Ω · \(volts) V from the Mac"
+        return "\(Int(sensitivity)) dB/mW · \(Int(impedance)) Ω · \(volts) V " + L("from the Mac")
     }
 }
 
