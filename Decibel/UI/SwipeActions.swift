@@ -182,6 +182,9 @@ private struct SwipeActionButton: View {
     let perform: () -> Void
     @State private var hovering = false
 
+    /// 0 to 1 over the first stretch of the swipe.
+    private var appear: Double { min(max(Double(width - 14) / 36, 0), 1) }
+
     var body: some View {
         let lit = hovering && interactive && armed
         Button(action: perform) {
@@ -193,9 +196,10 @@ private struct SwipeActionButton: View {
                 }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(armed ? (color == nil ? Color.primary : .white) : Color.secondary)
-                    .scaleEffect(lit ? 1.1 : 1)
+                    // Grows in with the swipe rather than popping in at a set width.
+                    .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     .fixedSize()
-                    .opacity(width > 36 ? 1 : 0)
+                    .opacity(appear)
             }
             .animation(.easeOut(duration: 0.15), value: armed)
             .animation(.easeOut(duration: 0.15), value: lit)
