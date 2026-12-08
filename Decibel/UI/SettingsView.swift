@@ -269,9 +269,9 @@ private struct UpdateButton: View {
 }
 
 /// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
-/// A shortcut in a pill: the key's symbol (with how many taps above it, like a power: ⌃²) and an × that
-/// turns it off. A click listens for a new one: press a modifier key, or for taps, tap it two to four
-/// times; Escape or a click elsewhere leaves it as it was.
+/// A shortcut in a pill: the key's symbol (with how many taps above it, like a power: ⌃²). A click
+/// listens for a new one: press a modifier key, or for taps, tap it two to four times; Delete turns it
+/// off; Escape or a click elsewhere leaves it as it was.
 private struct ShortcutField: View {
     @Environment(AppModel.self) private var model
     let key: PinKey?
@@ -280,7 +280,7 @@ private struct ShortcutField: View {
     let set: (PinKey?, Int) -> Void
 
     @State private var recording = false
-    @State private var hovering = false
+    @State private var hoveringField = false
     @State private var monitors: [Any] = []
     @State private var down: PinKey?
     @State private var heard: PinKey?
@@ -292,11 +292,12 @@ private struct ShortcutField: View {
     private var tapped: Bool { presses != nil }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             Button {
                 if recording { stop() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
             } label: {
-                Pill(minWidth: 64) {
+                // As small as the switches: just the key in a snug capsule.
+                HStack(spacing: 0) {
                     Group {
                         if recording {
                             if let heard {
@@ -310,26 +311,20 @@ private struct ShortcutField: View {
                             Text("Off").foregroundStyle(.secondary)
                         }
                     }
-                    .frame(minWidth: 36)
                 }
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 32, minHeight: 20)
+                .background(Capsule().fill(Color.primary.opacity(hoveringField || recording ? 0.14 : 0.09)))
+                .contentShape(Capsule())
                 .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 1.5).opacity(recording ? 1 : 0))
+                .onHover { hoveringField = $0 }
+                .animation(.easeOut(duration: 0.12), value: hoveringField)
             }
             .buttonStyle(.plain)
             .help(key.map { tapped ? L("%@ %d times", $0.title, presses ?? 2) : $0.title } ?? "")
 
-            if key != nil && !recording {
-                Button { set(nil, presses ?? 2) } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(hovering ? .primary : .secondary)
-                        .frame(width: 18, height: 18)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .onHover { hovering = $0 }
-                .accessibilityLabel("Off")
-                .transition(.opacity)
-            }
         }
         .animation(.smooth(duration: 0.2), value: recording)
         .animation(.smooth(duration: 0.2), value: key)
@@ -340,10 +335,10 @@ private struct ShortcutField: View {
     /// ⌃, with the number of taps raised beside it.
     private func keys(_ key: PinKey, _ count: Int) -> some View {
         HStack(alignment: .top, spacing: 1) {
-            Text(key.symbol).font(.system(size: 14, weight: .medium))
+            Text(key.symbol).font(.system(size: 12, weight: .semibold))
             if tapped && count > 0 {
                 Text("\(count)")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(Theme.accent)
                     .contentTransition(.numericText())
                     .offset(y: -1)
@@ -375,6 +370,7 @@ private struct ShortcutField: View {
         switch event.type {
         case .keyDown:
             if event.keyCode == 53 { stop() }   // Escape
+            if event.keyCode == 51 || event.keyCode == 117 { finishOff() }   // Delete turns it off
             return nil                          // other keys: no beep, nothing typed
         case .leftMouseDown:
             clickedOff = Date()
@@ -399,6 +395,11 @@ private struct ShortcutField: View {
             }
             return nil
         }
+    }
+
+    private func finishOff() {
+        set(nil, presses ?? 2)
+        stop()
     }
 
     private func finish(_ key: PinKey, _ count: Int) {
