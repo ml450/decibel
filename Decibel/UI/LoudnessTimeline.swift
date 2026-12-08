@@ -91,6 +91,19 @@ struct LoudnessTimeline: View {
                 .ownsSideSwipes()   // a swipe over the graph never changes tab, zoomed or not
             }
             .frame(height: height)
+            // On the big one, a few LUFS values up the left side, for scale (three or four, no more).
+            .padding(.leading, gutter)
+            .overlay(alignment: .topLeading) {
+                if gutter > 0 {
+                    ForEach(ticks(scale, view), id: \.self) { v in
+                        Text(LoudnessTarget.format(v))
+                            .font(.system(size: 9, weight: .medium)).monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: gutter - 4, alignment: .leading)
+                            .position(x: (gutter - 4) / 2, y: view.y(scale.fraction(v), CGSize(width: 1, height: height)))
+                    }
+                }
+            }
 
             if showsTimes {
                 HStack {
@@ -100,6 +113,7 @@ struct LoudnessTimeline: View {
                 }
                 .font(.system(size: 10)).monospacedDigit()
                 .foregroundStyle(.secondary)
+                .padding(.leading, gutter)
             }
         }
         .accessibilityElement(children: .contain)
@@ -107,6 +121,24 @@ struct LoudnessTimeline: View {
         .accessibilityValue(curve.loudest.map {
             L("Loudest at %@, %@ LUFS", LoudnessTab.duration($0.time), LoudnessTab.number($0.lufs))
         } ?? "")
+    }
+
+    /// Room at the left for the LUFS values, on the big one.
+    private var gutter: CGFloat { expanded == true ? 24 : 0 }
+
+    /// Round LUFS values in what's on show, spaced so there are three or four.
+    private func ticks(_ scale: Scale, _ view: Viewport) -> [Double] {
+        let span = (scale.top - scale.bottom) / Double(view.zoom)
+        let hi = scale.top - Double(view.y0) * (scale.top - scale.bottom)
+        let lo = hi - span
+        let step = [1.0, 2, 5, 10, 20].first { span / $0 <= 4 } ?? 20
+        var v = (hi / step).rounded(.down) * step
+        var out: [Double] = []
+        while v > lo + step * 0.3 {
+            if v < hi - step * 0.3 { out.append(v) }   // not squeezed against the top or bottom edge
+            v -= step
+        }
+        return out
     }
 
     // MARK: Zooming and moving about
