@@ -255,8 +255,8 @@ private struct HomePage: View {
         }
     }
 
-    /// Pressed down along a card's edge (its margin, or the gap around it and between the two tiles), held
-    /// still for a moment, then dragged. Inside the card everything works as before.
+    /// Pressed down along a card's edge (its margin, or the gap around it and between the two tiles), then
+    /// dragged, or held still a moment to pick it up first. Inside the card everything works as before.
     private func reorder(_ card: HomeCard) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { g in
@@ -276,11 +276,12 @@ private struct HomePage: View {
                         guard !Task.isCancelled, pressing == card else { return }
                         lift(card)
                     }
-                } else if pressing == card, hypot(g.translation.width, g.translation.height) > 5 {
-                    // Moved before it was picked up: not a hold.
+                } else if pressing == card, hypot(g.translation.width, g.translation.height) > 4 {
+                    // Pressed at the edge and moved off: no need to wait, it's picked up as it goes.
                     pressTimer?.cancel()
-                    pressing = nil
-                    pressSpoiled = true
+                    lift(card)
+                    drag.y = g.translation.height
+                    moveIfPast(card)
                 }
             }
             // Resets by itself however the press ends, also when the system cancels it without an end.
@@ -1048,9 +1049,10 @@ private struct DevicesCard: View {
         .onDisappear { rightClicks.stop() }
         // Hidden devices fold away again once you leave Hearing, so it's as you left it set, not as you peeked.
         .onChange(of: model.page) { _, page in
+            // Folded the way "Hide" folds them, in step with the slide to the other tab, so the panel
+            // shrinks smoothly rather than jumping.
             if page != .home && showHidden {
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { showHidden = false; hiddenFade = 1 }
+                withAnimation(.smooth(duration: 0.3)) { showHidden = false }
             }
         }
     }
