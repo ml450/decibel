@@ -332,13 +332,14 @@ private struct HomePage: View {
         return y
     }
 
-    /// Past the middle of the card above or below: they trade places.
+    /// Its leading edge past the middle of the card above or below: they trade places. (Its own middle would
+    /// make a tall card travel most of its height before anything happens.)
     private func moveIfPast(_ card: HomeCard) {
         guard let i = order.firstIndex(of: card), let f = drag.frames[card] else { return }
-        let mid = drag.startY + drag.y + f.height / 2
+        let top = drag.startY + drag.y, bottom = top + f.height
         var j: Int?
-        if i + 1 < order.count, let below = drag.frames[order[i + 1]], mid > below.midY { j = i + 1 }
-        else if i > 0, let above = drag.frames[order[i - 1]], mid < above.midY { j = i - 1 }
+        if i + 1 < order.count, let below = drag.frames[order[i + 1]], bottom > below.midY { j = i + 1 }
+        else if i > 0, let above = drag.frames[order[i - 1]], top < above.midY { j = i - 1 }
         guard let j else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.smooth(duration: 0.3)) { order.swapAt(i, j) }
