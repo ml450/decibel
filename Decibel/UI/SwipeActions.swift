@@ -38,14 +38,6 @@ struct Swipeable<ID: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         ZStack {
-            // A lone icon sits on the panel itself: the card opens up from its left edge as the row slides.
-            if offset > 0, let leading, leading.color == nil {
-                Color.clear
-                    .frame(width: max(offset + bleed - 4, 0))
-                    .padding(.vertical, 4)
-                    .anchorPreference(key: SwipeWallKey.self, value: .bounds) { [$0] }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             if offset < 0, let trailing {
                 button(trailing, width: -offset).frame(maxWidth: .infinity, alignment: .trailing)
             } else if offset > 0, let leading {
@@ -80,8 +72,6 @@ struct Swipeable<ID: Hashable>: ViewModifier {
         SwipeActionButton(title: b.title, symbol: b.symbol, color: b.color, width: width,
                           armed: width > Self.reveal / 2, interactive: !swiping) { run(b) }
             .padding(.horizontal, bleed)
-            // A lone icon centres on the opening, which starts at the card's edge (its 12 pt padding out).
-            .offset(x: b.color == nil ? -(12 - bleed) / 2 : 0)
     }
 
     private func run(_ b: SwipeButton) {
@@ -293,10 +283,4 @@ final class TabSwiper {
         monitor = nil
         ours = nil
     }
-}
-
-/// Where swiped-open rows want the card cut away (see `Card`).
-struct SwipeWallKey: PreferenceKey {
-    static let defaultValue: [Anchor<CGRect>] = []
-    static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) { value += nextValue() }
 }
