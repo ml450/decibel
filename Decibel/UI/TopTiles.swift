@@ -14,7 +14,11 @@ struct LiveLevel: View {
     /// flashing "Silent" on its way to a number.
     @State private var unmuting = false
 
-    private var canMute: Bool { model.volume.hasControl && !model.isSnapshot }
+    /// "Muted" rather than "Silent" when there is no level.
+    private var showsMuted: Bool { unmuting || model.volume.muted || (model.volume.isSilent && model.liveDBFS != nil) }
+    /// "Silent" (nothing playing) is just a word: no shake, nothing to click.
+    private var showsSilent: Bool { model.liveSPL == nil && !showsMuted }
+    private var canMute: Bool { model.volume.hasControl && !model.isSnapshot && !showsSilent }
     private var nervous: Bool { hovering && canMute && (model.liveSPL != nil || model.volume.muted || unmuting) }
 
     var body: some View {
@@ -64,7 +68,7 @@ struct LiveLevel: View {
                 .animation(.snappy, value: Int(spl))
                 .transition(.opacity)
             } else {
-                Text(unmuting || (model.volume.isSilent && model.liveDBFS != nil) ? "Muted" : "Silent")
+                Text(showsMuted ? "Muted" : "Silent")
                     .font(.system(size: 28, weight: .semibold, design: .rounded))   // as big as the number it stands for
                     .foregroundStyle(.tertiary)
                     .contentTransition(.opacity)
