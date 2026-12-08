@@ -1038,13 +1038,28 @@ private struct DevicesCard: View {
 /// bottom.
 private struct ScanButton: View {
     @Environment(AppModel.self) private var model
+    @State private var blink = false
 
     var body: some View {
         Button { model.scanBluetooth() } label: {
             // A plus, as in "add a device" (radio waves read as a hotspot); it breathes while it looks.
+            // While looking it blinks between the accent and white (a pulse would fade it to grey).
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .semibold))
-                .symbolEffect(.pulse, isActive: model.bluetoothScanning)
+                .overlay {
+                    if model.bluetoothScanning {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .opacity(blink ? 1 : 0)
+                            .onAppear {
+                                blink = false
+                                withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { blink = true }
+                            }
+                            .onDisappear { blink = false }
+                            .transition(.identity)
+                    }
+                }
                 .frame(width: 22, height: 14)   // no taller than the heading beside it
                 .contentShape(Rectangle())
         }
