@@ -16,14 +16,21 @@ struct SettingsPage: View {
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
-                    row("Press to open") { OpenKeyPicker() }
+                    row("Press to open") {
+                        ShortcutField(key: model.controlTwice ? model.openKey : nil, presses: model.openPresses) { key, n in
+                            if let key { model.openKey = key; model.openPresses = n }
+                            model.controlTwice = key != nil
+                        }
+                    }
                     if model.controlTwiceNeedsAccess {
                         row("Needs Accessibility access") {
                             Button("Allow") { VolumeKeys.openAccessibilitySettings() }.buttonStyle(.pill(.prominent))
                         }
                     }
                     Divider()
-                    row("Hold to keep open") { PinKeyPicker() }
+                    row("Hold to keep open") {
+                        ShortcutField(key: model.pinKey) { key, _ in model.pinKey = key }
+                    }
                     Divider()
                     row("Language") { LanguagePicker() }
                 }
@@ -262,90 +269,141 @@ private struct UpdateButton: View {
 }
 
 /// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
-/// Which key opens the panel from anywhere, and how many taps of it: the key's symbol with the count
-/// above it, like a power (⌃²). Off is in the same menu.
-private struct OpenKeyPicker: View {
+/// A shortcut in a pill: the key's symbol (with how many taps above it, like a power: ⌃²) and an × that
+/// turns it off. A click listens for a new one: press a modifier key, or for taps, tap it two to four
+/// times; Escape or a click elsewhere leaves it as it was.
+private struct ShortcutField: View {
     @Environment(AppModel.self) private var model
-    @State private var frame: CGRect = .zero
+    let key: PinKey?
+    /// How many taps open; nil for a key that's held.
+    var presses: Int? = nil
+    let set: (PinKey?, Int) -> Void
+
+    @State private var recording = false
+    @State private var hovering = false
+    @State private var monitors: [Any] = []
+    @State private var down: PinKey?
+    @State private var heard: PinKey?
+    @State private var taps = 0
+    @State private var settle: DispatchWorkItem?
+    /// When a click ended listening: the same click's release mustn't start it again.
+    @State private var clickedOff = Date.distantPast
+
+    private var tapped: Bool { presses != nil }
 
     var body: some View {
-        Button { show() } label: {
-            if model.controlTwice {
-                Pill {
-                    HStack(spacing: 5) {
-                        HStack(alignment: .top, spacing: 1) {
-                            Text(model.openKey.title)
-                            Text("\(model.openPresses)")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(Theme.accent)
-                                .contentTransition(.numericText())
-                                .offset(y: -2)
+        HStack(spacing: 6) {
+            Button {
+                if recording { stop() } else if Date().timeIntervalSince(clickedOff) > 0.6 { start() }
+            } label: {
+                Pill(minWidth: 64) {
+                    Group {
+                        if recording {
+                            if let heard {
+                                keys(heard, taps)
+                            } else {
+                                Text(tapped ? "Tap a key" : "Press a key").foregroundStyle(.secondary)
+                            }
+                        } else if let key {
+                            keys(key, presses ?? 0)
+                        } else {
+                            Text("Off").foregroundStyle(.secondary)
                         }
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 1)
                     }
+                    .frame(minWidth: 36)
                 }
-            } else {
-                PillLabel(title: L("Off"))
+                .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 1.5).opacity(recording ? 1 : 0))
+            }
+            .buttonStyle(.plain)
+            .help(key.map { tapped ? L("%@ %d times", $0.title, presses ?? 2) : $0.title } ?? "")
+
+            if key != nil && !recording {
+                Button { set(nil, presses ?? 2) } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(hovering ? .primary : .secondary)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering = $0 }
+                .accessibilityLabel("Off")
+                .transition(.opacity)
             }
         }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .animation(.snappy, value: model.openPresses)
-        .background(GeometryReader { g in
-            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-        })
-        .accessibilityLabel(L("Press to open"))
+        .animation(.smooth(duration: 0.2), value: recording)
+        .animation(.smooth(duration: 0.2), value: key)
+        .animation(.snappy, value: taps)
+        .onDisappear { stop() }
     }
 
-    private func show() {
-        let menu = NSMenu()
-        for key in PinKey.allCases {
-            let item = ClosureMenuItem(key.title) { model.openKey = key; model.controlTwice = true }
-            item.state = model.controlTwice && model.openKey == key ? .on : .off
-            menu.addItem(item)
+    /// ⌃, with the number of taps raised beside it.
+    private func keys(_ key: PinKey, _ count: Int) -> some View {
+        HStack(alignment: .top, spacing: 1) {
+            Text(key.symbol).font(.system(size: 14, weight: .medium))
+            if tapped && count > 0 {
+                Text("\(count)")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .contentTransition(.numericText())
+                    .offset(y: -1)
+            }
         }
-        menu.addItem(.separator())
-        for n in 2...4 {
-            let item = ClosureMenuItem(n == 2 ? L("Twice") : L("%d times", n)) { model.openPresses = n; model.controlTwice = true }
-            item.state = model.controlTwice && model.openPresses == n ? .on : .off
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let off = ClosureMenuItem(L("Off")) { model.controlTwice = false }
-        off.state = model.controlTwice ? .off : .on
-        menu.addItem(off)
-        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
-    }
-}
-
-/// Which key, held for a moment, pins the panel open (and unpins it).
-private struct PinKeyPicker: View {
-    @Environment(AppModel.self) private var model
-    @State private var frame: CGRect = .zero
-
-    var body: some View {
-        Button { show() } label: { PillLabel(title: model.pinKey.title) }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .background(GeometryReader { g in
-                Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
-                    .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
-            })
-            .accessibilityLabel(L("Hold to keep open"))
     }
 
-    private func show() {
-        let menu = NSMenu()
-        for key in PinKey.allCases {
-            let item = ClosureMenuItem(key.title) { model.pinKey = key }
-            item.state = model.pinKey == key ? .on : .off
-            menu.addItem(item)
+    private func start() {
+        guard !model.isSnapshot else { return }
+        recording = true
+        model.recordingShortcut = true
+        down = nil; heard = nil; taps = 0
+        monitors = [
+            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .leftMouseDown]) { event in
+                MainActor.assumeIsolated { handle(event) }
+            },
+        ].compactMap { $0 }
+    }
+
+    private func stop() {
+        settle?.cancel(); settle = nil
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        recording = false
+        model.recordingShortcut = false
+    }
+
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        switch event.type {
+        case .keyDown:
+            if event.keyCode == 53 { stop() }   // Escape
+            return nil                          // other keys: no beep, nothing typed
+        case .leftMouseDown:
+            clickedOff = Date()
+            stop()   // a click elsewhere (or on the field again) leaves it as it was
+            return event
+        default:
+            let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
+            if let key = PinKey.allCases.first(where: { $0.flag == mods }) {
+                down = key
+                if !tapped { finish(key, 0) }
+            } else if mods.isEmpty, let key = down {
+                down = nil
+                if heard != key { heard = key; taps = 0 }
+                taps = min(taps + 1, 4)
+                // Taps keep coming while they're this close together, as when opening.
+                settle?.cancel()
+                let work = DispatchWorkItem { finish(key, max(2, taps)) }
+                settle = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + (taps == 4 ? 0.15 : 0.5), execute: work)
+            } else {
+                down = nil
+            }
+            return nil
         }
-        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
+    }
+
+    private func finish(_ key: PinKey, _ count: Int) {
+        set(key, count)
+        stop()
     }
 }
 

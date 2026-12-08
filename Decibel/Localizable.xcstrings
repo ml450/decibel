@@ -2,6 +2,16 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "%@ %d times": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %d ganger"
+          }
+        }
+      }
+    },
     "%@ %lld hidden": {
       "localizations": {
         "nb": {
@@ -1302,6 +1312,16 @@
         }
       }
     },
+    "Press a key": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk en tast"
+          }
+        }
+      }
+    },
     "Press to open": {
       "localizations": {
         "nb": {
@@ -1708,6 +1728,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bytt headsettene"
+          }
+        }
+      }
+    },
+    "Tap a key": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk en tast"
           }
         }
       }

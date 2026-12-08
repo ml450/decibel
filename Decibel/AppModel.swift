@@ -1058,9 +1058,15 @@ final class AppModel {
     /// leave it up until it's closed from the menu bar, with Control twice, or with the pin in the footer.
     var panelPinned = false
     /// The key held to pin or unpin the panel; picked in Settings.
-    var pinKey: PinKey = PinKey(rawValue: UserDefaults.standard.string(forKey: "pinKey") ?? "") ?? .control {
-        didSet { if !isSnapshot { UserDefaults.standard.set(pinKey.rawValue, forKey: "pinKey") } }
+    /// nil: off (cleared in Settings).
+    var pinKey: PinKey? = {
+        let raw = UserDefaults.standard.string(forKey: "pinKey")
+        return raw == nil ? .control : PinKey(rawValue: raw!)
+    }() {
+        didSet { if !isSnapshot { UserDefaults.standard.set(pinKey?.rawValue ?? "off", forKey: "pinKey") } }
     }
+    /// A shortcut field in Settings is listening: its key presses mustn't also open, close or pin the panel.
+    var recordingShortcut = false
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {

@@ -211,7 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateStatusItem()
 
         model.start()
-        model.doubleControl.onDoubleTap = { [weak self] in self?.togglePanel() }
+        model.doubleControl.onDoubleTap = { [weak self] in
+            guard let self, !self.model.recordingShortcut else { return }
+            self.togglePanel()
+        }
         model.refreshKeyAccess(askOnce: true)
 
         // `--loudness-test N [--loudness-source App]`: measure for N seconds and log the result (tests the whole chain).
@@ -288,8 +291,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func controlChanged(_ flags: NSEvent.ModifierFlags?) {
         pinTimer?.invalidate()
         pinTimer = nil
-        guard let flags, flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function])
-                == model.pinKey.flag, popover.isShown else { return }
+        guard let flags, let key = model.pinKey, !model.recordingShortcut,
+              flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function]) == key.flag,
+              popover.isShown else { return }
         let unpin = model.panelPinned
         pinTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.pin(!unpin) }
@@ -380,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             let right = event.type == .rightMouseDown
             let control = MainActor.assumeIsolated { [weak self] in
-                self.map { event.modifierFlags.contains($0.model.pinKey.flag) } ?? false
+                self?.model.pinKey.map { event.modifierFlags.contains($0.flag) } ?? false
             }
             MainActor.assumeIsolated {
                 guard let self else { return }
