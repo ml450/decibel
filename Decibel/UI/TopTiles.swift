@@ -107,6 +107,7 @@ struct BluetoothSwitch: View {
     @State private var on = false
     /// Just switched: what it was set to, until the radio has caught up (it takes a moment).
     @State private var settling: Date?
+    @State private var hovering = false
 
     var body: some View {
         Button {
@@ -120,10 +121,14 @@ struct BluetoothSwitch: View {
                 // As tall as the digits of the level beside it (28 pt, about 20 pt high).
                 .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 .frame(width: 12, height: 20)
+                // Grows under the pointer like the player's buttons beside it (on top of the icons' white).
+                .scaleEffect(hovering ? 1.12 : 1)
+                .animation(.smooth(duration: 0.3), value: hovering)
                 .frame(width: 22, height: NowPlayingTile.topRow, alignment: .trailing)
                 .contentShape(Rectangle())
         }
         .buttonStyle(IconButton(active: on))
+        .onHover { hovering = $0 }
         .accessibilityLabel("Bluetooth")
         .accessibilityValue(on ? L("On") : L("Off"))
         // Follows it being switched elsewhere too (Control Centre, Settings).
