@@ -166,7 +166,28 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) { content }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .backgroundPreferenceValue(SwipeWallKey.self) { walls in
+                GeometryReader { g in
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Theme.card)
+                        // A row swiped right: the card gives way from its left edge to the row, rounded on
+                        // the right, so the panel behind shows through with the row's icon on it.
+                        .mask {
+                            ZStack(alignment: .topLeading) {
+                                Rectangle()
+                                ForEach(walls.indices, id: \.self) { i in
+                                    let r = g[walls[i]]
+                                    UnevenRoundedRectangle(bottomTrailingRadius: 9, topTrailingRadius: 9,
+                                                           style: .continuous)
+                                        .frame(width: max(r.maxX, 0), height: r.height)
+                                        .offset(y: r.minY)
+                                        .blendMode(.destinationOut)
+                                }
+                            }
+                            .compositingGroup()
+                        }
+                }
+            }
     }
 }
 
