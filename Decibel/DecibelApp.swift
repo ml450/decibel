@@ -525,12 +525,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let keep = model.showLevelInMenuBar && model.captureState == .running && !model.volume.isSilent
             statusItem?.update(text: nil, color: .secondaryLabelColor, keepBox: keep)
         }
-        // While Loudness measures: its integrated value, in its verdict colour, left of the level.
-        if model.loudnessRunning, let lufs = model.loudness?.integrated {
-            statusItem?.setLoudness(LoudnessTab.number(lufs), color: NSColor(LoudnessTab.color(lufs - model.targetLUFS)))
-        } else {
-            statusItem?.setLoudness(nil, color: .labelColor)
-        }
     }
 
     /// Hidden for a menu bar app, but keeps ⌘Q and copy/paste working in text fields.

@@ -136,16 +136,8 @@ final class AppModel {
     }
 
     // Loudness (LUFS) measurement for delivery checks
-    private(set) var loudness: LoudnessReading? {
-        // The menu bar shows the integrated value beside the level while measuring.
-        didSet {
-            func tenth(_ v: Double?) -> Double? { v.map { ($0 * 10).rounded() } }
-            if tenth(loudness?.integrated) != tenth(oldValue?.integrated) { onLiveChange?() }
-        }
-    }
-    private(set) var loudnessRunning = false {
-        didSet { if loudnessRunning != oldValue { onLiveChange?() } }
-    }
+    private(set) var loudness: LoudnessReading?
+    private(set) var loudnessRunning = false
     /// The user's own loudness targets, in the order they were made.
     private(set) var customTargets: [CustomLoudnessTarget] = AppModel.loadCustomTargets() {
         didSet {
