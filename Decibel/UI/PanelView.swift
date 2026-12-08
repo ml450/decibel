@@ -1125,13 +1125,18 @@ private struct DevicesCard: View {
     }
 
     private func row(_ p: DeviceProfile, usage u: DeviceUsage?, hovered: Date?, dimmed: Bool) -> some View {
-        HStack(spacing: 9) {
+        // A hidden or unconnected row is faint, all but its ⓘ under the pointer, which turns fully white.
+        let faint: Double = dimmed && model.bluetoothConnecting != p.uid ? 0.45 : 1
+        return HStack(spacing: 9) {
+            HStack(spacing: 9) {
             OutputIcon(profile: p)
             VStack(alignment: .leading, spacing: 0) {
                 Text(p.displayName).font(.system(size: 13)).lineLimit(1)   // the Sound menu's 13 pt regular
                     .foregroundStyle(Color.primary.opacity(0.95))   // softened a touch; still reads as connected
                 // Just the name: playing, connected or not is the icon's colour (blue, grey, faint).
             }
+            }
+            .opacity(faint)
             Spacer()
             HStack(spacing: 10) {
             if let u {
@@ -1143,6 +1148,7 @@ private struct DevicesCard: View {
                     Text(Format.duration(u.seconds)).font(.caption).foregroundStyle(.secondary)
                         .contentTransition(.numericText(value: u.seconds))
                 }
+                .opacity(faint)
             }
             // Like Apple's ⓘ: the way to the device's page, on its own, so the rest of the row is free
             // to play through, connect or disconnect it, and the name can run long.
@@ -1150,7 +1156,7 @@ private struct DevicesCard: View {
                 .font(.system(size: 15))
                 // Like every icon: grey, fading to white under the pointer.
                 .foregroundStyle(Color.primary)
-                .opacity(infoRow == p.uid ? 1 : 0.6)
+                .opacity(infoRow == p.uid ? 1 : 0.6 * faint)
                 .animation(.smooth(duration: 0.3), value: infoRow == p.uid)
                 .frame(width: 22, height: 22)
                 .contentShape(Circle())
@@ -1164,7 +1170,6 @@ private struct DevicesCard: View {
         }
         .frame(minHeight: 32)
         .contentShape(Rectangle())
-        .opacity(dimmed && model.bluetoothConnecting != p.uid ? 0.45 : 1)
         .animation(.easeOut(duration: 0.2), value: model.bluetoothConnecting)
     }
 
