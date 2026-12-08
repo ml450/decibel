@@ -13,25 +13,40 @@ struct SyncPage: View {
     @State private var rightClicks = RightClickWatcher()
     /// Why the typed code didn't pair, under its box.
     @State private var codeProblem: String?
+    /// Pairing one more Mac, when there already are some.
+    @State private var addingMac = false
 
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "Sync")
             Divider()
             VStack(spacing: 8) {
-                codes
-                macs
-                if !model.syncPeers.isEmpty {
-                    if model.syncSetUp { choices } else { start }
+                if pairing { codes.transition(.opacity) }
+                // Before starting, the Macs are the choices in Start From.
+                if starting { start } else if !rows.isEmpty { macs }
+                if model.syncSetUp && !model.syncPeers.isEmpty { choices }
+                if !pairing {
+                    AddMacButton { withAnimation(.smooth(duration: 0.3)) { addingMac = true } }
+                        .padding(.top, 2)
+                        .transition(.opacity)
                 }
             }
             .padding(12)
             .animation(.smooth(duration: 0.3), value: model.syncPeers)
             .animation(.smooth(duration: 0.3), value: model.syncSetUp)
+            .animation(.smooth(duration: 0.3), value: model.linkedMacs)
         }
-        .onAppear { if model.pairingCode == nil { model.showPairingCode() } }
+        .onAppear { if pairing && model.pairingCode == nil { model.showPairingCode() } }
+        .onChange(of: pairing) { _, now in
+            if now { model.showPairingCode() } else { model.hidePairingCode(); addingMac = false; codeProblem = nil }
+        }
+        .onChange(of: model.linkedMacs) { withAnimation(.smooth(duration: 0.3)) { addingMac = false } }
         .onDisappear { model.hidePairingCode(); rightClicks.stop() }
     }
+
+    /// The code card: until there's another Mac, or while adding one more.
+    private var pairing: Bool { rows.isEmpty || addingMac }
+    private var starting: Bool { !model.syncSetUp && !model.syncPeers.isEmpty }
 
     // MARK: Codes
 
@@ -345,5 +360,21 @@ private struct CodeBox: View {
                 problem(L("No Mac is showing that code. Check it, and that the other Mac has this page open."))
             }
         }
+    }
+}
+
+/// Quiet until hovered, like a link.
+private struct AddMacButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(L("Add Another Mac")).font(.system(size: 12))
+                .foregroundStyle(hovering ? .primary : .secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.smooth(duration: 0.3)) { hovering = inside } }
     }
 }

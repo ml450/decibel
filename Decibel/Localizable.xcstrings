@@ -182,6 +182,16 @@
         }
       }
     },
+    "Add Another Mac": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legg til en Mac til"
+          }
+        }
+      }
+    },
     "All Macs": {
       "localizations": {
         "nb": {
