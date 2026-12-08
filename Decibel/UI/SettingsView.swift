@@ -270,8 +270,8 @@ private struct UpdateButton: View {
 
 /// A shortcut in a pill: the key's symbol, once per tap (⌃⌃ for twice). A click
 /// listens, outlined in the accent: the pill keeps showing the key, and changes as you press another (for
-/// opening, tap it two to four times; Delete for off). Nothing is saved until Return or a click
-/// elsewhere, like a password typed into Terminal; Escape leaves it as it was.
+/// opening, tap it two to four times; Delete for off). Once picked it's saved and stops listening (click
+/// again to change it); Escape leaves it as it was.
 private struct ShortcutField: View {
     @Environment(AppModel.self) private var model
     let key: PinKey?
@@ -288,6 +288,7 @@ private struct ShortcutField: View {
     @State private var pendingTaps = 2
     @State private var lastTap = Date.distantPast
     @State private var tapRun = 0
+    @State private var settle: DispatchWorkItem?
     /// When a click ended listening: the same click's release mustn't start it again.
     @State private var clickedOff = Date.distantPast
 
@@ -351,6 +352,7 @@ private struct ShortcutField: View {
     }
 
     private func stop() {
+        settle?.cancel(); settle = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         recording = false
@@ -368,7 +370,7 @@ private struct ShortcutField: View {
             switch event.keyCode {
             case 53: stop()                          // Escape: as it was
             case 36, 76: save()                      // Return
-            case 51, 117: pending = nil              // Delete: off
+            case 51, 117: pending = nil; save()      // Delete: off
             default: break
             }
             return nil                               // no beep, nothing typed
@@ -380,7 +382,7 @@ private struct ShortcutField: View {
             let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
             if let key = PinKey.allCases.first(where: { $0.flag == mods }) {
                 down = key
-                if !tapped { pending = key }
+                if !tapped { pending = key; save() }   // a held key: picked as soon as it's pressed
             } else if mods.isEmpty, let key = down {
                 down = nil
                 guard tapped else { return nil }
@@ -390,6 +392,11 @@ private struct ShortcutField: View {
                 lastTap = Date()
                 pending = key
                 pendingTaps = max(2, tapRun)
+                // Done once the taps stop (or at four): saved, and the outline goes.
+                settle?.cancel()
+                let work = DispatchWorkItem { if recording { save() } }
+                settle = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + (tapRun == 4 ? 0.2 : DoubleControl.maxGap + 0.1), execute: work)
             } else {
                 down = nil
             }
