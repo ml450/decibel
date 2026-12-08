@@ -43,6 +43,12 @@ struct SettingsPage: View {
                     }
                 }
 
+                section("Appearance") {
+                    AccentPicker()
+                    Divider()
+                    SafeColorRow()
+                }
+
                 // Opening the panel, and what it speaks and plays.
                 section("Preferences") {
                     row("Press to open") {
@@ -65,12 +71,6 @@ struct SettingsPage: View {
                     Divider()
                     // What a click on "Not playing" opens.
                     row("Music app") { MusicAppPicker() }
-                }
-
-                section("Appearance") {
-                    AccentPicker()
-                    Divider()
-                    SafeColorRow()
                 }
 
                 // Three equal buttons. The version and what a check found sit in the footer, as on the
