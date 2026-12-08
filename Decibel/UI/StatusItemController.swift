@@ -69,6 +69,8 @@ final class StatusItemController {
         lufsLabel.lineBreakMode = .byClipping
         lufsLabel.autoresizingMask = []
         button.addSubview(lufsLabel)
+        // Learn where the ear rests from the start, so the first number to show up can hold it there.
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.watchWindow() } }
     }
 
     /// The ear with a small β beside it, low like a subscript, in one template image.
@@ -92,8 +94,8 @@ final class StatusItemController {
         guard let text else {
             if visible {
                 reveal(false)
-            } else if !keepBox, !holdWidth, tween == nil, item.length > iconWidth + 0.5 {
-                animate(revealTo: 0, lengthTo: iconWidth, duration: 0.24, easeOut: false)
+            } else if !keepBox, !holdWidth, tween == nil, abs(item.length - restLength) > 0.5 {
+                animate(revealTo: 0, lengthTo: restLength, duration: 0.24, easeOut: false)
             }
             return
         }
@@ -114,6 +116,25 @@ final class StatusItemController {
     private var numberWidth: CGFloat {
         let two = ("88" as NSString).size(withAttributes: [.font: label.font as Any]).width
         return ceil(max(two, label.intrinsicContentSize.width))
+    }
+
+    /// Set while the level shows in the menu bar: the box then always keeps room for a two-digit level,
+    /// so it never has to grow when sound starts. (A status item that grows is slid into place by the
+    /// menu bar out of step with our drawing, which made the ear hop.) Quiet, the ear sits at its right end.
+    var reserveLevel = false {
+        didSet {
+            guard reserveLevel != oldValue, !visible, !holdWidth, tween == nil else { return }
+            item.length = snap(restLength)
+            placeEar()
+            onResize?()
+        }
+    }
+
+    /// The width while quiet: just the ear, or the ear plus room for the level.
+    private var restLength: CGFloat {
+        guard reserveLevel else { return iconWidth }
+        let two = ("88" as NSString).size(withAttributes: [.font: label.font as Any]).width
+        return iconWidth + ceil(two) + 2
     }
 
     private var expandedLength: CGFloat { iconWidth + numberWidth + 2 + (lufsShown ? lufsWidth + 2 + lufsGap : 0) }
@@ -252,7 +273,7 @@ final class StatusItemController {
         // While the panel is open the item keeps its width: macOS re-centres status items when they
         // resize, which made the ear jump on mute/unmute. The number just fades in and out in place.
         animate(revealTo: show ? 1 : 0,
-                lengthTo: show ? expandedLength : (holdWidth || keepBox ? item.length : iconWidth),
+                lengthTo: show ? expandedLength : (holdWidth || keepBox ? item.length : restLength),
                 duration: show ? 0.3 : 0.24, easeOut: show)
     }
 
@@ -298,7 +319,7 @@ final class StatusItemController {
     /// Set while the panel is open; releasing it shrinks the item if the number is gone.
     var holdWidth = false {
         didSet {
-            guard !holdWidth, !visible, !keepBox, item.length > iconWidth + 0.5 else { return }
+            guard !holdWidth, !visible, !keepBox, abs(item.length - restLength) > 0.5 else { return }
             reveal(false)
         }
     }

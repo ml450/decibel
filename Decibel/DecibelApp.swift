@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         PanelView.onHeight = { [weak self] height in self?.resizePanel(to: height) }
 
         statusItem = StatusItemController()
+        statusItem.reserveLevel = model.showLevelInMenuBar   // full width from the start: nothing to grow into
         statusItem.onResize = { [weak self] in
             guard let self, self.popover.isShown else { return }
             self.reanchorPanel()
@@ -514,6 +515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: Status item
 
     private func updateStatusItem() {
+        statusItem?.reserveLevel = model.showLevelInMenuBar
         if model.captureState == .needsPermission {
             statusItem?.update(text: "!", color: .systemOrange)
         } else if model.showLevelInMenuBar, let spl = model.liveSPL {
