@@ -117,8 +117,9 @@ struct BluetoothSwitch: View {
             settling = Date()
         } label: {
             BluetoothGlyph()
-                .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                .frame(width: 9, height: 15)
+                // As tall as the digits of the level beside it (28 pt, about 20 pt high).
+                .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .frame(width: 12, height: 20)
                 .frame(width: 22, height: NowPlayingTile.topRow, alignment: .trailing)
                 .contentShape(Rectangle())
         }
