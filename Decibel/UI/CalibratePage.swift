@@ -88,7 +88,7 @@ struct CalibratePage: View {
                         .foregroundStyle(.white)
                         .frame(width: 72, height: 72)
                         .background(Circle().fill(Theme.accent))
-                    // Under the circle, like "Start measuring" under Loudness's; coloured like the player's title and artist.
+                    // Under the circle, like "Play, or drop a file" under Loudness's; coloured like the player's title and artist.
                     Text("Connect two headsets")
                         .font(.system(size: 15, weight: .semibold))
                 }

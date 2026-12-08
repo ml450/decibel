@@ -165,11 +165,10 @@ struct LoudnessTab: View {
                             }
                             .accessibilityLabel("Start measuring")
                             // What to do, under the button (the target it's measured against is at the top).
+                            // Like "Connect two headsets" under Calibrate's circle.
                             Text(dropTargeted ? "Drop to measure" : "Play, or drop a file")
-                                .font(.system(size: 13, weight: dropTargeted ? .semibold : .regular))
-                                .foregroundStyle(dropTargeted ? .primary : .secondary)
+                                .font(.system(size: 15, weight: .semibold))
                                 .contentTransition(.opacity)
-                                .padding(.top, 4)
                             if let notice = model.loudnessNotice {
                                 Text(notice).font(.caption).foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center).frame(maxWidth: 240)
