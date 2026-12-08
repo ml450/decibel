@@ -53,6 +53,19 @@ enum DemoData {
             session(mac, day: day, hour: 17.5, minutes: Int(rng.next(in: 10...40)), level: rng.next(in: 56...64))
         }
         try store.add(entries)
+        // A few loudness checks for the History page.
+        let checks: [(String, String?, Double, Double, Double, Double)] = [
+            ("Weekly recap – Episode 12", "DaVinci Resolve", -14.2, -1.6, 214, 0.1),
+            ("Blinding Lights – The Weeknd", "Spotify", -8.9, 0.4, 200, 0.4),
+            ("Product launch teaser", "DaVinci Resolve", -15.8, -2.3, 62, 1.2),
+            ("Interview, rough cut", nil, -22.6, -4.0, 1520, 2.1),
+            ("Podcast intro", "Logic Pro", -16.1, -1.2, 48, 4.3),
+        ]
+        for (title, source, lufs, tp, seconds, daysAgo) in checks {
+            try store.save(LoudnessEntry(started: now.addingTimeInterval(-daysAgo * 86_400), title: title, source: source,
+                                         integrated: lufs, truePeak: tp, range: 6, seconds: seconds,
+                                         target: title.hasPrefix("Interview") ? -23 : -14))
+        }
         return store
     }
 

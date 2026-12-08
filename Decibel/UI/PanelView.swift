@@ -71,6 +71,9 @@ struct PanelView: View {
             case .settings:
                 SettingsPage()
                     .transition(Self.pageTransition)
+            case .loudnessHistory:
+                LoudnessHistoryPage()
+                    .transition(Self.pageTransition)
             case .device(let uid):
                 Group {
                     if let profile = model.profiles[uid] { DeviceEditPage(profile: profile) } else { HomePage() }

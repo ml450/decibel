@@ -64,6 +64,68 @@ final class DecibelStore {
         try db.query("PRAGMA table_info(devices)") { r in columns.insert(r.string(1)) }
         if !columns.contains("custom_name") { try db.execute("ALTER TABLE devices ADD COLUMN custom_name TEXT") }
         if !columns.contains("hidden") { try db.execute("ALTER TABLE devices ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0") }
+        // Added in 4.3.
+        try db.execute("""
+            CREATE TABLE IF NOT EXISTS loudness_history (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                started    REAL NOT NULL,     -- unix seconds
+                title      TEXT NOT NULL,
+                source     TEXT,              -- an app's name, NULL = all apps
+                integrated REAL NOT NULL,
+                true_peak  REAL,
+                range_lu   REAL,
+                seconds    REAL NOT NULL,
+                target     REAL NOT NULL
+            );
+            """)
+    }
+
+    // MARK: Loudness history
+
+    /// Saves a measurement; one that already has an id is updated in place (a resumed measurement).
+    @discardableResult
+    func save(_ e: LoudnessEntry) throws -> Int64 {
+        let opt: (Double?) -> SQLValue = { $0.map { .double($0) } ?? .null }
+        let values: [SQLValue] = [.double(e.started.timeIntervalSince1970), .text(e.title), e.source.map { .text($0) } ?? .null,
+                                  .double(e.integrated), opt(e.truePeak), opt(e.range), .double(e.seconds), .double(e.target)]
+        if let id = e.id {
+            try db.run("""
+                UPDATE loudness_history SET started = ?, title = ?, source = ?, integrated = ?, true_peak = ?,
+                range_lu = ?, seconds = ?, target = ? WHERE id = ?
+                """, values + [.int(id)])
+            return id
+        }
+        try db.run("""
+            INSERT INTO loudness_history (started, title, source, integrated, true_peak, range_lu, seconds, target)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, values)
+        var id: Int64 = 0
+        try db.query("SELECT last_insert_rowid()") { id = $0.int(0) }
+        return id
+    }
+
+    /// Newest first.
+    func loudnessHistory(limit: Int = 200) throws -> [LoudnessEntry] {
+        var out: [LoudnessEntry] = []
+        try db.query("""
+            SELECT id, started, title, source, integrated, true_peak, range_lu, seconds, target,
+                   source IS NULL, true_peak IS NULL, range_lu IS NULL
+            FROM loudness_history ORDER BY started DESC LIMIT \(limit)
+            """) { r in
+            out.append(LoudnessEntry(id: r.int(0), started: Date(timeIntervalSince1970: r.double(1)), title: r.string(2),
+                                     source: r.int(9) == 1 ? nil : r.string(3), integrated: r.double(4),
+                                     truePeak: r.int(10) == 1 ? nil : r.double(5), range: r.int(11) == 1 ? nil : r.double(6),
+                                     seconds: r.double(7), target: r.double(8)))
+        }
+        return out
+    }
+
+    func deleteLoudness(id: Int64) throws {
+        try db.run("DELETE FROM loudness_history WHERE id = ?", [.int(id)])
+    }
+
+    func clearLoudnessHistory() throws {
+        try db.run("DELETE FROM loudness_history")
     }
 
     // MARK: Settings kept with the history

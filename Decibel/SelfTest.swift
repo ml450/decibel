@@ -134,6 +134,18 @@ enum SelfTest {
             try store.save(mac)
             check("profiles persisted", try store.devices().count == 2, "")
 
+            // Loudness history: saved, a resumed one updated in place, then deleted.
+            var entry = LoudnessEntry(started: Date(), title: "Test – Song", source: nil, integrated: -14.2,
+                                      truePeak: nil, range: 5, seconds: 30, target: -14)
+            entry.id = try store.save(entry)
+            entry.integrated = -13.8
+            try store.save(entry)
+            let saved = try store.loudnessHistory()
+            let ok = saved.count == 1 && saved[0].integrated == -13.8 && saved[0].source == nil && saved[0].truePeak == nil
+            try store.deleteLoudness(id: entry.id!)
+            let emptied = try store.loudnessHistory().isEmpty
+            check("loudness history", ok && emptied, "saved, updated, deleted")
+
             // Settings kept with the history: cleared from UserDefaults (as Uninstall does), they come back.
             let suite = "DecibelSelfTest-\(UUID().uuidString)"
             if let defaults = UserDefaults(suiteName: suite) {

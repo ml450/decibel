@@ -9,7 +9,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, device(String), calibrate
+    case home, loudness, settings, device(String), calibrate, loudnessHistory
 }
 
 enum CaptureState: Equatable {
@@ -133,6 +133,15 @@ final class AppModel {
             }
         }
     }
+    /// Past measurements, newest first.
+    private(set) var loudnessHistory: [LoudnessEntry] = []
+    /// The history row of the measurement on screen (set once it's first saved), and when it began.
+    @ObservationIgnored private var loudnessEntryID: Int64?
+    @ObservationIgnored private var loudnessStarted = Date()
+    @ObservationIgnored private var loudnessTitle: String?
+    /// Shorter measurements aren't worth keeping.
+    static let historyMinimum: Double = 5
+
     /// A short note in the loudness card, e.g. why the measurement paused. Cleared on resume or reset.
     var loudnessNotice: String?
     var targetLUFS: Double { loudnessTarget.lufs }
@@ -144,6 +153,7 @@ final class AppModel {
             UserDefaults.standard.set(loudnessSource, forKey: "loudnessSource")
             // A new source is a new measurement.
             if loudnessRunning { stopLoudness() }
+            saveLoudnessEntry()
             capture.loudness.pause()
             appLoudness.pause()
             loudness = nil
@@ -395,6 +405,7 @@ final class AppModel {
             Task { @MainActor in
                 guard let self, self.loudnessRunning else { return }
                 self.loudness = reading
+                self.noteLoudnessTitle()
             }
         }
         capture.loudness.onUpdate = showReading
@@ -590,7 +601,13 @@ final class AppModel {
     func startLoudness() {
         loudnessNotice = nil
         let fresh = loudness == nil
-        if fresh { loudness = .empty }
+        if fresh {
+            loudness = .empty
+            loudnessEntryID = nil
+            loudnessStarted = Date()
+            loudnessTitle = nil
+        }
+        noteLoudnessTitle()
         loudnessRunning = true
         silencePausedPlayers = nil
         activeLoudness.start(reset: fresh)
@@ -607,15 +624,50 @@ final class AppModel {
         loudnessRunning = false
         activeLoudness.pause()
         stopSourceTap()
+        saveLoudnessEntry()
         log.info("Loudness measurement paused")
     }
 
     /// Stops and clears the measurement, back to the Start button.
     func resetLoudness() {
         loudnessNotice = nil
-        if loudnessRunning { stopLoudness() }
+        if loudnessRunning { stopLoudness() } else { saveLoudnessEntry() }
         activeLoudness.reset()
         loudness = nil
+    }
+
+    /// The first song seen playing during the measurement names it.
+    func noteLoudnessTitle() {
+        guard loudnessTitle == nil, let t = nowPlaying.track, t.isPlaying, !t.title.isEmpty else { return }
+        loudnessTitle = t.artist.isEmpty ? t.title : "\(t.title) – \(t.artist)"
+    }
+
+    /// Writes the measurement on screen to the history (updating its row if it was saved before).
+    func saveLoudnessEntry() {
+        guard let r = loudness, let integrated = r.integrated, r.seconds >= Self.historyMinimum else { return }
+        let entry = LoudnessEntry(id: loudnessEntryID, started: loudnessStarted,
+                                  title: loudnessTitle ?? loudnessSource ?? "All apps", source: loudnessSource,
+                                  integrated: integrated, truePeak: r.truePeak, range: r.range,
+                                  seconds: r.seconds, target: targetLUFS)
+        do {
+            loudnessEntryID = try store.save(entry)
+            loudnessHistory = try store.loudnessHistory()
+        } catch {
+            log.error("Saving loudness failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func deleteLoudnessEntry(_ entry: LoudnessEntry) {
+        guard let id = entry.id else { return }
+        try? store.deleteLoudness(id: id)
+        if id == loudnessEntryID { loudnessEntryID = nil }
+        loudnessHistory.removeAll { $0.id == id }
+    }
+
+    func clearLoudnessHistory() {
+        try? store.clearLoudnessHistory()
+        loudnessEntryID = nil
+        loudnessHistory = []
     }
 
     /// Keeps a tap on exactly the chosen app's audio processes. Apps add processes as they go
@@ -940,6 +992,7 @@ final class AppModel {
     // MARK: Persistence & stats
 
     func flush() {
+        if loudnessRunning { saveLoudnessEntry() }   // quitting mid-measurement keeps it
         guard !pending.isEmpty else { return }
         let entries = pending
         pending.removeAll()
@@ -958,6 +1011,7 @@ final class AppModel {
             deviceSummary = try statsDevice.map { try store.summary(for: range, offset: periodOffset, device: $0) } ?? .empty
             devicesEverUsed = try store.devicesEverUsed()
             weeklyDose = try store.weeklyDose()
+            loudnessHistory = try store.loudnessHistory()
         } catch {
             log.error("Loading stats failed: \(error.localizedDescription, privacy: .public)")
         }

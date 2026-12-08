@@ -212,6 +212,7 @@ struct LoudnessTab: View {
             .overlay(alignment: .topTrailing) {
                 HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
             }
+            .overlay(alignment: .topLeading) { HistoryButton() }
             .frame(maxHeight: .infinity)
 
         }
@@ -401,6 +402,9 @@ private struct MenuLabel: View {
     var symbol: String? = nil
     var chevron = true
     var dimmed = false   // a default choice reads grey, like the chevron
+    var greyed = false   // locked and just tried: all of it grey
+    var shakes: CGFloat = 0
+    var locked = false
     @State private var hovering = false
     @Environment(\.colorScheme) private var scheme
 
@@ -409,21 +413,53 @@ private struct MenuLabel: View {
             if chevron {   // leading, so the title lines up with the target below
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(greyed ? .secondary : .primary)
                     .padding(.trailing, 1)
             }
             if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-            Text(title).foregroundStyle(dimmed ? .secondary : .primary)
+            Text(title).foregroundStyle(dimmed || greyed ? .secondary : .primary)
             if let detail { Text(detail).foregroundStyle(.secondary) }
         }
+        .modifier(Shake(amount: shakes))
         .font(.system(size: 15))
         .lineLimit(1)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
-        .background { LoudnessBox(active: hovering) }
+        .background { LoudnessBox(active: hovering && !locked) }
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { hovering = $0 }
         .animation(.smooth(duration: 0.2), value: hovering)
+    }
+}
+
+/// A short side-to-side shake: "can't change this now".
+struct Shake: GeometryEffect {
+    var amount: CGFloat
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 5 * sin(amount * .pi * 4), y: 0))
+    }
+}
+
+/// While a measurement is on screen its source and target are fixed (reset to change them). Trying
+/// shakes the text and greys it for a moment.
+@MainActor @Observable
+final class Refusal {
+    var shakes: CGFloat = 0
+    var greyed = false
+    private var work: DispatchWorkItem?
+
+    func play() {
+        withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+        withAnimation(.easeOut(duration: 0.2)) { greyed = true }
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        work?.cancel()
+        let w = DispatchWorkItem { [weak self] in withAnimation(.easeInOut(duration: 0.5)) { self?.greyed = false } }
+        work = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w)
     }
 }
 
@@ -449,8 +485,12 @@ private struct TargetValue: View {
     @State private var dragged: Double?
     @State private var dragStart: Double?
     @State private var cursorPushed = false
+    @State private var refusal = Refusal()
+    /// A drag that started while locked: refused once, not every step.
+    @State private var refusedDrag = false
 
     private static let font = Font.system(size: 15, weight: .semibold)
+    private var locked: Bool { model.loudness != nil }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -458,28 +498,33 @@ private struct TargetValue: View {
                 Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(Self.font)
                     .monospacedDigit()
                     .contentTransition(.numericText())
+                    .foregroundStyle(refusal.greyed ? .secondary : .primary)
                 Text("LUFS").font(.system(size: 15)).foregroundStyle(.secondary)
             }
+            .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
-            .background { LoudnessBox(active: active) }
+            .background { LoudnessBox(active: active && !locked) }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { inside in
                 hovering = inside
-                setCursor(inside || dragged != nil)
+                setCursor((inside && !locked) || dragged != nil)
             }
+            .onChange(of: locked) { _, now in if now && dragged == nil { setCursor(false) } else if !now && hovering { setCursor(true) } }
             .gesture(drag)
+            .simultaneousGesture(TapGesture().onEnded { if locked { refusal.play() } })
             .animation(.smooth(duration: 0.2), value: active)
             .accessibilityElement()
             .accessibilityLabel("Target")
             .accessibilityValue(model.loudnessTarget.value)
             .accessibilityAdjustableAction { direction in
+                guard !locked else { return }
                 let step: Double = direction == .increment ? 1 : -1
                 model.setTargetLUFS(min(-1, max(-40, model.targetLUFS.rounded() + step)))
             }
 
-            if !model.loudnessTarget.isDefault {
+            if !model.loudnessTarget.isDefault && !locked {
                 Button {
                     withAnimation(.smooth(duration: 0.25)) { model.loudnessTarget = .social }
                 } label: {
@@ -492,6 +537,7 @@ private struct TargetValue: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: model.loudnessTarget.isDefault)
+        .animation(.smooth(duration: 0.25), value: locked)
         .onDisappear { setCursor(false) }
     }
 
@@ -501,6 +547,10 @@ private struct TargetValue: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 3)
             .onChanged { g in
+                if locked {
+                    if !refusedDrag { refusedDrag = true; refusal.play() }
+                    return
+                }
                 let start = dragStart ?? model.targetLUFS.rounded()
                 dragStart = start
                 let v = min(-1, max(-40, (start - Double(g.translation.height) / 8).rounded()))
@@ -510,6 +560,7 @@ private struct TargetValue: View {
                 }
             }
             .onEnded { _ in
+                refusedDrag = false
                 if let dragged { withAnimation(.smooth(duration: 0.25)) { model.setTargetLUFS(dragged) } }
                 dragged = nil
                 dragStart = nil
@@ -530,10 +581,13 @@ private struct TargetValue: View {
 private struct SourceMenu: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero
+    @State private var refusal = Refusal()
 
     var body: some View {
-        Button { show() } label: {
-            MenuLabel(title: model.loudnessSource ?? "All apps", dimmed: model.loudnessSource == nil)   // grey until an app is picked
+        let locked = model.loudness != nil
+        Button { locked ? refusal.play() : show() } label: {
+            MenuLabel(title: model.loudnessSource ?? "All apps", dimmed: model.loudnessSource == nil,   // grey until an app is picked
+                      greyed: refusal.greyed, shakes: refusal.shakes, locked: locked)
         }
         .buttonStyle(.plain)
         .background(GeometryReader { g in

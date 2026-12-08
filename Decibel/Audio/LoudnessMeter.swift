@@ -144,6 +144,20 @@ final class LoudnessMeter {
     }
 }
 
+/// A finished (or paused) measurement, kept in the history.
+struct LoudnessEntry: Equatable, Identifiable {
+    var id: Int64?
+    var started: Date
+    /// The song playing when it was measured ("Title – Artist"), else the source ("All apps", "DaVinci Resolve").
+    var title: String
+    var source: String?
+    var integrated: Double
+    var truePeak: Double?
+    var range: Double?
+    var seconds: Double
+    var target: Double
+}
+
 struct LoudnessReading: Equatable {
     var momentary: Double?
     var shortTerm: Double?
