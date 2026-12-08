@@ -157,32 +157,110 @@ private extension View {
 
 // MARK: - Home
 
-private struct HomePage: View {
-    @Environment(AppModel.self) private var model
+/// The Hearing page's cards, in the order the user has put them.
+enum HomeCard: String, CaseIterable {
+    case tiles, levels, devices
 
-    var body: some View {
-        content
+    private static let key = "homeCardOrder"
+
+    static func savedOrder() -> [HomeCard] {
+        let saved = (UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(HomeCard.init(rawValue:))
+        return Set(saved) == Set(allCases) && saved.count == allCases.count ? saved : allCases
+    }
+
+    static func save(_ order: [HomeCard]) {
+        UserDefaults.standard.set(order.map(\.rawValue), forKey: key)
     }
 }
 
-extension HomePage {
-    private var content: some View {
+private struct HomePage: View {
+    @Environment(AppModel.self) private var model
+    @State private var order = HomeCard.savedOrder()
+    /// The card being moved: where it was when it was picked up, and how far the hand has taken it since.
+    @State private var dragging: HomeCard?
+    @State private var dragStartY: CGFloat = 0
+    @State private var dragY: CGFloat = 0
+    @State private var frames: [HomeCard: CGRect] = [:]
+
+    private static let space = "homeCards"
+
+    var body: some View {
         VStack(spacing: 8) {
+            // Only problems get a card. "Starting" lasts a moment and would make the panel jump.
+            if model.captureState.needsAttention && !model.isSnapshot { CaptureStatusCard() }
+            // Hold a card somewhere that isn't a control (its edge, its heading), then drag it up or down.
+            ForEach(order, id: \.self) { card in
+                let lifted = dragging == card
+                view(for: card)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames[card] = $0 }
+                    .offset(y: lifted ? dragStartY + dragY - (frames[card]?.minY ?? dragStartY) : 0)
+                    .scaleEffect(lifted ? 1.03 : 1)
+                    .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 14, y: 6)
+                    .zIndex(lifted ? 1 : 0)
+                    // The one in the hand follows it exactly; only the others glide out of its way.
+                    .transaction(value: order) { if dragging == card { $0.animation = nil } }
+                    .gesture(reorder(card))
+            }
+        }
+        .coordinateSpace(name: Self.space)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)   // same gap under the tab bar as Loudness and Calibrate
+        .padding(.bottom, 12)
+        .animation(.smooth(duration: 0.3), value: model.nowPlaying.track?.key)
+    }
+
+    @ViewBuilder
+    private func view(for card: HomeCard) -> some View {
+        switch card {
+        case .tiles:
             // Device and player as two matching tiles, always: the layout never changes when music stops.
+            // They move as one.
             HStack(alignment: .top, spacing: 8) {
                 DeviceTile().frame(maxHeight: .infinity)
                 NowPlayingTile().frame(maxHeight: .infinity)
             }
             .fixedSize(horizontal: false, vertical: true)
-            // Only problems get a card. "Starting" lasts a moment and would make the panel jump.
-            if model.captureState.needsAttention && !model.isSnapshot { CaptureStatusCard() }
+        case .levels:
             LevelsCard(summary: model.summary, publishesHover: true)
+        case .devices:
             DevicesCard()
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 12)   // same gap under the tab bar as Loudness and Calibrate
-        .padding(.bottom, 12)
-        .animation(.smooth(duration: 0.3), value: model.nowPlaying.track?.key)
+    }
+
+    private func reorder(_ card: HomeCard) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.3)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging != card {
+                    dragStartY = frames[card]?.minY ?? 0
+                    dragY = 0
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    withAnimation(.smooth(duration: 0.2)) { dragging = card }
+                }
+                dragY = drag?.translation.height ?? 0
+                moveIfPast(card)
+            }
+            .onEnded { _ in
+                guard dragging != nil else { return }
+                withAnimation(.smooth(duration: 0.3)) {
+                    dragging = nil
+                    dragY = 0
+                }
+                if !model.isSnapshot { HomeCard.save(order) }
+            }
+    }
+
+    /// Past the middle of the card above or below: they trade places.
+    private func moveIfPast(_ card: HomeCard) {
+        guard let i = order.firstIndex(of: card), let f = frames[card] else { return }
+        let mid = dragStartY + dragY + f.height / 2
+        var j: Int?
+        if i + 1 < order.count, let below = frames[order[i + 1]], mid > below.midY { j = i + 1 }
+        else if i > 0, let above = frames[order[i - 1]], mid < above.midY { j = i - 1 }
+        guard let j else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        withAnimation(.smooth(duration: 0.3)) { order.swapAt(i, j) }
     }
 }
 
