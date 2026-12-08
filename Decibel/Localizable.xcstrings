@@ -852,6 +852,16 @@
         }
       }
     },
+    "Found": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funnet"
+          }
+        }
+      }
+    },
     "Full Screen": {
       "localizations": {
         "nb": {
@@ -2062,12 +2072,32 @@
         }
       }
     },
+    "Start Syncing": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start synk"
+          }
+        }
+      }
+    },
     "Start measuring": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Start måling"
+          }
+        }
+      }
+    },
+    "Start with the settings and calibration of": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start med innstillingene og kalibreringen til"
           }
         }
       }
@@ -2212,6 +2242,16 @@
         }
       }
     },
+    "The other Macs’ listening leaves this Mac, and Macs paired with a code are forgotten. Turning it on again starts over.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyttingen fra de andre Mac-ene fjernes fra denne Mac-en, og Mac-er paret med kode glemmes. Slår du den på igjen, starter du på nytt."
+          }
+        }
+      }
+    },
     "The other one is matched to it.": {
       "localizations": {
         "nb": {
@@ -2328,6 +2368,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Slå av Bluetooth?"
+          }
+        }
+      }
+    },
+    "Turn off sync?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå av synk?"
           }
         }
       }

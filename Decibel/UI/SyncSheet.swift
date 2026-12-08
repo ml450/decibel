@@ -18,6 +18,9 @@ struct SyncSheet: View {
     @FocusState private var codeFocused: Bool
     @State private var rightClicks = RightClickWatcher()
     @State private var hoveredMac: String?
+    /// Before syncing starts: the Mac to start from ("" = this one) and whose earlier listening counts.
+    @State private var startFrom: String?
+    @State private var pendingEarlier: String?
 
     var body: some View {
         ZStack {
@@ -32,9 +35,13 @@ struct SyncSheet: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 macs
+                if !model.syncSetUp && !model.syncPeers.isEmpty {
+                    Divider()
+                    startSection
+                }
                 Divider()
                 pairingSection
-                if !model.syncPeers.isEmpty {
+                if model.syncSetUp && !model.syncPeers.isEmpty {
                     Divider()
                     choices
                 }
@@ -64,7 +71,8 @@ struct SyncSheet: View {
     private var rows: [Row] {
         let linked = Set(model.linkedMacs.map(\.id))
         var out = model.syncPeers.map {
-            Row(id: $0.id, name: $0.name, detail: L("Synced %@", $0.seen.formatted(.relative(presentation: .named))),
+            Row(id: $0.id, name: $0.name,
+                detail: model.syncSetUp ? L("Synced %@", $0.seen.formatted(.relative(presentation: .named))) : L("Found"),
                 paired: linked.contains($0.id))
         }
         for mac in model.linkedMacs where !out.contains(where: { $0.id == mac.id }) {
@@ -215,6 +223,46 @@ struct SyncSheet: View {
         }
     }
 
+    // MARK: Starting
+
+    /// Which Mac everything starts from, and whose earlier listening counts; nothing is shared before Start.
+    private var startSection: some View {
+        let chosen = startFrom ?? model.syncPeers.first?.id ?? ""
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(L("Start with the settings and calibration of")).font(.caption).foregroundStyle(.secondary)
+            VStack(spacing: 2) {
+                choice(L("This Mac"), id: "", chosen: chosen)
+                ForEach(model.syncPeers) { peer in choice(peer.name, id: peer.id, chosen: chosen) }
+            }
+            row("Earlier listening") {
+                Button { listeningMenu() } label: { PillLabel(title: listeningLabel, weight: .semibold) }
+                    .buttonStyle(.plain).fixedSize()
+                    .background(frameReader($listeningFrame))
+            }
+            Button(L("Start Syncing")) {
+                withAnimation(.smooth(duration: 0.3)) {
+                    model.startSyncing(from: chosen.isEmpty ? nil : chosen, earlier: pendingEarlier)
+                }
+            }
+            .buttonStyle(.pill(.prominent, wide: true))
+        }
+    }
+
+    private func choice(_ title: String, id: String, chosen: String) -> some View {
+        Button { withAnimation(.smooth(duration: 0.2)) { startFrom = id } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: chosen == id ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15))
+                    .foregroundStyle(chosen == id ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                Text(title).font(.system(size: 13)).lineLimit(1)
+                Spacer()
+            }
+            .frame(minHeight: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: Where they differ
 
     private var choices: some View {
@@ -276,17 +324,24 @@ struct SyncSheet: View {
         PanelMenu.popUp(menu, below: settingsFrame, trailing: true)
     }
 
+    /// Before Start, the pick waits here; after, it's the shared setting.
+    private var earlierMac: String? { model.syncSetUp ? model.earlierListeningMac : pendingEarlier }
+
+    private func setEarlier(_ mac: String?) {
+        if model.syncSetUp { model.keepEarlierListening(from: mac) } else { pendingEarlier = mac }
+    }
+
     private var listeningLabel: String {
-        guard let mac = model.earlierListeningMac else { return model.syncPeers.count > 1 ? L("All Macs") : L("Both Macs") }
+        guard let mac = earlierMac else { return model.syncPeers.count > 1 ? L("All Macs") : L("Both Macs") }
         return mac == model.syncMachineID ? L("This Mac") : peerName(mac)
     }
 
     /// Listening from before now: every Mac's added up, or only one Mac's (from now on, all of it counts).
     private func listeningMenu() {
         let menu = NSMenu()
-        let current = model.earlierListeningMac
+        let current = earlierMac
         func item(_ title: String, _ mac: String?) {
-            let i = ClosureMenuItem(title) { if current != mac { model.keepEarlierListening(from: mac) } }
+            let i = ClosureMenuItem(title) { if current != mac { setEarlier(mac) } }
             i.state = current == mac ? .on : .off
             menu.addItem(i)
         }

@@ -20,6 +20,24 @@ struct SettingsPage: View {
                     toggleRow("Show level in menu bar",
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
+                    // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
+                    row("Sync with Other Macs") {
+                        HStack(spacing: 10) {
+                            if model.syncEnabled {
+                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { showSync = true } }
+                                    .transition(.opacity)
+                            }
+                            Toggle(L("Sync with Other Macs"), isOn: Binding(get: { model.syncEnabled }, set: { on in
+                                if !on && !confirmSyncOff() { return }
+                                withAnimation(.smooth(duration: 0.3)) {
+                                    model.syncEnabled = on
+                                    showSync = on   // on: what's next comes up at once
+                                }
+                            }))
+                            .labelsHidden().toggleStyle(PanelSwitchStyle())
+                        }
+                    }
+                    Divider()
                     row("Press to open") {
                         ShortcutField(combo: model.controlTwice ? model.openCombo : nil, tapped: true) { combo in
                             if let combo { model.openCombo = combo }
@@ -40,23 +58,6 @@ struct SettingsPage: View {
                     Divider()
                     // What a click on "Not playing" opens.
                     row("Music app") { MusicAppPicker() }
-                    Divider()
-                    // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
-                    row("Sync with Other Macs") {
-                        HStack(spacing: 10) {
-                            if model.syncEnabled {
-                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { showSync = true } }
-                                    .transition(.opacity)
-                            }
-                            Toggle(L("Sync with Other Macs"), isOn: Binding(get: { model.syncEnabled }, set: { on in
-                                withAnimation(.smooth(duration: 0.3)) {
-                                    model.syncEnabled = on
-                                    showSync = on   // on: what's next comes up at once
-                                }
-                            }))
-                            .labelsHidden().toggleStyle(PanelSwitchStyle())
-                        }
-                    }
                     Divider()
                     row("Listening history") {
                         OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
@@ -93,6 +94,18 @@ struct SettingsPage: View {
         }
     }
 
+
+    /// Off starts everything over (see AppModel.forgetSync), so it asks once something is syncing.
+    private func confirmSyncOff() -> Bool {
+        guard model.syncSetUp || !model.linkedMacs.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L("Turn off sync?")
+        alert.informativeText = L("The other Macs’ listening leaves this Mac, and Macs paired with a code are forgotten. Turning it on again starts over.")
+        alert.addButton(withTitle: L("Turn Off"))
+        alert.addButton(withTitle: L("Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
 
     /// Hearing's charts, Average and the dose start over. Measurements, devices and settings stay.
     private func confirmReset() {
@@ -564,7 +577,7 @@ private struct OutlineButton: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 10)
-                .frame(minWidth: 80, minHeight: 22)   // Set Up and Reset the same width, in either language
+                .frame(minHeight: 22)
                 .background {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)

@@ -1160,12 +1160,43 @@ final class AppModel {
             guard syncEnabled != oldValue else { return }
             UserDefaults.standard.set(syncEnabled, forKey: "syncEnabled")
             updateSync()
-                if !syncEnabled {
-                try? store.forgetRemoteMinutes()
-                reloadStats()
-            }
+                if !syncEnabled { forgetSync() }
         }
     }
+    /// Picked which Mac to start from since syncing was turned on; until then nothing is shared (per Mac).
+    private(set) var syncSetUp = UserDefaults.standard.bool(forKey: "syncSetUp")
+
+    /// Starts syncing: every Mac takes this one's settings and calibration (nil), or this Mac takes `mac`'s.
+    /// `earlier`: whose listening from before counts (nil = all of them added up).
+    func startSyncing(from mac: String?, earlier: String?) {
+        guard let sync else { return }
+        syncSetUp = true
+        UserDefaults.standard.set(true, forKey: "syncSetUp")
+        sync.waiting = false
+        flush()
+        if let mac { sync.adopt(from: mac) } else { sync.useThisMac() }
+        keepEarlierListening(from: earlier)
+    }
+
+    /// Turned off: as if it had never been on. This Mac's files leave iCloud (the others drop its listening),
+    /// Macs paired with a code are forgotten, and the next time starts with picking a Mac again.
+    private func forgetSync() {
+        let fm = FileManager.default
+        let me = syncMachineID
+        try? fm.removeItem(at: SyncEngine.defaultFolder.appendingPathComponent(me, isDirectory: true))
+        try? fm.removeItem(at: SyncEngine.localFolder.appendingPathComponent(me, isDirectory: true))
+        try? fm.removeItem(at: SyncEngine.inboxFolder)
+        let d = UserDefaults.standard
+        for key in [LocalLink.linkedKey, "syncSetUp", "syncSince", "syncAdoptFrom"] { d.removeObject(forKey: key) }
+        linkedMacs = []
+        syncSetUp = false
+        earlierListening = ""
+        d.set("", forKey: "syncEarlierListening")
+        try? store.forgetRemoteMinutes()
+        try? store.forgetSyncSettings()
+        applyEarlierListening()
+    }
+
     /// Bumped when settings came from another Mac, for views that read them once (the cards' order).
     private(set) var settingsRevision = 0
     @ObservationIgnored private var sync: SyncEngine?
@@ -1284,6 +1315,7 @@ final class AppModel {
         }
         link.onCodeGone = { [weak self] in self?.pairingCode = nil }
         engine.onSynced = { [weak link] in link?.push() }
+        engine.waiting = !syncSetUp
         self.link = link
         link.start()
         engine.onSettings = { [weak self] keys in self?.takeSyncedSettings(keys) }

@@ -334,6 +334,25 @@ enum SelfTest {
                 check("sync: earlier listening from one Mac or both", onlyA == 60 && onlyB == 30 && all == 90,
                       "\(onlyA), \(onlyB), \(all)")
 
+                // Just turned on, nothing picked yet: finds B, takes nothing.
+                let c = try DecibelStore(directory: root.appendingPathComponent("c"))
+                let dc = UserDefaults(suiteName: suites[0] + "c")!
+                defer { UserDefaults.standard.removePersistentDomain(forName: suites[0] + "c") }
+                dc.set("orange", forKey: "accent")
+                let ec = SyncEngine(store: c, defaults: dc, folder: shared, name: "C")
+                ec.waiting = true
+                var seenByC: [SyncPeer] = []
+                ec.onPeers = { seenByC = $0 }
+                ec.sync()
+                let cHeard = try c.summary(for: .week).seconds
+                check("sync: waiting finds the others, takes nothing",
+                      seenByC.count == 2 && dc.string(forKey: "accent") == "orange" && cHeard == 0,
+                      "\(seenByC.count) Macs, \(dc.string(forKey: "accent") ?? "none")")
+                // B turns syncing off (its folder goes): A drops B's listening.
+                try FileManager.default.removeItem(at: shared.appendingPathComponent(SyncEngine.machineID(db)))
+                ea.sync()
+                check("sync: a Mac turned off leaves", try a.summary(for: .week).seconds == 60, "")
+
                 // Pairing with a code over the network (here, this Mac to itself), then files go across.
                 let la = LocalLink(machine: "mac-a", name: "A", outbox: root.appendingPathComponent("outA"),
                                    inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false)

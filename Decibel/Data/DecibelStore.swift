@@ -478,6 +478,16 @@ extension DecibelStore {
     /// Syncing turned off: only this Mac's own listening is left.
     func forgetRemoteMinutes() throws { try db.run("DELETE FROM remote_minutes") }
 
+    /// The other Macs whose listening is here.
+    func remoteMachines() throws -> [String] {
+        var out: [String] = []
+        try db.query("SELECT DISTINCT machine FROM remote_minutes", []) { out.append($0.string(0)) }
+        return out
+    }
+
+    /// Syncing turned off: what was last seen of each setting is forgotten, so turning it on again starts over.
+    func forgetSyncSettings() throws { try db.run("DELETE FROM sync_settings") }
+
     /// A paired Mac forgotten: its listening goes.
     func forgetRemoteMinutes(machine: String) throws {
         try db.run("DELETE FROM remote_minutes WHERE machine = ?", [.text(machine)])

@@ -99,6 +99,9 @@ final class SyncEngine {
     let extraFolders: [URL]
     /// After each round: this Mac's files are up to date.
     var onSynced: (() -> Void)?
+    /// Just turned on, the user not having picked which Mac to start from: only finds the others (their
+    /// names), takes nothing and shows nothing of this Mac yet.
+    var waiting = false
     /// This Mac's own files.
     var ownFolder: URL { own }
     let machine: String
@@ -145,6 +148,10 @@ final class SyncEngine {
     /// Read the other Macs, then write this one if anything changed.
     func sync() {
         do {
+            if waiting {
+                try readOthers()
+                return
+            }
             try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
             try readOthers()
             try writeOwn()
@@ -160,6 +167,10 @@ final class SyncEngine {
 
     /// Every Mac takes this one's settings, devices and calibration (from then on, the newest change wins).
     func useThisMac() {
+        // What's set here now, recorded first (just after turning on, nothing is yet), then made newest.
+        var values: [String: String] = [:]
+        for key in syncedKeys() { values[key] = currentValue(key) }
+        try? store.recordLocalSettings(values)
         try? store.claimAll()
         writtenRevision = -1
         sync()
@@ -227,9 +238,10 @@ final class SyncEngine {
 
     private func readOthers() throws {
         let fm = FileManager.default
-        let macs = ([folder] + extraFolders).flatMap {
-            (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        let listed = ([folder] + extraFolders).map {
+            try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.isDirectoryKey])
         }
+        let macs = listed.flatMap { $0 ?? [] }
         var changedKeys: [String] = []
         var dataChanged = false
         for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
@@ -244,6 +256,13 @@ final class SyncEngine {
                 }
                 let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
                 guard let modified, seen[file.path] != modified, let data = try? Data(contentsOf: file) else { continue }
+                if waiting {
+                    // Only who's there; everything is read for real once syncing starts.
+                    if name == "state.json", let state = try? JSONDecoder().decode(SyncState.self, from: data) {
+                        peerNames[state.machine] = state.name
+                    }
+                    continue
+                }
                 if name == "state.json", let state = try? JSONDecoder().decode(SyncState.self, from: data) {
                     let (keys, changed) = try take(state)
                     changedKeys += keys
@@ -265,6 +284,17 @@ final class SyncEngine {
             let taken = try store.syncSettings()
             for key in changedKeys {
                 try store.setSyncSetting(key, SyncValue(value: currentValue(key), changed: taken[key]?.changed ?? 0))
+            }
+        }
+        // A Mac whose folder is gone turned syncing off (or was forgotten): its listening goes too. Only when
+        // every folder could be listed, so a moment without iCloud Drive doesn't count.
+        if !waiting, !listed.contains(where: { $0 == nil }) {
+            let present = Set(macs.filter(\.hasDirectoryPath).map(\.lastPathComponent))
+            for id in try store.remoteMachines() where !present.contains(id) {
+                try store.forgetRemoteMinutes(machine: id)
+                seen = seen.filter { !$0.key.contains("/\(id)/") }
+                peerNames[id] = nil
+                dataChanged = true
             }
         }
         if dataChanged { onData?() }
