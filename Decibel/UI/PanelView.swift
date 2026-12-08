@@ -1037,7 +1037,6 @@ private struct DevicesCard: View {
 /// bottom.
 private struct ScanButton: View {
     @Environment(AppModel.self) private var model
-    @State private var hovered = false
 
     var body: some View {
         Button { model.scanBluetooth() } label: {
@@ -1045,13 +1044,10 @@ private struct ScanButton: View {
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .semibold))
                 .symbolEffect(.pulse, isActive: model.bluetoothScanning)
-                .foregroundStyle(model.bluetoothScanning || hovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 22, height: 14)   // no taller than the heading beside it
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovered)
+        .buttonStyle(IconButton(active: model.bluetoothScanning))
         .accessibilityLabel(model.bluetoothScanning ? L("Stop looking") : L("Look for devices"))
     }
 }
@@ -1095,7 +1091,6 @@ private struct FooterBar: View {
 /// click (or holding the pin key, Control unless changed in Settings) switches.
 private struct PinButton: View {
     @Environment(AppModel.self) private var model
-    @State private var hovering = false
 
     var body: some View {
         let pinned = model.panelPinned
@@ -1104,15 +1099,12 @@ private struct PinButton: View {
         } label: {
             Image(systemName: pinned ? "pin.fill" : "pin")
                 .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(pinned ? AnyShapeStyle(Theme.accent) : hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .rotationEffect(.degrees(45))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .buttonStyle(IconButton(active: pinned))
         .accessibilityLabel(pinned ? L("Unpin") : L("Keep open"))
     }
 }
@@ -1121,7 +1113,6 @@ private struct PinButton: View {
 /// clicked before Settings slides in.
 private struct SettingsGear: View {
     @Environment(AppModel.self) private var model
-    @State private var hovering = false
     @State private var turn: Double = 0
 
     var body: some View {
@@ -1133,17 +1124,14 @@ private struct SettingsGear: View {
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
         } label: {
-            // Grey gear with a white one fading in over it: opacity animates smoothly, a colour swap doesn't.
-            ZStack {
-                FooterIcon(symbol: "gearshape", color: .secondary, size: 16)
-                FooterIcon(symbol: "gearshape", color: .primary, size: 16)
-                    .opacity(hovering ? 1 : 0)
-            }
-            .rotationEffect(.degrees(turn))
-            .contentShape(Rectangle())
+            Image(systemName: "gearshape")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 22, height: 22)
+                .rotationEffect(.degrees(turn))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { inside in withAnimation(.easeInOut(duration: 0.2)) { hovering = inside } }
+        // Like every icon: grey, white under the pointer, the accent pressed (and while Settings is open).
+        .buttonStyle(IconButton(active: model.page == .settings))
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityLabel("Settings")
     }

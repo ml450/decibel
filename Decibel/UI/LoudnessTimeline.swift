@@ -316,20 +316,16 @@ private struct ZoomButton: View {
     let symbol: String
     let enabled: Bool
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(hovering && enabled ? Color.primary : .secondary)
-                .opacity(enabled ? 1 : 0.35)
                 .frame(width: 22, height: 16)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButton())
+        .opacity(enabled ? 1 : 0.35)
         .disabled(!enabled)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }

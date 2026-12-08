@@ -4,7 +4,6 @@ import SwiftUI
 /// Top left in the Loudness card: opens the history. Placed like the ? on the other side.
 struct HistoryButton: View {
     @Environment(AppModel.self) private var model
-    @State private var hovered = false
 
     var body: some View {
         Button {
@@ -12,13 +11,10 @@ struct HistoryButton: View {
             model.page = .loudnessHistory
         } label: {
             Image(systemName: "clock.arrow.circlepath").font(.system(size: 15))
-                .foregroundStyle(hovered ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 24, height: 24)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovered)
+        .buttonStyle(IconButton())
         .accessibilityLabel("History")
         .padding(.top, 9)
         .padding(.leading, 9)

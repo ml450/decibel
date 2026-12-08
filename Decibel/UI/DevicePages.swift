@@ -261,18 +261,23 @@ struct DeviceEditPage: View {
 /// A bare symbol: grey, brighter under the pointer, dimmer while pressed.
 /// A bare symbol, grey until hovered (the reset arrows).
 struct IconButton: ButtonStyle {
+    /// Showing something (an open bubble, the page it leads to): coloured like a press.
+    var active = false
+
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonBody(configuration: configuration)
+        IconButtonBody(configuration: configuration, active: active)
     }
 
+    /// Every icon the same way: grey, white under the pointer, the accent while pressed (or active).
     private struct IconButtonBody: View {
         let configuration: Configuration
+        let active: Bool
         @State private var hovering = false
 
         var body: some View {
             configuration.label
-                .foregroundStyle(hovering ? Color.primary : Color.secondary)
-                .opacity(configuration.isPressed ? 0.6 : 1)
+                .foregroundStyle(configuration.isPressed || active ? Theme.accent : hovering ? Color.primary : Color.secondary)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed || active)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.12), value: hovering)
@@ -758,11 +763,10 @@ struct HelpButton: View {
     var body: some View {
         Button { open.toggle() } label: {
             Image(systemName: "questionmark.circle").font(.system(size: 17))
-                .foregroundStyle(buttonHovered || open ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                 .frame(width: 24, height: 24)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButton(active: open))
         .onHover { buttonHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: buttonHovered)
         .accessibilityLabel(L(label))
