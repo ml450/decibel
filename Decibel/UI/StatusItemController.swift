@@ -52,6 +52,7 @@ final class StatusItemController {
 
         lufsLabel.alphaValue = 0
         lufsLabel.alignment = .right
+        lufsLabel.lineBreakMode = .byClipping
         lufsLabel.autoresizingMask = [.minXMargin]
         button.addSubview(lufsLabel)
     }
@@ -101,7 +102,7 @@ final class StatusItemController {
         return ceil(max(two, label.intrinsicContentSize.width))
     }
 
-    private var expandedLength: CGFloat { iconWidth + numberWidth + 2 + (lufsShown ? lufsWidth + lufsGap : 0) }
+    private var expandedLength: CGFloat { iconWidth + numberWidth + 2 + (lufsShown ? lufsWidth + 2 + lufsGap : 0) }
 
     /// Room for "−88.8" at least, so the box doesn't twitch as the value changes.
     private var lufsWidth: CGFloat {
@@ -149,8 +150,9 @@ final class StatusItemController {
         let width = ceil(size.width) + 2
         label.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - width + offset),
                              y: snap((button.bounds.height - size.height) / 2), width: width, height: size.height)
+        // A fixed box as wide as "−88.8", right-aligned, so the last digit is never clipped as values change.
         let lufsSize = lufsLabel.intrinsicContentSize
-        let lufsW = ceil(lufsSize.width) + 2
+        let lufsW = lufsWidth + 4
         lufsLabel.frame = NSRect(x: snap(button.bounds.width - iconWidth + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
                                  y: snap((button.bounds.height - lufsSize.height) / 2), width: lufsW, height: lufsSize.height)
     }
