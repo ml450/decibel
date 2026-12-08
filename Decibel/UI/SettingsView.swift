@@ -53,7 +53,6 @@ struct SettingsPage: View {
                             })
                         actionButton("Uninstall", destructive: true) { Uninstaller.confirmAndUninstall(model: model) }
                     }
-                    .environment(\.outlinedPills, true)
                 }
             }
             .padding(12)
