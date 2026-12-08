@@ -61,7 +61,9 @@ struct LiveLevel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Format.db(spl))
                         .font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor) : Theme.levelColor(spl))
+                        // Nothing playing: a grey 0, like the dB beside it.
+                        .foregroundStyle(nervous ? Color(nsColor: .tertiaryLabelColor)
+                                         : model.liveSPL == nil ? Color.secondary : Theme.levelColor(spl))
                         .contentTransition(.numericText())
                         .animation(.easeOut(duration: 0.2), value: nervous)
                     Text("dB").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
