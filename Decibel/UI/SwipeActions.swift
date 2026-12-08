@@ -7,6 +7,8 @@ struct SwipeButton {
     let symbol: String
     /// nil: just the icon, no box behind it.
     let color: Color?
+    /// A lone icon's colour once letting go would keep it open (grey until then); nil = grey throughout.
+    var tint: Color? = nil
     /// The row goes with it (deleted, or hidden from view): it slides all the way off before `perform`.
     var slidesAway = false
     let perform: () -> Void
@@ -69,7 +71,7 @@ struct Swipeable<ID: Hashable>: ViewModifier {
     }
 
     private func button(_ b: SwipeButton, width: CGFloat) -> some View {
-        SwipeActionButton(title: b.title, symbol: b.symbol, color: b.color, width: width,
+        SwipeActionButton(title: b.title, symbol: b.symbol, color: b.color, tint: b.tint, width: width,
                           armed: width > Self.reveal / 2, interactive: !swiping) { run(b) }
             .padding(.horizontal, bleed)
     }
@@ -176,6 +178,7 @@ private struct SwipeActionButton: View {
     let title: String
     let symbol: String
     let color: Color?
+    let tint: Color?
     let width: CGFloat
     let armed: Bool
     let interactive: Bool
@@ -197,7 +200,8 @@ private struct SwipeActionButton: View {
                 }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
                     // A lone icon stays grey (white only under the pointer); on a coloured box it's white.
-                    .foregroundStyle(color == nil ? (lit ? Color.primary : .secondary) : armed ? .white : .secondary)
+                    .foregroundStyle(color != nil ? (armed ? .white : .secondary)
+                                     : armed && tint != nil ? tint! : lit ? Color.primary : .secondary)
                     // Grows in with the swipe rather than popping in at a set width.
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     .fixedSize()

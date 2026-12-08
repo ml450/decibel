@@ -187,7 +187,7 @@ private struct HistoryRow: View {
                                      color: nil, slidesAway: !entry.hidden && !showsHidden) {
                     model.setLoudnessEntryHidden(entry, !entry.hidden)
                 },
-                trailing: SwipeButton(title: L("Delete"), symbol: "trash.fill", color: .red, slidesAway: true) {
+                trailing: SwipeButton(title: L("Delete"), symbol: "trash.fill", color: nil, tint: .red, slidesAway: true) {
                     model.deleteLoudnessEntry(entry)
                 },
                 enabled: !isRenaming, bleed: 6, snapshotOpen: snapshotOpen))
