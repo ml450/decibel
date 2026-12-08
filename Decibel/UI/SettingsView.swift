@@ -114,11 +114,10 @@ private struct SafeColorRow: View {
                         withAnimation(.smooth(duration: 0.25)) { appearance.safeHue = nil }
                     } label: {
                         Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
                             .frame(width: 22, height: 22)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IconButton())
                     .accessibilityLabel("Reset to green")
                     .transition(.opacity)
                 }
@@ -190,6 +189,24 @@ private struct AccentPicker: View {
                 ColorWheel(hue: $appearance.customHue, saturation: $appearance.customSaturation)
                     .frame(width: 132, height: 132)
                     .frame(maxWidth: .infinity)
+                    // Top right, like the target's reset in Loudness: back to the standard blue (and the wheel
+                    // back to where it starts, for next time).
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            withAnimation(.smooth(duration: 0.25)) {
+                                appearance.accent = .blue
+                                appearance.customHue = Appearance.defaultCustomHue
+                                appearance.customSaturation = Appearance.defaultCustomSaturation
+                            }
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold))
+                                .frame(width: 22, height: 22)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(IconButton())
+                        .accessibilityLabel("Reset accent color")
+                        .padding(.trailing, -4)
+                    }
                     .padding(.top, 4)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }

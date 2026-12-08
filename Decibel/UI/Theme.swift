@@ -61,12 +61,15 @@ final class Appearance {
 
     /// The colour-wheel pick for `.custom`: hue around the wheel, saturation outwards; brightness stays high
     /// so the accent always reads well on the dark glass.
-    var customHue: Double = UserDefaults.standard.object(forKey: "customHue") as? Double ?? 0.92 {
+    var customHue: Double = UserDefaults.standard.object(forKey: "customHue") as? Double ?? Appearance.defaultCustomHue {
         didSet { if persists { UserDefaults.standard.set(customHue, forKey: "customHue") }; onChange?() }
     }
-    var customSaturation: Double = UserDefaults.standard.object(forKey: "customSaturation") as? Double ?? 0.65 {
+    var customSaturation: Double = UserDefaults.standard.object(forKey: "customSaturation") as? Double ?? Appearance.defaultCustomSaturation {
         didSet { if persists { UserDefaults.standard.set(customSaturation, forKey: "customSaturation") }; onChange?() }
     }
+
+    static let defaultCustomHue = 0.92
+    static let defaultCustomSaturation = 0.65
 
     var customColor: Color { Color(hue: customHue, saturation: customSaturation, brightness: 0.96) }
 

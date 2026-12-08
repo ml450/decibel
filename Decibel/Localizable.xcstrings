@@ -1492,6 +1492,16 @@
         }
       }
     },
+    "Reset accent color": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilbakestill aksentfarge"
+          }
+        }
+      }
+    },
     "Reset offset": {
       "localizations": {
         "nb": {
