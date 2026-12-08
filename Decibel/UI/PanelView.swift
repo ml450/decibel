@@ -848,7 +848,7 @@ private struct DevicesCard: View {
                         color: nil, slidesAway: !p.hidden && !showHidden) {
                             model.setHidden(p.uid, !p.hidden)
                         },
-                    trailing: inUse(p) ? nil : SwipeButton(title: L("Remove"), symbol: "trash.fill", color: nil, tint: .red) {
+                    trailing: inUse(p) ? nil : SwipeButton(title: L("Remove"), symbol: "trash.fill", color: nil) {
                         confirmRemove(p)
                     },
                     bleed: 9,

@@ -200,8 +200,7 @@ private struct SwipeActionButton: View {
                 }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
                     // A lone icon stays grey (white only under the pointer); on a coloured box it's white.
-                    .foregroundStyle(color != nil ? (armed ? .white : .secondary)
-                                     : armed && tint != nil ? tint! : lit ? Color.primary : .secondary)
+                    .foregroundStyle(color != nil ? (armed ? .white : .secondary) : .secondary)   // a lone icon: grey, as card headings
                     // Grows in with the swipe rather than popping in at a set width.
                     .scaleEffect((0.5 + 0.5 * appear) * (lit ? 1.1 : 1))
                     .fixedSize()
