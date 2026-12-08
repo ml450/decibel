@@ -14,7 +14,7 @@ final class StatusItemController {
     /// so anchoring the panel here keeps it still while the number comes and goes.
     var earRect: NSRect {
         guard let button = item.button else { return .zero }
-        return NSRect(x: button.bounds.width - iconWidth, y: 0, width: iconWidth, height: button.bounds.height)
+        return NSRect(x: icon.frame.minX, y: 0, width: iconWidth, height: button.bounds.height)
     }
 
     private let icon = PassthroughImageView()
@@ -42,13 +42,13 @@ final class StatusItemController {
         icon.image?.isTemplate = true
         icon.imageScaling = .scaleNone
         icon.frame = NSRect(x: button.bounds.width - iconWidth, y: 0, width: iconWidth, height: button.bounds.height)
-        icon.autoresizingMask = [.height, .minXMargin]   // pinned to the right edge
+        icon.autoresizingMask = [.height]   // placed by hand: at the right edge, held still on screen while resizing
         button.addSubview(icon)
 
         label.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         label.alphaValue = 0
         label.alignment = .right                            // the number always hugs the ear
-        label.autoresizingMask = [.minXMargin]              // stays next to the ear as the item widens
+        label.autoresizingMask = []   // laid out against the ear by hand
         button.addSubview(label)
 
         // The button takes a new width a moment after the item does: re-anchor the panel (and the
@@ -58,7 +58,7 @@ final class StatusItemController {
                                                                object: button, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if self.tween == nil { self.layoutLabel(offset: self.slide * (1 - self.revealed)) }
+                self.placeEar()
                 self.onResize?()
             }
         }
@@ -66,7 +66,7 @@ final class StatusItemController {
         lufsLabel.alphaValue = 0
         lufsLabel.alignment = .right
         lufsLabel.lineBreakMode = .byClipping
-        lufsLabel.autoresizingMask = [.minXMargin]
+        lufsLabel.autoresizingMask = []
         button.addSubview(lufsLabel)
     }
 
@@ -156,19 +156,64 @@ final class StatusItemController {
     /// read as stutter).
     private func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
 
+    // MARK: Keeping the ear still
+
+    /// Where on screen the ear's right edge must stay while the menu bar catches up with a new width.
+    /// A wider item first grows to the right and is only then moved left by the menu bar, so an ear simply
+    /// pinned to the item's right edge would hop right and back.
+    private var earAnchor: CGFloat?
+    private var anchorRelease: DispatchWorkItem?
+    private var windowObservers: [NSObjectProtocol] = []
+
+    private func holdEar() {
+        guard let button = item.button, let window = button.window else { return }
+        if earAnchor == nil {
+            earAnchor = window.convertToScreen(button.convert(icon.frame, to: nil)).maxX
+        }
+        if windowObservers.isEmpty {
+            for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+                windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window,
+                                                                              queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.placeEar() }
+                })
+            }
+        }
+        anchorRelease?.cancel()
+        let release = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.earAnchor = nil
+                self?.placeEar()
+            }
+        }
+        anchorRelease = release
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: release)
+    }
+
+    /// The ear at the item's right edge, or, while a resize settles, wherever keeps it still on screen.
+    private func placeEar() {
+        guard let button = item.button else { return }
+        var x = button.bounds.width - iconWidth
+        if let earAnchor, let window = button.window {
+            let buttonOnScreen = window.convertToScreen(button.convert(button.bounds, to: nil))
+            x = earAnchor - iconWidth - buttonOnScreen.minX
+        }
+        icon.frame = NSRect(x: snap(x), y: 0, width: iconWidth, height: button.bounds.height)
+        if tween == nil { layoutLabel(offset: slide * (1 - revealed)) }
+    }
+
     /// Right-aligned against the ear; `offset` > 0 tucks it towards (behind) the ear.
     private func layoutLabel(offset: CGFloat) {
         guard let button = item.button else { return }
-        // The button's width: the labels follow it as it resizes (they're pinned to its right edge).
-        let width = button.bounds.width
+        // Against the ear, wherever it is held.
+        let earX = icon.frame.minX
         let size = label.intrinsicContentSize
         let labelWidth = ceil(size.width) + 2
-        label.frame = NSRect(x: snap(width - iconWidth + 2 - labelWidth + offset),
+        label.frame = NSRect(x: snap(earX + 2 - labelWidth + offset),
                              y: snap((button.bounds.height - size.height) / 2), width: labelWidth, height: size.height)
         // A fixed box as wide as "−88.8", right-aligned, so the last digit is never clipped as values change.
         let lufsSize = lufsLabel.intrinsicContentSize
         let lufsW = lufsWidth + 4
-        lufsLabel.frame = NSRect(x: snap(width - iconWidth + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
+        lufsLabel.frame = NSRect(x: snap(earX + 2 - numberWidth - 2 - lufsGap - lufsW + offset),
                                  y: snap((button.bounds.height - lufsSize.height) / 2), width: lufsW, height: lufsSize.height)
     }
 
@@ -216,6 +261,7 @@ final class StatusItemController {
         // once and the number glides into the room; shrinking, it keeps its width until the number is gone.
         let length = snap(tw.length.1 > tw.length.0 ? tw.length.1 : (t >= 1 ? tw.length.1 : tw.length.0))
         if abs(length - item.length) > 0.01 {
+            holdEar()
             item.length = length
             onResize?()
         }
