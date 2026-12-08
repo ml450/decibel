@@ -567,11 +567,13 @@ private struct TargetValue: View {
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
-            // An accent outline, no fill; under the pointer a faint accent wash.
+            // A light grey outline, no fill (a touch brighter under the pointer); the accent while dragging.
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Theme.accent.opacity(active && !locked ? 0.12 : 0))
-                    .strokeBorder(Theme.accent, lineWidth: 1.5)
+                    .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
+                                  : AnyShapeStyle(Color.primary.opacity(hovering && !locked ? 0.4 : 0.25)),
+                                  lineWidth: 1.5)
+                    .animation(.easeOut(duration: 0.15), value: dragged != nil)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onHover { inside in
