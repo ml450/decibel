@@ -109,6 +109,14 @@ struct LoudnessTab: View {
     @Namespace private var controls
     /// A file is being dragged over the card.
     @State private var dropTargeted = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("dropping")
+    /// The graph fills the card (the fullscreen button by it), with everything else out of the way.
+    @State private var fullGraph = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("fullgraph")
+    /// How tall the card is with everything in it, so the graph can take all of that.
+    @State private var cardHeight: CGFloat = 420
+
+    private func toggleFullGraph() {
+        withAnimation(.smooth(duration: 0.35)) { fullGraph.toggle() }
+    }
 
     var body: some View {
         let r = model.loudness
@@ -117,6 +125,12 @@ struct LoudnessTab: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Card {
+              if fullGraph, let curve = r?.curve, curve.values.count >= 2 {
+                // The graph on its own, as tall as the card was.
+                LoudnessTimeline(curve: curve, target: goal, height: max(120, cardHeight - 64), showsTimes: true,
+                                 expanded: true) { toggleFullGraph() }
+                    .transition(.opacity)
+              } else {
                 // The top row is the ?'s (top right); top left is kept for a history button.
                 Spacer(minLength: 8)
                 Group {
@@ -226,7 +240,9 @@ struct LoudnessTab: View {
                             .padding(.top, 14)
                             // Where it got loud: the whole measurement so far, the loudest moment marked.
                             if let curve = r?.curve, curve.values.count >= 2 {
-                                LoudnessTimeline(curve: curve, target: goal, height: 34)
+                                LoudnessTimeline(curve: curve, target: goal, height: 34, expanded: false) {
+                                    toggleFullGraph()
+                                }
                                     .padding(.top, 18)
                                     .transition(.opacity)
                             }
@@ -251,12 +267,17 @@ struct LoudnessTab: View {
                     stat("Range (LU)", r?.range, unit: "LU")
                     stat("True Peak", r?.truePeak, unit: "dBTP", warn: (r?.truePeak ?? -100) > -1)
                 }
+              }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !fullGraph { cardHeight = $0 } }
             // The same corner spot as Calibrate's ?.
             .overlay(alignment: .topTrailing) {
                 HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
+                    .opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
-            .overlay(alignment: .topLeading) { HistoryButton() }
+            .overlay(alignment: .topLeading) {
+                HistoryButton().opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
+            }
             // Drop an audio or video file anywhere on the card to measure all of it at once.
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

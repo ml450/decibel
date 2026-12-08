@@ -632,6 +632,16 @@
         }
       }
     },
+    "Exit Full Screen": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avslutt fullskjerm"
+          }
+        }
+      }
+    },
     "External speakers": {
       "localizations": {
         "nb": {
@@ -648,6 +658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fil"
+          }
+        }
+      }
+    },
+    "Full Screen": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fullskjerm"
           }
         }
       }

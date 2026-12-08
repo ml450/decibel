@@ -8,6 +8,10 @@ struct LoudnessTimeline: View {
     var height: CGFloat = 44
     /// Time labels under it (start, end), for the larger one on a measurement's page.
     var showsTimes = false
+    /// With a fullscreen button at the left of the zoom buttons: whether it's the full one now, and what
+    /// the button does.
+    var expanded: Bool? = nil
+    var onExpand: (() -> Void)? = nil
 
     @State private var hoverX: CGFloat?
     /// Zoomed in this many times (both ways), looking at the part starting at `x0`/`y0` (fractions of the
@@ -26,6 +30,10 @@ struct LoudnessTimeline: View {
         let view = Viewport(zoom: zoom, x0: x0, y0: y0)
         VStack(spacing: 4) {
             HStack(spacing: 2) {
+                if let expanded, let onExpand {
+                    zoomButton(expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                               label: expanded ? "Exit Full Screen" : "Full Screen", enabled: true, action: onExpand)
+                }
                 Spacer()
                 zoomButton("minus.magnifyingglass", label: "Zoom Out", enabled: zoom > 1) { zoom(by: 0.5) }
                 zoomButton("plus.magnifyingglass", label: "Zoom In", enabled: zoom < Self.maxZoom) { zoom(by: 2) }
