@@ -224,7 +224,7 @@ struct LoudnessEntry: Equatable, Identifiable {
     var seconds: Double
     var target: Double
     var hidden = false
-    /// Saved from 4.3 on; older ones have none.
+    /// Saved from 5.0 on; older ones have none.
     var curve: LoudnessCurve? = nil
 }
 

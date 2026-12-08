@@ -279,7 +279,7 @@ private struct HistoryRow: View {
     }
 }
 
-/// One saved measurement: its numbers and, for ones saved from 4.3 on, its loudness over time.
+/// One saved measurement: its numbers and, for ones saved from 5.0 on, its loudness over time.
 struct LoudnessEntryPage: View {
     let entry: LoudnessEntry
 
