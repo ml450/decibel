@@ -21,7 +21,7 @@ final class LocalLink {
     static let service = "_decibel-sync._tcp"
     static let linkedKey = "syncLinkedMacs"
     /// Decibel's relay (relay/worker.js), for Macs on different networks. Set once it's deployed.
-    nonisolated static let relayURL: URL? = nil
+    nonisolated static let relayURL: URL? = URL(string: "https://decibel-relay.decibel-relay.workers.dev")
 
     nonisolated static func defaultRelay() -> RelayBoxes? {
         let url = UserDefaults.standard.string(forKey: "syncRelayURL").flatMap(URL.init(string:)) ?? relayURL

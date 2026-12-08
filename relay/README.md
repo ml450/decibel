@@ -13,7 +13,7 @@ npx wrangler d1 create decibel-relay     # put the database_id it prints into wr
 npx wrangler deploy
 ```
 
-Then set `LocalLink.relayURL` in `Decibel/Data/LocalLink.swift` to the URL `deploy` prints.
+Decibel uses https://decibel-relay.decibel-relay.workers.dev. For another one, set `LocalLink.relayURL` in `Decibel/Data/LocalLink.swift` to the URL `deploy` prints.
 
 ## Try it locally
 
