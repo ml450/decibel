@@ -164,13 +164,12 @@ struct LoudnessTab: View {
                                 if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
                             }
                             .accessibilityLabel("Start measuring")
-                            // What it'll be measured against, right under the button: drag it to change.
-                            ZStack {
-                                TargetValue().fixedSize().opacity(dropTargeted ? 0 : 1)
-                                Text("Drop to measure").font(.system(size: 15, weight: .semibold))
-                                    .opacity(dropTargeted ? 1 : 0)
-                            }
-                            .padding(.top, 8)   // breathing room under the big button
+                            // What to do, under the button (the target it's measured against is at the top).
+                            Text(dropTargeted ? "Drop to measure" : "Play, or drop a file")
+                                .font(.system(size: 13, weight: dropTargeted ? .semibold : .regular))
+                                .foregroundStyle(dropTargeted ? .primary : .secondary)
+                                .contentTransition(.opacity)
+                                .padding(.top, 4)
                             if let notice = model.loudnessNotice {
                                 Text(notice).font(.caption).foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center).frame(maxWidth: 240)
@@ -278,6 +277,14 @@ struct LoudnessTab: View {
             .overlay(alignment: .topLeading) {
                 HistoryButton().opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
+            // Before a measurement, the target sits in the top row, between History and ?: drag it to change.
+            .overlay(alignment: .top) {
+                if r == nil, model.fileProgress == nil {
+                    TargetValue(compact: true).fixedSize()
+                        .padding(.top, 8)
+                        .transition(.opacity)
+                }
+            }
             // Drop an audio or video file anywhere on the card to measure all of it at once.
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -311,7 +318,7 @@ struct LoudnessTab: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    static let help = "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Play your video or song from start to end and see if it lands on the target."
+    static let help = "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Press play and play your video or song from start to end, or drop an audio or video file on the card to measure all of it at once, and see if it lands on the target. Drag the target up or down to change it."
 
     private func verdict(_ r: LoudnessReading?, _ target: LoudnessTarget, _ goal: Double) -> String {
         guard let r else { return "" }
@@ -573,31 +580,33 @@ private struct TargetValue: View {
     /// A drag that started while locked: refused once, not every step.
     @State private var refusedDrag = false
 
-    private static let font = Font.system(size: 15, weight: .semibold)
+    /// Smaller, for the top row of the start card (between History and ?).
+    var compact = false
+    private var size: CGFloat { compact ? 13 : 15 }
     private var locked: Bool { model.loudness != nil }
 
     var body: some View {
         HStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(Self.font)
+                Text(LoudnessTarget.format(dragged ?? model.targetLUFS)).font(.system(size: size, weight: .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(refusal.greyed ? .secondary : .primary)
-                Text("LUFS").font(.system(size: 15)).foregroundStyle(.secondary)
+                Text("LUFS").font(.system(size: size)).foregroundStyle(.secondary)
             }
             .modifier(Shake(amount: refusal.shakes))
             .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: LoudnessBox.height)
+            .padding(.horizontal, compact ? 10 : 14)
+            .frame(maxWidth: .infinity, minHeight: compact ? 26 : LoudnessBox.height)
             // A light grey outline, no fill (a touch brighter under the pointer); the accent while dragging.
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous)
                     .strokeBorder(dragged != nil ? AnyShapeStyle(Theme.accent)
                                   : AnyShapeStyle(Color.primary.opacity(hovering && !locked ? 0.4 : 0.25)),
                                   lineWidth: 1.5)
                     .animation(.easeOut(duration: 0.15), value: dragged != nil)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: compact ? 8 : 10, style: .continuous))
             .onHover { inside in
                 hovering = inside
                 setCursor((inside && !locked) || dragged != nil)

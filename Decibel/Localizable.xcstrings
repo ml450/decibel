@@ -822,12 +822,12 @@
         }
       }
     },
-    "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Play your video or song from start to end and see if it lands on the target.": {
+    "LUFS is how loud something sounds, measured the way YouTube, Spotify and TV do. Press play and play your video or song from start to end, or drop an audio or video file on the card to measure all of it at once, and see if it lands on the target. Drag the target up or down to change it.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "LUFS er hvor høyt noe oppleves, målt slik YouTube, Spotify og TV gjør det. Spill av videoen eller låten fra start til slutt, og se om den treffer målet."
+            "value": "LUFS er hvor høyt noe oppleves, målt slik YouTube, Spotify og TV gjør det. Trykk play og spill av videoen eller sangen fra start til slutt, eller slipp en lyd- eller videofil på kortet for å måle hele på én gang, og se om den treffer målet. Dra målet opp eller ned for å endre det."
           }
         }
       }
@@ -1288,6 +1288,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rosa"
+          }
+        }
+      }
+    },
+    "Play, or drop a file": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk play, eller slipp en fil"
           }
         }
       }
