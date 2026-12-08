@@ -3,6 +3,7 @@ import CoreGraphics
 import Observation
 import ScreenCaptureKit
 import ServiceManagement
+import SwiftUI
 import UserNotifications
 import os
 
@@ -144,6 +145,12 @@ final class AppModel {
     var loudnessIsSaved: Bool { savedLoudness != nil && savedLoudness == loudness }
     var canSaveLoudness: Bool { loudness?.integrated != nil && !loudnessIsSaved }
 
+    /// The file the measurement on screen came from (dropped on the card), instead of live sound.
+    private(set) var loudnessFile: String?
+    /// While a dropped file is being measured: its name and how far along (0…1).
+    private(set) var fileProgress: (name: String, done: Double)?
+    @ObservationIgnored private var fileTask: Task<Void, Never>?
+
     /// A short note in the loudness card, e.g. why the measurement paused. Cleared on resume or reset.
     var loudnessNotice: String?
     var targetLUFS: Double { loudnessTarget.lufs }
@@ -158,6 +165,7 @@ final class AppModel {
             capture.loudness.pause()
             appLoudness.pause()
             loudness = nil
+            loudnessFile = nil
         }
     }
     /// Apps registered with Core Audio right now, for the source menu.
@@ -619,6 +627,7 @@ final class AppModel {
             loudnessStarted = Date()
             loudnessTitle = nil
             savedLoudness = nil
+            loudnessFile = nil
         }
         noteLoudnessTitle()
         loudnessRunning = true
@@ -644,13 +653,58 @@ final class AppModel {
     func resetLoudness() {
         loudnessNotice = nil
         if loudnessRunning { stopLoudness() }   // not saved: Reset throws the measurement away
+        fileTask?.cancel()
+        fileProgress = nil
+        loudnessFile = nil
         activeLoudness.reset()
         loudness = nil
     }
 
+    /// Measures a dropped file all at once; its result replaces what's on screen (live measuring stops).
+    func measureFile(_ url: URL) {
+        guard FileLoudness.accepts(url) else {
+            loudnessNotice = L("Decibel measures audio and video files.")
+            return
+        }
+        if loudnessRunning { stopLoudness() }
+        fileTask?.cancel()
+        activeLoudness.reset()
+        let name = url.deletingPathExtension().lastPathComponent
+        loudness = nil
+        loudnessNotice = nil
+        loudnessFile = name
+        fileProgress = (name, 0)
+        log.info("Loudness: measuring a file")
+        fileTask = Task { [weak self] in
+            do {
+                let reading = try await FileLoudness.measure(url) { done in
+                    Task { @MainActor [weak self] in
+                        if self?.fileProgress?.name == name { self?.fileProgress = (name, done) }
+                    }
+                }
+                guard let self, !Task.isCancelled else { return }
+                withAnimation(.smooth(duration: 0.35)) {
+                    self.fileProgress = nil
+                    self.loudness = reading
+                    self.loudnessEntryID = nil
+                    self.loudnessStarted = Date()
+                    self.loudnessTitle = name
+                    self.savedLoudness = nil
+                }
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                withAnimation(.smooth(duration: 0.25)) {
+                    self.fileProgress = nil
+                    self.loudnessFile = nil
+                    self.loudnessNotice = error.localizedDescription
+                }
+            }
+        }
+    }
+
     /// The first song seen playing during the measurement names it.
     func noteLoudnessTitle() {
-        guard loudnessTitle == nil, let t = nowPlaying.track, t.isPlaying, !t.title.isEmpty else { return }
+        guard loudnessTitle == nil, loudnessFile == nil, let t = nowPlaying.track, t.isPlaying, !t.title.isEmpty else { return }
         loudnessTitle = t.artist.isEmpty ? t.title : "\(t.title) – \(t.artist)"
     }
 

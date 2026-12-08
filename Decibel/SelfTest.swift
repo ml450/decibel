@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Foundation
 
 /// `Decibel.app/Contents/MacOS/Decibel --selftest` exercises the measurement → estimate → storage → dose
@@ -253,6 +254,41 @@ enum SelfTest {
         let tp = loudness([(-6.02, 2)], frequency: sr / 4, phase: .pi / 4)
         check("true peak finds inter-sample peaks", abs((tp.truePeakNow ?? 0) + 6.02) < 0.3,
               String(format: "%.2f dBTP (sample peak −9.03)", tp.truePeakNow ?? .nan))
+
+        // A dropped file: 20 s of stereo 1 kHz at −23 dBFS written to a WAV and measured whole = −23 LUFS.
+        do {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("DecibelSelfTest-\(UUID().uuidString).wav")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let format = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 2)!
+            let amp = Float(pow(10, -23.0 / 20))
+            let chunk: AVAudioFrameCount = 4800
+            // Its own scope: the WAV's header is finished when the file closes.
+            try {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            for block in 0..<Int(20 * sr) / Int(chunk) {
+                let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk)!
+                buffer.frameLength = chunk
+                for i in 0..<Int(chunk) {
+                    let v = amp * Float(sin(2 * .pi * 1000 * Double(block * Int(chunk) + i) / sr))
+                    buffer.floatChannelData![0][i] = v
+                    buffer.floatChannelData![1][i] = v
+                }
+                try file.write(from: buffer)
+            }
+            }()
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var result: LoudnessReading?
+            Task.detached {
+                result = try? await FileLoudness.measure(url) { _ in }
+                done.signal()
+            }
+            done.wait()
+            check("LUFS of a dropped file (WAV, −23 dBFS) = −23 LUFS",
+                  abs((result?.integrated ?? 0) + 23) < 0.1 && abs((result?.seconds ?? 0) - 20) < 0.2,
+                  String(format: "%.2f LUFS, %.1f s", result?.integrated ?? .nan, result?.seconds ?? .nan))
+        } catch {
+            check("LUFS of a dropped file", false, error.localizedDescription)
+        }
 
         // 8. Update version comparison
         do {

@@ -107,6 +107,8 @@ struct LoudnessTab: View {
     @Environment(AppModel.self) private var model
     /// Lets the big Start button glide into the Pause button.
     @Namespace private var controls
+    /// A file is being dragged over the card.
+    @State private var dropTargeted = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("dropping")
 
     var body: some View {
         let r = model.loudness
@@ -118,19 +120,44 @@ struct LoudnessTab: View {
                 // The top row is the ?'s (top right); top left is kept for a history button.
                 Spacer(minLength: 8)
                 Group {
-                    if r == nil {
-                        // Nothing measured yet: the card is one big Start button.
+                    if let progress = model.fileProgress {
+                        // A dropped file: a ring filling up where the Start button was.
                         VStack(spacing: 10) {
-                            RoundButton(symbol: "play.fill", size: 72, prominent: true) {
+                            ZStack {
+                                Circle().stroke(Color.primary.opacity(0.12), lineWidth: 6)
+                                Circle().trim(from: 0, to: progress.done)
+                                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                    .animation(.linear(duration: 0.1), value: progress.done)
+                                Text("\(Int((progress.done * 100).rounded()))%")
+                                    .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+                            }
+                            .frame(width: 72, height: 72)
+                            Text(progress.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                                .padding(.horizontal, 30)
+                        }
+                        .transition(.opacity)
+                    } else if r == nil {
+                        // Nothing measured yet: the card is one big Start button; with a file over it, a drop target.
+                        VStack(spacing: 10) {
+                            RoundButton(symbol: dropTargeted ? "arrow.down.doc.fill" : "play.fill", size: 72, prominent: true) {
                                 withAnimation(.smooth(duration: 0.35)) { model.startLoudness() }
                             }
+                            .scaleEffect(dropTargeted ? 1.08 : 1)
                             .matchedGeometryEffect(id: "primary", in: controls)
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PanelView.tabsSpace)).midY } action: {
                                 // Unaffected by the tab's own slide: that's an offset, not layout.
                                 if model.startButtonMidY != $0 { model.startButtonMidY = $0 }
                             }
-                            Text("Start measuring").font(.system(size: 15, weight: .semibold))
+                            Text(dropTargeted ? "Drop to measure" : "Start measuring").font(.system(size: 15, weight: .semibold))
+                                .contentTransition(.opacity)
+                            if let notice = model.loudnessNotice {
+                                Text(notice).font(.caption).foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center).frame(maxWidth: 240)
+                                    .transition(.opacity)
+                            }
                         }
+                        .animation(.smooth(duration: 0.25), value: dropTargeted)
                         .transition(.opacity)
                     } else {
                         VStack(spacing: 2) {
@@ -168,13 +195,16 @@ struct LoudnessTab: View {
                                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             }
                             HStack(spacing: 14) {
-                                RoundButton(symbol: model.loudnessRunning ? "pause.fill" : "play.fill", size: 44,
-                                            prominent: true) {
-                                    withAnimation(.smooth(duration: 0.25)) {
-                                        model.loudnessRunning ? model.stopLoudness() : model.startLoudness()
+                                // A file's result is final: nothing to pause or resume.
+                                if model.loudnessFile == nil {
+                                    RoundButton(symbol: model.loudnessRunning ? "pause.fill" : "play.fill", size: 44,
+                                                prominent: true) {
+                                        withAnimation(.smooth(duration: 0.25)) {
+                                            model.loudnessRunning ? model.stopLoudness() : model.startLoudness()
+                                        }
                                     }
+                                    .matchedGeometryEffect(id: "primary", in: controls)
                                 }
-                                .matchedGeometryEffect(id: "primary", in: controls)
                                 RoundButton(symbol: "arrow.counterclockwise", size: 44) {
                                     withAnimation(.smooth(duration: 0.25)) { model.resetLoudness() }
                                 }
@@ -222,6 +252,22 @@ struct LoudnessTab: View {
                 HelpButton(label: "What is LUFS?", snapshotArg: "why", text: Self.help)
             }
             .overlay(alignment: .topLeading) { HistoryButton() }
+            // Drop an audio or video file anywhere on the card to measure all of it at once.
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Theme.accent, lineWidth: 2)
+                    .opacity(dropTargeted ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: dropTargeted)
+                    .allowsHitTesting(false)
+            }
+            .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+                guard !model.loudnessRunning, let provider = providers.first else { return false }
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor in withAnimation(.smooth(duration: 0.3)) { model.measureFile(url) } }
+                }
+                return true
+            }
             .frame(maxHeight: .infinity)
 
         }
@@ -597,7 +643,9 @@ private struct SourceMenu: View {
     var body: some View {
         let locked = model.loudness != nil
         Button { locked ? refusal.play() : show() } label: {
-            MenuLabel(title: model.loudnessSource ?? L("All apps"), dimmed: model.loudnessSource == nil,   // grey until an app is picked
+            MenuLabel(title: model.loudnessFile ?? model.loudnessSource ?? L("All apps"),
+                      symbol: model.loudnessFile == nil ? nil : "doc", chevron: model.loudnessFile == nil,
+                      dimmed: model.loudnessSource == nil && model.loudnessFile == nil,   // grey until an app is picked
                       greyed: refusal.greyed, shakes: refusal.shakes, locked: locked)
         }
         .buttonStyle(.plain)

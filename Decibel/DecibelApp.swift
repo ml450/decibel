@@ -25,6 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var outsideClickMonitor: Any?
     private var spaceMonitor: Any?
+    /// On Loudness, a click outside closes on release, and only if it didn't start a drag: dragging a
+    /// file from Finder onto the card must not close the panel it's going to.
+    private var closeOnRelease: Timer?
+    private var dragCount = 0
+    private var allowClose = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--selftest") {
@@ -341,9 +346,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.nowPlaying.startPolling()
         // `.transient` only closes when macOS notices we lost focus, which doesn't always happen when you
         // click another menu bar item (Control Center, volume…). Close on any click outside us instead.
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            let right = event.type == .rightMouseDown
             MainActor.assumeIsolated {
                 guard let self else { return }
+                if right { self.allowClose = true }
                 self.popover.performClose(nil)
             }
         }
@@ -362,12 +369,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
-        popover.animates = true
-        return true
+        if allowClose || model.page != .loudness || NSEvent.pressedMouseButtons & 1 == 0 {
+            allowClose = false
+            closeOnRelease?.invalidate()
+            closeOnRelease = nil
+            popover.animates = true
+            return true
+        }
+        // The button is still down: wait for the release. A drag (from Finder, say) shows up as a new
+        // drag pasteboard; then the panel stays for the drop.
+        if closeOnRelease == nil {
+            dragCount = NSPasteboard(name: .drag).changeCount
+            closeOnRelease = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkRelease() }
+            }
+        }
+        return false
+    }
+
+    private func checkRelease() {
+        guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+        closeOnRelease?.invalidate()
+        closeOnRelease = nil
+        let dragged = NSPasteboard(name: .drag).changeCount != dragCount
+        guard !dragged, popover.isShown else { return }
+        allowClose = true
+        popover.performClose(nil)
     }
 
     func popoverDidClose(_ notification: Notification) {
         popover.animates = true
+        closeOnRelease?.invalidate()
+        closeOnRelease = nil
         statusItem.holdWidth = false
         model.nowPlaying.stopPolling()
         model.panelCloses += 1

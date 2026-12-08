@@ -259,35 +259,34 @@ private struct UpdateButton: View {
     }
 }
 
-/// EN | NO. Picking the other one restarts Decibel in it.
+/// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-    @State private var hovered: String?
+    @State private var frame: CGRect = .zero
 
-    private static let choices = [("en", "EN"), ("nb", "NO")]
+    /// Each language in its own words.
+    private static let choices = [("en", "English"), ("nb", "Norsk")]
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Self.choices, id: \.0) { code, label in
-                let on = model.language == code
-                Button { model.setLanguage(code) } label: {
-                    Text(label)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(on ? Color.white : hovered == code ? Color.primary : Color.secondary)
-                        .frame(width: 34, height: 22)
-                        .background(Capsule().fill(on ? AnyShapeStyle(Theme.accent)
-                                                      : AnyShapeStyle(Color.primary.opacity(hovered == code ? (scheme == .dark ? 0.14 : 0.09) : 0))))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .onHover { hovered = $0 ? code : (hovered == code ? nil : hovered) }
-                .accessibilityLabel(code == "en" ? "English" : "Norsk")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        Button { show() } label: {
+            PillLabel(title: Self.choices.first { $0.0 == model.language }?.1 ?? "English")
         }
-        .padding(2)
-        .background(Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.05)))
-        .animation(.easeOut(duration: 0.12), value: hovered)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(GeometryReader { g in
+            Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+        })
+        .accessibilityLabel(L("Language"))
+    }
+
+    private func show() {
+        let menu = NSMenu()
+        for (code, name) in Self.choices {
+            let item = ClosureMenuItem(name) { model.setLanguage(code) }
+            item.state = model.language == code ? .on : .off
+            menu.addItem(item)
+        }
+        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
     }
 }

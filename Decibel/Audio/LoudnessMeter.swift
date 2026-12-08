@@ -99,6 +99,8 @@ final class LoudnessMeter {
     var integratedNow: Double? { Self.gatedLoudness(blocks) }
     var truePeakNow: Double? { peak > 0 ? 20 * log10(peak) : nil }
     var rangeNow: Double? { Self.loudnessRange(shortTermPowers) }
+    var shortTermMaxNow: Double? { Self.finite(maxShortTerm) }
+    var secondsNow: Double { Double(totalFrames) / sampleRate }
 
     // MARK: Maths
 

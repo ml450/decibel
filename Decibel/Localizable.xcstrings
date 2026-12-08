@@ -452,6 +452,16 @@
         }
       }
     },
+    "Decibel can't read this file's sound.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel kan ikke lese lyden i denne fila."
+          }
+        }
+      }
+    },
     "Decibel couldn't open its database": {
       "localizations": {
         "nb": {
@@ -478,6 +488,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Decibel flyttes til papirkurven, og påloggingsobjektet, lydtillatelsen og innstillingene fjernes."
+          }
+        }
+      }
+    },
+    "Decibel measures audio and video files.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decibel måler lyd- og videofiler."
           }
         }
       }
@@ -528,6 +548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enheter"
+          }
+        }
+      }
+    },
+    "Drop to measure": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slipp for å måle"
           }
         }
       }
@@ -1528,6 +1558,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Det andre blir matchet mot det."
+          }
+        }
+      }
+    },
+    "This file has no sound.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne fila har ingen lyd."
           }
         }
       }
