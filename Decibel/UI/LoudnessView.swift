@@ -112,7 +112,7 @@ struct LoudnessTab: View {
     /// The graph fills the card (the fullscreen button by it), with everything else out of the way.
     @State private var fullGraph = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("fullgraph")
     /// How tall the card is with everything in it, so the graph can take all of that.
-    @State private var cardHeight: CGFloat = 420
+    @State private var cardHeight: CGFloat = 495
 
     private func toggleFullGraph() {
         withAnimation(.smooth(duration: 0.35)) { fullGraph.toggle() }
@@ -126,10 +126,18 @@ struct LoudnessTab: View {
         VStack(alignment: .leading, spacing: 10) {
             Card {
               if fullGraph, let curve = r?.curve, curve.values.count >= 2 {
-                // The graph on its own, as tall as the card was.
-                LoudnessTimeline(curve: curve, target: goal, height: max(120, cardHeight - 64), showsTimes: true,
-                                 expanded: true) { toggleFullGraph() }
-                    .transition(.opacity)
+                // The graph as big as it gets, under the number and buttons (the target stays in the top row),
+                // all as tall as the card was.
+                VStack(spacing: 14) {
+                    readout(r, target, goal)
+                        .padding(.top, 30)   // under the top row with the target
+                    GeometryReader { geo in
+                        LoudnessTimeline(curve: curve, target: goal, height: max(80, geo.size.height - 40),
+                                         showsTimes: true, expanded: true) { toggleFullGraph() }
+                    }
+                }
+                .frame(height: max(260, cardHeight - 24))
+                .transition(.opacity)
               } else {
                 // The top row is the ?'s (top right); top left is kept for a history button.
                 Spacer(minLength: 8)
@@ -179,60 +187,7 @@ struct LoudnessTab: View {
                         .transition(.opacity)
                     } else {
                         VStack(spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(r?.integrated.map(Self.number) ?? "–")
-                                    .font(.system(size: 56, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(r?.integrated.map { Self.color($0 - goal) } ?? .secondary)
-                                    .contentTransition(.numericText())
-                                if r?.integrated != nil {
-                                    Text("LUFS").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                                }
-                            }
-                            let note = verdict(r, target, goal)
-                            if !note.isEmpty {
-                                Text(note)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: 240)
-                            }
-                            if let notice = model.loudnessNotice {
-                                Label(notice, systemImage: "pause.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
-                                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                    .padding(.top, 10)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
-                            }
-                            HStack(spacing: 14) {
-                                // A file's result is final: nothing to pause or resume.
-                                if model.loudnessFile == nil {
-                                    RoundButton(symbol: model.loudnessRunning ? "pause.fill" : "play.fill", size: 44,
-                                                prominent: true) {
-                                        withAnimation(.smooth(duration: 0.25)) {
-                                            model.loudnessRunning ? model.stopLoudness() : model.startLoudness()
-                                        }
-                                    }
-                                    .matchedGeometryEffect(id: "primary", in: controls)
-                                }
-                                RoundButton(symbol: "arrow.counterclockwise", size: 44) {
-                                    withAnimation(.smooth(duration: 0.25)) { model.resetLoudness() }
-                                }
-                                // A bookmark, filled once saved, until the measurement moves on (resume, then save again).
-                                RoundButton(symbol: model.loudnessIsSaved ? "bookmark.fill" : "bookmark", size: 44) {
-                                    withAnimation(.smooth(duration: 0.25)) { model.saveLoudnessEntry() }
-                                }
-                                .contentTransition(.symbolEffect(.replace))
-                                .disabled(!model.canSaveLoudness)
-                                .opacity(model.loudness?.integrated == nil ? 0.4 : 1)
-                                .accessibilityLabel(model.loudnessIsSaved ? "Saved" : "Save to History")
-                            }
-                            .padding(.top, 14)
+                            readout(r, target, goal)
                             // Where it got loud: the whole measurement so far, the loudest moment marked. Its room
                             // is kept from the start, so nothing moves when it arrives; it fades in like the rest.
                             ZStack {
@@ -283,7 +238,6 @@ struct LoudnessTab: View {
             .overlay(alignment: .top) {
                 TargetValue(compact: true).fixedSize()
                     .padding(.top, 11)   // centred on the History and ? icons, no taller than them
-                    .opacity(fullGraph ? 0 : 1).allowsHitTesting(!fullGraph)
             }
             // Drop an audio or video file anywhere on the card to measure all of it at once.
             .overlay {
@@ -316,6 +270,67 @@ struct LoudnessTab: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The big number, the time under it and Play/Reset/Save: on the card, and over the full-screen graph.
+    @ViewBuilder
+    private func readout(_ r: LoudnessReading?, _ target: LoudnessTarget, _ goal: Double) -> some View {
+        VStack(spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(r?.integrated.map(Self.number) ?? "–")
+                    .font(.system(size: 56, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(r?.integrated.map { Self.color($0 - goal) } ?? .secondary)
+                    .contentTransition(.numericText())
+                if r?.integrated != nil {
+                    Text("LUFS").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                }
+            }
+            let note = verdict(r, target, goal)
+            if !note.isEmpty {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 240)
+            }
+            if let notice = model.loudnessNotice {
+                Label(notice, systemImage: "pause.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .padding(.top, 10)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            }
+            HStack(spacing: 14) {
+                // A file's result is final: nothing to pause or resume.
+                if model.loudnessFile == nil {
+                    RoundButton(symbol: model.loudnessRunning ? "pause.fill" : "play.fill", size: 44,
+                                prominent: true) {
+                        withAnimation(.smooth(duration: 0.25)) {
+                            model.loudnessRunning ? model.stopLoudness() : model.startLoudness()
+                        }
+                    }
+                    .matchedGeometryEffect(id: "primary", in: controls)
+                }
+                RoundButton(symbol: "arrow.counterclockwise", size: 44) {
+                    withAnimation(.smooth(duration: 0.25)) { model.resetLoudness() }
+                }
+                // A bookmark, filled once saved, until the measurement moves on (resume, then save again).
+                RoundButton(symbol: model.loudnessIsSaved ? "bookmark.fill" : "bookmark", size: 44) {
+                    withAnimation(.smooth(duration: 0.25)) { model.saveLoudnessEntry() }
+                }
+                .contentTransition(.symbolEffect(.replace))
+                .disabled(!model.canSaveLoudness)
+                .opacity(model.loudness?.integrated == nil ? 0.4 : 1)
+                .accessibilityLabel(model.loudnessIsSaved ? "Saved" : "Save to History")
+            }
+            .padding(.top, 14)
+        }
     }
 
     /// The small timeline with its zoom row (16 + 4 + 34).

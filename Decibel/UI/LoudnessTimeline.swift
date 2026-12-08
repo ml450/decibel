@@ -88,7 +88,7 @@ struct LoudnessTimeline: View {
                     setZoom(start * g.magnification)
                 }.onEnded { _ in pinchStart = nil })
                 .onTapGesture(count: 2) { withAnimation(.smooth(duration: 0.3)) { setZoom(1) } }
-                .ownsSideSwipes(zoom > 1)
+                .ownsSideSwipes()   // a swipe over the graph never changes tab, zoomed or not
             }
             .frame(height: height)
 
