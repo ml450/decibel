@@ -1084,10 +1084,34 @@ private struct FooterBar: View {
 
     @ViewBuilder
     private var controls: some View {
+        if model.panelPinned { PinButton().transition(.scale(scale: 0.6).combined(with: .opacity)) }
         if showsSettings { settingsButton }
     }
 
     private var settingsButton: some View { SettingsGear() }
+}
+
+/// Shown while Control has pinned the panel open; a click lets it close on outside clicks again.
+private struct PinButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.25)) { model.panelPinned = false }
+        } label: {
+            Image(systemName: hovering ? "pin.slash.fill" : "pin.fill")
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(Theme.accent)
+                .rotationEffect(.degrees(45))
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(L("Unpin"))
+        .accessibilityLabel(L("Unpin"))
+    }
 }
 
 /// The footer's gear: grey like the version beside it, white under the pointer, and a quick turn when

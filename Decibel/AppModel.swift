@@ -1039,6 +1039,9 @@ final class AppModel {
     var calibratePreselect: String?
     /// Bumped when the panel closes, so a running match stops its noise.
     var panelCloses = 0
+    /// Control held while the panel is open pins it: clicks elsewhere (looking for a file in Finder, say)
+    /// leave it up until it's closed from the menu bar, with Control twice, or with the pin in the footer.
+    var panelPinned = false
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {

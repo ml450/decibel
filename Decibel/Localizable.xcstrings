@@ -1812,6 +1812,16 @@
         }
       }
     },
+    "Unpin": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Løsne"
+          }
+        }
+      }
+    },
     "Update": {
       "localizations": {
         "nb": {

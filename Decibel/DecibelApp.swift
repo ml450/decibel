@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var closeOnRelease: Timer?
     private var dragCount = 0
     private var allowClose = false
+    private var controlMonitors: [Any] = []
+    private var pinTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--selftest") {
@@ -277,7 +279,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: Panel
 
     @objc private func togglePanel() {
-        popover.isShown ? popover.performClose(nil) : showPanel()
+        if popover.isShown { allowClose = true; popover.performClose(nil) } else { showPanel() }
+    }
+
+    /// Control held for a moment (or down during a click elsewhere) pins the panel open.
+    private func controlChanged(_ flags: NSEvent.ModifierFlags) {
+        pinTimer?.invalidate()
+        pinTimer = nil
+        guard flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .control,
+              popover.isShown, !model.panelPinned else { return }
+        pinTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pin() }
+        }
+    }
+
+    private func pin() {
+        guard popover.isShown, !model.panelPinned else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        withAnimation(.smooth(duration: 0.25)) { model.panelPinned = true }
     }
 
     private func showPanel(attempt: Int = 0) {
@@ -357,12 +376,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // click another menu bar item (Control Center, volume…). Close on any click outside us instead.
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             let right = event.type == .rightMouseDown
+            let control = event.modifierFlags.contains(.control)
             MainActor.assumeIsolated {
                 guard let self else { return }
+                if control { self.pin(); return }
+                if self.model.panelPinned { return }
                 if right { self.allowClose = true }
                 self.popover.performClose(nil)
             }
         }
+        controlMonitors = [
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+                let flags = event.modifierFlags
+                MainActor.assumeIsolated { self?.controlChanged(flags) }
+                return event
+            },
+            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+                let flags = event.modifierFlags
+                MainActor.assumeIsolated { self?.controlChanged(flags) }
+            },
+        ].compactMap { $0 }
         // Space plays or pauses what's playing, like in Music, unless a text field is being typed in.
         spaceMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 49, !event.isARepeat,
@@ -378,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        if model.panelPinned && !allowClose { return false }
         if allowClose || model.page != .loudness || NSEvent.pressedMouseButtons & 1 == 0 {
             allowClose = false
             closeOnRelease?.invalidate()
@@ -417,6 +451,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         outsideClickMonitor = nil
         if let spaceMonitor { NSEvent.removeMonitor(spaceMonitor) }
         spaceMonitor = nil
+        controlMonitors.forEach(NSEvent.removeMonitor)
+        controlMonitors = []
+        pinTimer?.invalidate()
+        pinTimer = nil
+        model.panelPinned = false
     }
 
     /// Swaps the popover's own glass (which also draws the arrow) for a darker material,
