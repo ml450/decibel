@@ -1051,7 +1051,7 @@ final class AppModel {
         let early = "notifiedWeeklyDose80"
         if weeklyDose >= 0.8, weeklyDose < 1, !defaults.bool(forKey: early) {
             defaults.set(true, forKey: early)
-            let hours = Int(((1 - weeklyDose) * WeeklyDoseBadge.hoursAt80).rounded())
+            let hours = Int(((1 - weeklyDose) * 40).rounded())
             let content = UNMutableNotificationContent()
             content.title = "80% of this week's sound dose"
             content.body = "About \(hours) hours left at 80 dB. Turning it down a little helps."
