@@ -125,7 +125,10 @@ struct BluetoothSwitch: View {
                 .scaleEffect(hovering ? 1.12 : 1)
                 .animation(.smooth(duration: 0.3), value: hovering)
                 .frame(width: 22, height: NowPlayingTile.topRow, alignment: .trailing)
+                // A generous target around the small glyph, without moving it or the card's layout.
+                .padding(.horizontal, 12).padding(.vertical, 10)
                 .contentShape(Rectangle())
+                .padding(.horizontal, -12).padding(.vertical, -10)
         }
         .buttonStyle(IconButton(active: on))
         .onHover { hovering = $0 }
