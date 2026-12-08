@@ -5,7 +5,8 @@ import SwiftUI
 struct SwipeButton {
     let title: String
     let symbol: String
-    let color: Color
+    /// nil: just the icon, no box behind it.
+    let color: Color?
     /// The row goes with it (deleted, or hidden from view): it slides all the way off before `perform`.
     var slidesAway = false
     let perform: () -> Void
@@ -174,7 +175,7 @@ struct Swipeable<ID: Hashable>: ViewModifier {
 private struct SwipeActionButton: View {
     let title: String
     let symbol: String
-    let color: Color
+    let color: Color?
     let width: CGFloat
     let armed: Bool
     let interactive: Bool
@@ -185,11 +186,13 @@ private struct SwipeActionButton: View {
         let lit = hovering && interactive && armed
         Button(action: perform) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(armed ? color : Color.primary.opacity(0.12))
-                    .brightness(lit ? 0.08 : 0)
+                if let color {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(armed ? color : Color.primary.opacity(0.12))
+                        .brightness(lit ? 0.08 : 0)
+                }
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(armed ? Color.white : Color.secondary)
+                    .foregroundStyle(armed ? (color == nil ? Color.primary : .white) : Color.secondary)
                     .scaleEffect(lit ? 1.1 : 1)
                     .fixedSize()
                     .opacity(width > 36 ? 1 : 0)

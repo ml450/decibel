@@ -845,7 +845,7 @@ private struct DevicesCard: View {
                     id: p.uid, open: $openRow,
                     leading: inUse(p) && !p.hidden ? nil : SwipeButton(
                         title: p.hidden ? L("Unhide") : L("Hide"), symbol: p.hidden ? "eye.fill" : "eye.slash.fill",
-                        color: Color(nsColor: .systemGray), slidesAway: !p.hidden && !showHidden) {
+                        color: nil, slidesAway: !p.hidden && !showHidden) {
                             model.setHidden(p.uid, !p.hidden)
                         },
                     trailing: inUse(p) ? nil : SwipeButton(title: L("Remove"), symbol: "trash.fill", color: .red) {

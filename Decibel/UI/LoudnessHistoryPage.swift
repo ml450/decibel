@@ -184,7 +184,7 @@ private struct HistoryRow: View {
                 id: entry.id ?? -2, open: $openRow,
                 leading: SwipeButton(title: entry.hidden ? L("Unhide") : L("Hide"),
                                      symbol: entry.hidden ? "eye.fill" : "eye.slash.fill",
-                                     color: Color(nsColor: .systemGray), slidesAway: !entry.hidden && !showsHidden) {
+                                     color: nil, slidesAway: !entry.hidden && !showsHidden) {
                     model.setLoudnessEntryHidden(entry, !entry.hidden)
                 },
                 trailing: SwipeButton(title: L("Delete"), symbol: "trash.fill", color: .red, slidesAway: true) {
