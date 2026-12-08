@@ -282,13 +282,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown { allowClose = true; popover.performClose(nil) } else { showPanel() }
     }
 
-    /// Control held for a moment pins the panel open, or unpins it if it's pinned (Control down during a
-    /// click elsewhere only ever pins).
-    private func controlChanged(_ flags: NSEvent.ModifierFlags) {
+    /// The pin key (Control unless changed in Settings) held for a moment on its own pins the panel open,
+    /// or unpins it if it's pinned; down during a click elsewhere, it only ever pins. A key pressed with it
+    /// (a shortcut) calls it off.
+    private func controlChanged(_ flags: NSEvent.ModifierFlags?) {
         pinTimer?.invalidate()
         pinTimer = nil
-        guard flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .control,
-              popover.isShown else { return }
+        guard let flags, flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function])
+                == model.pinKey.flag, popover.isShown else { return }
         let unpin = model.panelPinned
         pinTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.pin(!unpin) }
@@ -378,7 +379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // click another menu bar item (Control Center, volume…). Close on any click outside us instead.
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             let right = event.type == .rightMouseDown
-            let control = event.modifierFlags.contains(.control)
+            let control = MainActor.assumeIsolated { [weak self] in
+                self.map { event.modifierFlags.contains($0.model.pinKey.flag) } ?? false
+            }
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if control { self.pin(); return }
@@ -388,13 +391,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         controlMonitors = [
-            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                let flags = event.modifierFlags
+            NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+                let flags = event.type == .flagsChanged ? event.modifierFlags : nil
                 MainActor.assumeIsolated { self?.controlChanged(flags) }
                 return event
             },
-            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                let flags = event.modifierFlags
+            NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+                let flags = event.type == .flagsChanged ? event.modifierFlags : nil
                 MainActor.assumeIsolated { self?.controlChanged(flags) }
             },
         ].compactMap { $0 }

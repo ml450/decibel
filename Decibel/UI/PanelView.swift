@@ -1070,6 +1070,7 @@ private struct FooterBar: View {
             Spacer()
             if model.isSnapshot {
                 // ImageRenderer can't draw AppKit-backed buttons and menus.
+                FooterIcon(symbol: "pin", color: .secondary, size: 13).rotationEffect(.degrees(45))
                 if showsSettings { FooterIcon(symbol: "gearshape", color: .secondary, size: 16) }
             } else {
                 controls
@@ -1084,33 +1085,37 @@ private struct FooterBar: View {
 
     @ViewBuilder
     private var controls: some View {
-        if model.panelPinned { PinButton().transition(.scale(scale: 0.6).combined(with: .opacity)) }
+        PinButton()
         if showsSettings { settingsButton }
     }
 
     private var settingsButton: some View { SettingsGear() }
 }
 
-/// Shown while Control has pinned the panel open; a click (or holding Control again) unpins it.
+/// Always there: grey, it lets the panel close on clicks elsewhere; in the accent, it's pinned open. A
+/// click (or holding the pin key, Control unless changed in Settings) switches.
 private struct PinButton: View {
     @Environment(AppModel.self) private var model
     @State private var hovering = false
 
     var body: some View {
+        let pinned = model.panelPinned
         Button {
-            withAnimation(.smooth(duration: 0.25)) { model.panelPinned = false }
+            withAnimation(.smooth(duration: 0.25)) { model.panelPinned.toggle() }
         } label: {
-            Image(systemName: hovering ? "pin.slash.fill" : "pin.fill")
+            Image(systemName: pinned ? "pin.fill" : "pin")
                 .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(pinned ? AnyShapeStyle(Theme.accent) : hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .rotationEffect(.degrees(45))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(L("Unpin"))
-        .accessibilityLabel(L("Unpin"))
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(pinned ? L("Unpin") : L("Keep open"))
+        .accessibilityLabel(pinned ? L("Unpin") : L("Keep open"))
     }
 }
 

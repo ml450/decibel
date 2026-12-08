@@ -292,6 +292,16 @@
         }
       }
     },
+    "Command ⌘": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kommando ⌘"
+          }
+        }
+      }
+    },
     "Connect both %@ and %@ to this Mac.": {
       "localizations": {
         "nb": {
@@ -338,6 +348,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kobler til …"
+          }
+        }
+      }
+    },
+    "Control ⌃": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontroll ⌃"
           }
         }
       }
@@ -682,6 +702,16 @@
         }
       }
     },
+    "Hold to keep open": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold inne for å holde åpen"
+          }
+        }
+      }
+    },
     "Impedance": {
       "localizations": {
         "nb": {
@@ -738,6 +768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Behold lyttehistorikken og kalibreringene mine"
+          }
+        }
+      }
+    },
+    "Keep open": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold åpen"
           }
         }
       }
@@ -1142,6 +1182,16 @@
         }
       }
     },
+    "Option ⌥": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilvalg ⌥"
+          }
+        }
+      }
+    },
     "Orange": {
       "localizations": {
         "nb": {
@@ -1448,6 +1498,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Del"
+          }
+        }
+      }
+    },
+    "Shift ⇧": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift ⇧"
           }
         }
       }

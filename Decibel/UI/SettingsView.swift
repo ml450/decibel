@@ -24,6 +24,8 @@ struct SettingsPage: View {
                         }
                     }
                     Divider()
+                    row("Hold to keep open") { PinKeyPicker() }
+                    Divider()
                     row("Language") { LanguagePicker() }
                 }
 
@@ -94,7 +96,6 @@ private struct SafeColorRow: View {
     @State private var appearance = Appearance.shared
     @State private var open = false
     @State private var hovered = false
-    @State private var rowWidth: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -124,11 +125,10 @@ private struct SafeColorRow: View {
                     .onTapGesture { withAnimation(.smooth(duration: 0.25)) { open.toggle() } }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel("Color under 80 dB")
-                    // Centred under the rainbow dot above: the accent dots share the row in equal parts.
-                    .padding(.trailing, max(0, rowWidth / CGFloat(AccentChoice.allCases.count) / 2 - 13))
+                    // Right under the rainbow dot above, which ends at the row's edge.
+                    .padding(.trailing, -3)
             }
             .frame(minHeight: 26)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             .animation(.easeOut(duration: 0.15), value: hovered)
             if open {
                 ColorWheel(hue: Binding(get: { appearance.safeHue ?? Appearance.greenHue },
@@ -263,6 +263,33 @@ private struct UpdateButton: View {
 }
 
 /// English or Norsk, as a menu like the others. Picking the other one restarts Decibel in it.
+/// Which key, held for a moment, pins the panel open (and unpins it).
+private struct PinKeyPicker: View {
+    @Environment(AppModel.self) private var model
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        Button { show() } label: { PillLabel(title: model.pinKey.title) }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .background(GeometryReader { g in
+                Color.clear.onAppear { frame = g.frame(in: .named(PanelRoot.space)) }
+                    .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame = f }
+            })
+            .accessibilityLabel(L("Hold to keep open"))
+    }
+
+    private func show() {
+        let menu = NSMenu()
+        for key in PinKey.allCases {
+            let item = ClosureMenuItem(key.title) { model.pinKey = key }
+            item.state = model.pinKey == key ? .on : .off
+            menu.addItem(item)
+        }
+        PanelMenu.popUp(menu, below: frame, width: frame.width, trailing: true)
+    }
+}
+
 private struct LanguagePicker: View {
     @Environment(AppModel.self) private var model
     @State private var frame: CGRect = .zero

@@ -1042,6 +1042,10 @@ final class AppModel {
     /// Control held while the panel is open pins it: clicks elsewhere (looking for a file in Finder, say)
     /// leave it up until it's closed from the menu bar, with Control twice, or with the pin in the footer.
     var panelPinned = false
+    /// The key held to pin or unpin the panel; picked in Settings.
+    var pinKey: PinKey = PinKey(rawValue: UserDefaults.standard.string(forKey: "pinKey") ?? "") ?? .control {
+        didSet { if !isSnapshot { UserDefaults.standard.set(pinKey.rawValue, forKey: "pinKey") } }
+    }
     /// The wired headphones others are matched against.
     var calibrationReference: CalibrationReference? = AppModel.loadReference() {
         didSet {
@@ -1327,5 +1331,30 @@ extension AppModel {
         if isJackOutput(uid) { chooseJack(uid) }
         OutputDeviceMonitor.setDefaultOutput(output.id)
         return true
+    }
+}
+
+/// A modifier key that pins the panel open while held.
+enum PinKey: String, CaseIterable, Identifiable {
+    case control, option, command, shift
+    var id: String { rawValue }
+
+    var flag: NSEvent.ModifierFlags {
+        switch self {
+        case .control: .control
+        case .option: .option
+        case .command: .command
+        case .shift: .shift
+        }
+    }
+
+    /// Its name and symbol, as macOS writes them.
+    var title: String {
+        switch self {
+        case .control: L("Control ⌃")
+        case .option: L("Option ⌥")
+        case .command: L("Command ⌘")
+        case .shift: L("Shift ⇧")
+        }
     }
 }
