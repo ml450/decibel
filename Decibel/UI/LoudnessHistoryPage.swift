@@ -25,9 +25,13 @@ struct HistoryButton: View {
     }
 }
 
-/// Past loudness measurements, newest first. Right-click one to delete it.
+/// Past loudness measurements, newest first. Swipe one left (two fingers, or drag) to delete it, as in
+/// Mail; right-click works too.
 struct LoudnessHistoryPage: View {
     @Environment(AppModel.self) private var model
+    /// The row swiped open; opening another closes it.
+    @State private var openRow: Int64? =
+        CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("swiped") ? -1 : nil
 
     /// Room for seven rows (and half of the next, so it reads as scrollable); more scroll.
     private static let rowHeight: CGFloat = 52
@@ -37,7 +41,8 @@ struct LoudnessHistoryPage: View {
         VStack(spacing: 0) {
             ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                 if i > 0 { Divider() }
-                HistoryRow(entry: e).frame(height: Self.rowHeight)
+                HistoryRow(entry: e, openRow: $openRow, snapshotOpen: openRow == -1 && i == 0)
+                    .frame(height: Self.rowHeight)
             }
         }
     }
@@ -97,8 +102,61 @@ struct LoudnessHistoryPage: View {
 private struct HistoryRow: View {
     @Environment(AppModel.self) private var model
     let entry: LoudnessEntry
+    @Binding var openRow: Int64?
+    var snapshotOpen = false
+
+    /// How far the row slides to show its Delete button; past `fullSwipe` of the row's width it just goes.
+    private static let reveal: CGFloat = 76
+    private static let fullSwipe: CGFloat = 0.6
+
+    @State private var offset: CGFloat = 0
+    @State private var base: CGFloat = 0
+    @State private var width: CGFloat = 300
+    @State private var hovering = false
+    @State private var swiping = false
+    @State private var monitor: Any?
 
     var body: some View {
+        ZStack(alignment: .trailing) {
+            // Behind the row: the red Delete, as wide as the row has slid.
+            if offset < 0 {
+                Button { delete() } label: {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.red)
+                        Text("Delete").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .lineLimit(1).fixedSize()
+                            .opacity(-offset > 44 ? 1 : 0)
+                    }
+                    .frame(width: -offset - 4)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete")
+            }
+            content
+                .offset(x: offset)
+        }
+        .clipped()
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .gesture(drag)
+        .onTapGesture { if offset != 0 { close() } }
+        .onHover { inside in
+            hovering = inside
+            if inside { watchScroll() } else if !swiping { unwatchScroll() }
+        }
+        .onChange(of: openRow) { _, row in if row != entry.id, offset != 0, !swiping { close() } }
+        .onDisappear { unwatchScroll() }
+        .onAppear { if snapshotOpen { offset = -Self.reveal } }
+        .contextMenu {
+            Button("Delete", role: .destructive) { delete() }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Delete") { delete() }
+    }
+
+    private var content: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
@@ -113,13 +171,94 @@ private struct HistoryRow: View {
                 Text("LUFS").font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
+        .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
-        .contextMenu {
-            Button("Delete", role: .destructive) {
-                withAnimation(.smooth(duration: 0.25)) { model.deleteLoudnessEntry(entry) }
+    }
+
+    // MARK: Swiping
+
+    /// Click and drag sideways.
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { g in
+                guard abs(g.translation.width) > abs(g.translation.height) || swiping else { return }
+                if !swiping { begin() }
+                move(to: base + g.translation.width)
             }
+            .onEnded { _ in if swiping { settle() } }
+    }
+
+    /// Two fingers on the trackpad (what Mail answers to). Only sideways scrolls are taken; up and down
+    /// still scroll the list.
+    private func watchScroll() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let take = MainActor.assumeIsolated { () -> Bool in
+                handleScroll(phase: event.phase, momentum: event.momentumPhase,
+                             dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                             inverted: event.isDirectionInvertedFromDevice)
+            }
+            return take ? nil : event
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func unwatchScroll() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handleScroll(phase: NSEvent.Phase, momentum: NSEvent.Phase, dx: CGFloat, dy: CGFloat, inverted: Bool) -> Bool {
+        if !momentum.isEmpty { return swiping || offset != 0 }   // the glide after lifting: ours to swallow
+        if phase.contains(.began) {
+            guard hovering, abs(dx) > abs(dy) else { return false }
+            begin()
+            return true
+        }
+        guard swiping else { return false }
+        if phase.contains(.ended) || phase.contains(.cancelled) {
+            settle()
+            if !hovering { unwatchScroll() }
+            return true
+        }
+        // Finger movement, whichever way "natural scrolling" is set: left is negative.
+        move(to: offset + (inverted ? dx : -dx))
+        return true
+    }
+
+    private func begin() {
+        swiping = true
+        base = offset
+        openRow = entry.id
+    }
+
+    /// Follows the hand; past the full width it gives a little, as a rubber band.
+    private func move(to x: CGFloat) {
+        let limit = -width
+        offset = x > 0 ? 0 : x < limit ? limit + (x - limit) / 4 : x
+    }
+
+    private func settle() {
+        swiping = false
+        if -offset > width * Self.fullSwipe {
+            delete()
+        } else if -offset > Self.reveal / 2 {
+            withAnimation(.smooth(duration: 0.25)) { offset = -Self.reveal }
+            openRow = entry.id
+        } else {
+            close()
+        }
+    }
+
+    private func close() {
+        withAnimation(.smooth(duration: 0.25)) { offset = 0 }
+        if openRow == entry.id { openRow = nil }
+    }
+
+    private func delete() {
+        withAnimation(.smooth(duration: 0.2)) { offset = -width }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            withAnimation(.smooth(duration: 0.25)) { model.deleteLoudnessEntry(entry) }
+        }
     }
 
     /// "Today 14:32 · 3:41 · Target −14"
