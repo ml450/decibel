@@ -1,3 +1,4 @@
+import Network
 import AppKit
 import AVFoundation
 import Foundation
@@ -332,6 +333,45 @@ enum SelfTest {
                 let all = try a.summary(for: .week).seconds
                 check("sync: earlier listening from one Mac or both", onlyA == 60 && onlyB == 30 && all == 90,
                       "\(onlyA), \(onlyB), \(all)")
+
+                // Pairing with a code over the network (here, this Mac to itself), then files go across.
+                let la = LocalLink(machine: "mac-a", name: "A", outbox: root.appendingPathComponent("outA"),
+                                   inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false)
+                let lb = LocalLink(machine: "mac-b", name: "B", outbox: root.appendingPathComponent("outB"),
+                                   inbox: root.appendingPathComponent("inB"), defaults: db, advertise: false)
+                la.start(); lb.start()
+                func wait(_ until: () -> Bool) {
+                    let deadline = Date().addingTimeInterval(5)
+                    while !until() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+                }
+                wait { la.port != nil && lb.port != nil }
+                if let portA = la.port.flatMap(NWEndpoint.Port.init(rawValue:)),
+                   let portB = lb.port.flatMap(NWEndpoint.Port.init(rawValue:)) {
+                    let atA = NWEndpoint.hostPort(host: "127.0.0.1", port: portA)
+                    let atB = NWEndpoint.hostPort(host: "127.0.0.1", port: portB)
+                    let shown = la.showCode()
+                    var wrong: Result<LinkedMac, LocalLink.PairError>?
+                    lb.pair(code: shown == "000000" ? "111111" : "000000", candidates: [atA]) { wrong = $0 }
+                    wait { wrong != nil }
+                    var right: Result<LinkedMac, LocalLink.PairError>?
+                    lb.pair(code: shown, candidates: [atA]) { right = $0 }
+                    wait { right != nil && la.linked.count == 1 }
+                    let keysMatch = la.linked.first?.key == lb.linked.first?.key && la.linked.first?.key != nil
+                    var wrongRefused = false
+                    if case .failure(.wrongCode) = wrong { wrongRefused = true }
+                    check("pairing with a code", wrongRefused && keysMatch && lb.linked.first?.name == "A",
+                          "wrong code refused: \(wrongRefused), same key: \(keysMatch)")
+                    try FileManager.default.createDirectory(at: root.appendingPathComponent("outA"), withIntermediateDirectories: true)
+                    try Data("{\"hello\":1}".utf8).write(to: root.appendingPathComponent("outA/state.json"))
+                    la.push(overriding: ["mac-b": atB])
+                    let arrived = root.appendingPathComponent("inB/mac-a/state.json")
+                    wait { FileManager.default.fileExists(atPath: arrived.path) }
+                    check("paired Macs send their files, encrypted",
+                          (try? Data(contentsOf: arrived)) == Data("{\"hello\":1}".utf8), "")
+                } else {
+                    check("pairing with a code", false, "no listener")
+                }
+                la.stop(); lb.stop()
             } catch {
                 check("sync", false, error.localizedDescription)
             }

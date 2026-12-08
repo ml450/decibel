@@ -682,16 +682,6 @@
         }
       }
     },
-    "Decibel syncs through iCloud Drive. Turn it on in System Settings, under your Apple Account, then try again.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decibel synker via iCloud Drive. Slå det på i Systeminnstillinger under Apple-kontoen din, og prøv igjen."
-          }
-        }
-      }
-    },
     "Delete": {
       "localizations": {
         "nb": {
@@ -742,6 +732,16 @@
         }
       }
     },
+    "Done": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferdig"
+          }
+        }
+      }
+    },
     "Drop to measure": {
       "localizations": {
         "nb": {
@@ -768,6 +768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidligere lytting"
+          }
+        }
+      }
+    },
+    "Enter Code": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv inn kode"
           }
         }
       }
@@ -818,6 +828,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fil"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glem"
+          }
+        }
+      }
+    },
+    "Forget “%@”?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glemme «%@»?"
           }
         }
       }
@@ -942,16 +972,6 @@
         }
       }
     },
-    "Install it on the other Mac": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installer den på den andre Mac-en"
-          }
-        }
-      }
-    },
     "Installing update…": {
       "localizations": {
         "nb": {
@@ -1072,6 +1092,16 @@
         }
       }
     },
+    "Looking for your other Macs…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ser etter de andre Mac-ene dine …"
+          }
+        }
+      }
+    },
     "Loud": {
       "localizations": {
         "nb": {
@@ -1148,6 +1178,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac-høyttalere"
+          }
+        }
+      }
+    },
+    "Macs on your Apple Account find each other through iCloud. Others pair with a code.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-er på Apple-kontoen din finner hverandre gjennom iCloud. Andre pares med en kode."
           }
         }
       }
@@ -1278,6 +1318,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nyeste endring vinner"
+          }
+        }
+      }
+    },
+    "No Mac showing a code was found on this network.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fant ingen Mac som viser en kode på dette nettverket."
           }
         }
       }
@@ -1462,16 +1512,6 @@
         }
       }
     },
-    "Open": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Åpne"
-          }
-        }
-      }
-    },
     "Open %@": {
       "localizations": {
         "nb": {
@@ -1518,6 +1558,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annen …"
+          }
+        }
+      }
+    },
+    "Pair with a code. With iCloud Drive on, Macs on your Apple Account find each other too.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par med en kode. Med iCloud Drive på finner Mac-er på Apple-kontoen din også hverandre."
           }
         }
       }
@@ -1792,16 +1842,6 @@
         }
       }
     },
-    "Reset…": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nullstill…"
-          }
-        }
-      }
-    },
     "Save": {
       "localizations": {
         "nb": {
@@ -1848,16 +1888,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marker alt"
-          }
-        }
-      }
-    },
-    "Set Up": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sett opp"
           }
         }
       }
@@ -1938,6 +1968,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vis"
+          }
+        }
+      }
+    },
+    "Show Code": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis kode"
           }
         }
       }
@@ -2102,12 +2142,12 @@
         }
       }
     },
-    "Syncing with %@": {
+    "Synced %@": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Synker med %@"
+            "value": "Synket %@"
           }
         }
       }
@@ -2142,12 +2182,32 @@
         }
       }
     },
+    "That's not the code. Try again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det er ikke koden. Prøv igjen."
+          }
+        }
+      }
+    },
     "The changes you made %@ are saved and in use.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Endringene du gjorde %@ er lagret og i bruk."
+          }
+        }
+      }
+    },
+    "The code on the other Mac.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koden på den andre Mac-en."
           }
         }
       }
@@ -2168,6 +2228,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Denne Mac-en"
+          }
+        }
+      }
+    },
+    "This Mac stops syncing with it, and its listening goes from here.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denne Mac-en slutter å synke med den, og lyttingen derfra fjernes her."
           }
         }
       }
@@ -2252,42 +2322,12 @@
         }
       }
     },
-    "Turn it on there too": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå den på der også"
-          }
-        }
-      }
-    },
     "Turn off Bluetooth?": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Slå av Bluetooth?"
-          }
-        }
-      }
-    },
-    "Turn on iCloud Drive": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå på iCloud Drive"
-          }
-        }
-      }
-    },
-    "Turn on sync on this Mac": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå på synk på denne Mac-en"
           }
         }
       }
@@ -2318,6 +2358,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "To ganger"
+          }
+        }
+      }
+    },
+    "Type this code on the other Mac.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv inn denne koden på den andre Mac-en."
           }
         }
       }
@@ -2492,6 +2542,16 @@
         }
       }
     },
+    "Waiting for it on this network": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venter på den på dette nettverket"
+          }
+        }
+      }
+    },
     "Wear one earcup of each": {
       "localizations": {
         "nb": {
@@ -2518,16 +2578,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hva er LUFS?"
-          }
-        }
-      }
-    },
-    "When They Differ": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Når de er ulike"
           }
         }
       }

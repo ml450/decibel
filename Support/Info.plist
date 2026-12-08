@@ -8,5 +8,11 @@
 	<string>Decibel connects your Bluetooth headphones and speakers when you click them in the panel.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Decibel measures how loud your Mac's audio output is, once per second, to estimate your listening exposure. Audio is never recorded or stored.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Decibel syncs with your other Macs on this network after you pair them with a code.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_decibel-sync._tcp</string>
+	</array>
 </dict>
 </plist>

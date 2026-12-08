@@ -5,6 +5,8 @@ import Carbon.HIToolbox
 /// Everything that used to live in the gear menu, plus the accent colour.
 struct SettingsPage: View {
     @Environment(AppModel.self) private var model
+    /// The sync window over the page: after turning sync on, or from the row's arrow.
+    @State private var showSync = CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("sync")
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,13 +43,23 @@ struct SettingsPage: View {
                     Divider()
                     // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
                     row("Sync with Other Macs") {
-                        OutlineButton(title: L(model.syncEnabled ? "On" : "Set Up")) {
-                            withAnimation(.smooth(duration: 0.3)) { model.page = .sync }
+                        HStack(spacing: 10) {
+                            if model.syncEnabled {
+                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { showSync = true } }
+                                    .transition(.opacity)
+                            }
+                            Toggle(L("Sync with Other Macs"), isOn: Binding(get: { model.syncEnabled }, set: { on in
+                                withAnimation(.smooth(duration: 0.3)) {
+                                    model.syncEnabled = on
+                                    showSync = on   // on: what's next comes up at once
+                                }
+                            }))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Theme.accent)
                         }
                     }
                     Divider()
                     row("Listening history") {
-                        OutlineButton(title: L("Reset…"), destructive: true) { confirmReset() }
+                        OutlineButton(title: L("Reset"), destructive: true) { confirmReset() }
                     }
                 }
 
@@ -72,6 +84,12 @@ struct SettingsPage: View {
                 }
             }
             .padding(12)
+        }
+        .overlay {
+            if showSync {
+                SyncSheet { withAnimation(.smooth(duration: 0.3)) { showSync = false } }
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -514,6 +532,25 @@ private struct ShortcutField: View {
 }
 
 /// English or Norsk (shown as 🇺🇸 and 🇳🇴), as a menu like the others. Picking the other one restarts Decibel in it.
+/// The way back into the sync window: an arrow, white under the pointer.
+private struct SyncOpenButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(hovering ? .primary : .secondary)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(.smooth(duration: 0.3), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Sync"))
+    }
+}
+
 /// A word in a thin box, the size of the shortcut and language boxes: white outline under the pointer.
 private struct OutlineButton: View {
     let title: String
@@ -527,7 +564,7 @@ private struct OutlineButton: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 10)
-                .frame(minWidth: 44, minHeight: 22)
+                .frame(minWidth: 80, minHeight: 22)   // Set Up and Reset the same width, in either language
                 .background {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .strokeBorder(Color.primary.opacity(hovering ? 1 : 0.25), lineWidth: 1.5)

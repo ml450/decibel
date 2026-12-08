@@ -478,6 +478,11 @@ extension DecibelStore {
     /// Syncing turned off: only this Mac's own listening is left.
     func forgetRemoteMinutes() throws { try db.run("DELETE FROM remote_minutes") }
 
+    /// A paired Mac forgotten: its listening goes.
+    func forgetRemoteMinutes(machine: String) throws {
+        try db.run("DELETE FROM remote_minutes WHERE machine = ?", [.text(machine)])
+    }
+
     /// Which Mac's listening from before `before` counts: nil = every Mac's, added up. After it, all of it does.
     func setEarlierListening(keep: String?, before: Double, me: String) throws {
         let columns = "ts, device_uid, avg_db, seconds, energy"

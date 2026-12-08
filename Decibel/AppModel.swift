@@ -10,7 +10,7 @@ import os
 let log = Logger(subsystem: "local.decibel.app", category: "decibel")
 
 enum PanelPage: Equatable {
-    case home, loudness, settings, sync, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
+    case home, loudness, settings, device(String), calibrate, loudnessHistory, loudnessEntry(Int64)
 }
 
 enum CaptureState: Equatable {
@@ -131,7 +131,6 @@ final class AppModel {
     func goBack() {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
-        if page == .sync { page = .settings; return }
         page = backPage
         backPage = .home
     }
@@ -1170,6 +1169,11 @@ final class AppModel {
     /// Bumped when settings came from another Mac, for views that read them once (the cards' order).
     private(set) var settingsRevision = 0
     @ObservationIgnored private var sync: SyncEngine?
+    @ObservationIgnored private var link: LocalLink?
+    /// Macs paired with a code (other Apple Accounts), over the local network.
+    private(set) var linkedMacs: [LinkedMac] = LocalLink.savedLinks()
+    /// The code this Mac shows while another types it.
+    private(set) var pairingCode: String?
     /// The user's other Macs syncing with this one, and when each last wrote.
     private(set) var syncPeers: [SyncPeer] = []
     /// This Mac, as the others know it.
@@ -1204,6 +1208,45 @@ final class AppModel {
         reloadStats()
     }
 
+    /// Shows a code for another Mac to type (three minutes).
+    func showPairingCode() {
+        guard let link else { return }
+        pairingCode = link.showCode()
+        let code = pairingCode
+        DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
+            if self?.pairingCode == code { self?.hidePairingCode() }
+        }
+    }
+
+    func hidePairingCode() {
+        link?.hideCode()
+        pairingCode = nil
+    }
+
+    /// Types another Mac's code.
+    func pair(code: String, done: @escaping (Result<LinkedMac, LocalLink.PairError>) -> Void) {
+        guard let link else { done(.failure(.notFound)); return }
+        link.pair(code: code) { [weak self] result in
+            if let self { self.linkedMacs = link.linked }
+            done(result)
+        }
+    }
+
+    /// Stops syncing with a Mac paired with a code, and forgets what came from it.
+    func forgetLinkedMac(_ id: String) {
+        if let link { link.forget(id) } else {
+            var saved = LocalLink.savedLinks()
+            saved.removeAll { $0.id == id }
+            UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: LocalLink.linkedKey)
+            try? FileManager.default.removeItem(at: SyncEngine.inboxFolder.appendingPathComponent(id, isDirectory: true))
+        }
+        linkedMacs = LocalLink.savedLinks()
+        try? store.forgetRemoteMinutes(machine: id)
+        syncPeers.removeAll { $0.id == id }
+        firstListeningLoaded = false
+        reloadStats()
+    }
+
     /// Every Mac starts from this one's settings, devices and calibration.
     func syncUseThisMac() { flush(); sync?.useThisMac() }
 
@@ -1217,16 +1260,32 @@ final class AppModel {
     }
 
     func updateSync() {
-        guard !isSnapshot, syncEnabled, SyncEngine.isAvailable else {
+        guard !isSnapshot, syncEnabled else {
             sync?.stop()
             sync = nil
+            link?.stop()
+            link = nil
+            pairingCode = nil
             if !syncPeers.isEmpty { syncPeers = [] }
             applyEarlierListening()
             return
         }
         guard sync == nil else { return }
         applyEarlierListening()
-        let engine = SyncEngine(store: store)
+        // Through iCloud Drive when it's on; paired Macs' files come over the network either way.
+        let engine = SyncEngine(store: store, folder: SyncEngine.isAvailable ? SyncEngine.defaultFolder : SyncEngine.localFolder,
+                                extraFolders: [SyncEngine.inboxFolder])
+        let link = LocalLink(machine: engine.machine, name: engine.name, outbox: engine.ownFolder, inbox: SyncEngine.inboxFolder)
+        link.onReceived = { [weak engine] in engine?.sync() }
+        link.onLinked = { [weak self, weak link] _ in
+            guard let self, let link else { return }
+            self.linkedMacs = link.linked
+            self.pairingCode = nil
+        }
+        link.onCodeGone = { [weak self] in self?.pairingCode = nil }
+        engine.onSynced = { [weak link] in link?.push() }
+        self.link = link
+        link.start()
         engine.onSettings = { [weak self] keys in self?.takeSyncedSettings(keys) }
         engine.onData = { [weak self] in self?.takeSyncedData() }
         engine.onPeers = { [weak self] peers in

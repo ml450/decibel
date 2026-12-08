@@ -75,6 +75,14 @@ final class SyncEngine {
     }
     nonisolated static var isAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
     nonisolated static var defaultFolder: URL { iCloudDrive.appendingPathComponent("Decibel", isDirectory: true) }
+    /// Without iCloud Drive (pairing with a code only): this Mac's files stay here and go out over the network.
+    nonisolated static var localFolder: URL { supportFolder.appendingPathComponent("Sync", isDirectory: true) }
+    /// What paired Macs sent, a folder each.
+    nonisolated static var inboxFolder: URL { supportFolder.appendingPathComponent("Paired Macs", isDirectory: true) }
+    nonisolated private static var supportFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Decibel", isDirectory: true)
+    }
 
     /// This Mac's own id and when it started syncing: kept per Mac, never synced.
     static func machineID(_ defaults: UserDefaults = .standard) -> String {
@@ -87,6 +95,12 @@ final class SyncEngine {
     let store: DecibelStore
     let defaults: UserDefaults
     let folder: URL
+    /// Other places other Macs' files arrive (from Macs paired with a code).
+    let extraFolders: [URL]
+    /// After each round: this Mac's files are up to date.
+    var onSynced: (() -> Void)?
+    /// This Mac's own files.
+    var ownFolder: URL { own }
     let machine: String
     let since: Double
     let name: String
@@ -104,10 +118,11 @@ final class SyncEngine {
     private var monthSignatures: [String: String] = [:]
 
     init(store: DecibelStore, defaults: UserDefaults = .standard, folder: URL = SyncEngine.defaultFolder,
-         name: String = Host.current().localizedName ?? "Mac") {
+         extraFolders: [URL] = [], name: String = Host.current().localizedName ?? "Mac") {
         self.store = store
         self.defaults = defaults
         self.folder = folder
+        self.extraFolders = extraFolders
         self.name = name
         machine = Self.machineID(defaults)
         if defaults.object(forKey: "syncSince") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "syncSince") }
@@ -136,6 +151,7 @@ final class SyncEngine {
         } catch {
             log.error("Sync failed: \(error.localizedDescription, privacy: .public)")
         }
+        onSynced?()
     }
 
     private var own: URL { folder.appendingPathComponent(machine, isDirectory: true) }
@@ -211,7 +227,9 @@ final class SyncEngine {
 
     private func readOthers() throws {
         let fm = FileManager.default
-        guard let macs = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
+        let macs = ([folder] + extraFolders).flatMap {
+            (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        }
         var changedKeys: [String] = []
         var dataChanged = false
         for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
@@ -250,13 +268,17 @@ final class SyncEngine {
             }
         }
         if dataChanged { onData?() }
-        onPeers?(macs.filter { $0.lastPathComponent != machine && $0.hasDirectoryPath }.compactMap { mac in
+        // One entry per Mac, also when it comes both through iCloud and paired with a code.
+        var peers: [String: SyncPeer] = [:]
+        for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
             let id = mac.lastPathComponent
             let state = mac.appendingPathComponent("state.json")
-            let date = (try? state.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            guard let name = peerNames[id], let date else { return nil }
-            return SyncPeer(id: id, name: name, seen: date)
-        }.sorted { $0.name < $1.name })
+            guard let name = peerNames[id],
+                  let date = (try? state.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  date > peers[id]?.seen ?? .distantPast else { continue }
+            peers[id] = SyncPeer(id: id, name: name, seen: date)
+        }
+        onPeers?(peers.values.sorted { $0.name < $1.name })
     }
 
     /// Takes what's newer from another Mac's state. Returns the settings taken and whether anything else was.
