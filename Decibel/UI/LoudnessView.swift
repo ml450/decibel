@@ -637,7 +637,7 @@ private struct SourceMenu: View {
     var body: some View {
         let locked = model.loudness != nil
         Button { locked ? refusal.play() : show() } label: {
-            MenuLabel(title: model.loudnessFile ?? model.loudnessSource ?? L("All apps"),
+            MenuLabel(title: model.loudnessFile != nil ? L("File") : model.loudnessSource ?? L("All apps"),   // the name goes into History
                       symbol: model.loudnessFile == nil ? nil : "doc", chevron: model.loudnessFile == nil,
                       dimmed: model.loudnessSource == nil && model.loudnessFile == nil,   // grey until an app is picked
                       greyed: refusal.greyed, shakes: refusal.shakes, locked: locked)

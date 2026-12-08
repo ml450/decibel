@@ -602,6 +602,16 @@
         }
       }
     },
+    "File": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fil"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "nb": {
