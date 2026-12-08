@@ -126,19 +126,19 @@ struct LoudnessTimeline: View {
     /// Room at the left for the LUFS values, on the big one.
     private var gutter: CGFloat { expanded == true ? 24 : 0 }
 
-    /// Round LUFS values in what's on show, spaced so there are three or four.
+    /// LUFS values counted from the target (−14, then −19, −24… and −9 above), spaced so there are three or
+    /// four in what's on show.
     private func ticks(_ scale: Scale, _ view: Viewport) -> [Double] {
         let span = (scale.top - scale.bottom) / Double(view.zoom)
         let hi = scale.top - Double(view.y0) * (scale.top - scale.bottom)
         let lo = hi - span
         let step = [1.0, 2, 5, 10, 20].first { span / $0 <= 4 } ?? 20
-        var v = (hi / step).rounded(.down) * step
-        var out: [Double] = []
-        while v > lo + step * 0.3 {
-            if v < hi - step * 0.3 { out.append(v) }   // not squeezed against the top or bottom edge
-            v -= step
-        }
-        return out
+        let first = ((hi - target) / step).rounded(.down)
+        let last = ((lo - target) / step).rounded(.up)
+        guard first >= last else { return [] }
+        // Not squeezed against the top or bottom edge.
+        return stride(from: first, through: last, by: -1).map { target + $0 * step }
+            .filter { $0 < hi - step * 0.15 && $0 > lo + step * 0.15 }
     }
 
     // MARK: Zooming and moving about
