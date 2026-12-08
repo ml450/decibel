@@ -230,7 +230,9 @@ private struct HomePage: View {
                     .transaction(value: order) { if dragging == card { $0.animation = nil } }
                     // Reaches into the gaps around it, and between the two tiles, so they can be held too.
                     .contentShape(Rectangle().inset(by: -4))
-                    .simultaneousGesture(reorder(card))
+                    // Below the card's own controls: a press on a button, a row or a bar is theirs, so the
+                    // area that moves the card stops around them.
+                    .gesture(reorder(card))
             }
         }
         .coordinateSpace(name: Self.space)
@@ -314,9 +316,10 @@ private struct HomePage: View {
         if model.hoveredBucket != nil { model.hoveredBucket = nil }
     }
 
-    /// Within 14 pt of the card's edge (or, for the tiles, of the gap between them).
+    /// Within 28 pt of the card's edge (or, for the tiles, of the gap between them): the margin and a little
+    /// way in, such as a heading, but not the middle.
     private func nearEdge(_ card: HomeCard, _ p: CGPoint, in f: CGRect) -> Bool {
-        let x = p.x - f.minX, y = p.y - f.minY, m: CGFloat = 14
+        let x = p.x - f.minX, y = p.y - f.minY, m: CGFloat = 28
         if x < m || y < m || x > f.width - m || y > f.height - m { return true }
         return card == .tiles && abs(x - f.width / 2) < 4 + m
     }
