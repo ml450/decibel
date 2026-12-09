@@ -87,8 +87,8 @@ struct SyncPage: View {
     }
 
     /// Looking, where it happened: in the box this Mac typed into, or in place of the code the other Mac typed.
-    private var findingHere: Bool { searching || (waitingForMac && model.pairedByTyping) }
-    private var findingThere: Bool { Self.demoLook == "there" || (!searching && waitingForMac && !model.pairedByTyping) }
+    private var findingHere: Bool { searching || (waitingForMac && model.pairedByTyping == true) }
+    private var findingThere: Bool { Self.demoLook == "there" || (!searching && waitingForMac && model.pairedByTyping != true) }
 
     // MARK: Codes
 
@@ -154,7 +154,8 @@ struct SyncPage: View {
     /// The Mac that picks how syncing starts, while this one waits: the one the code was typed on.
     private var leader: SyncPeer? {
         if Self.demoLook == "waitfor" { return peers.first }
-        guard !chooseHere, !model.pairedByTyping else { return nil }
+        // Only where the code was shown, so two Macs never both wait.
+        guard !chooseHere, model.pairedByTyping == false else { return nil }
         let linked = Set(model.linkedMacs.map(\.id))
         return peers.first { linked.contains($0.id) }
     }

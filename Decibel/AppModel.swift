@@ -1242,9 +1242,9 @@ final class AppModel {
     /// When a code last paired this Mac with another (either way): its first files are on their way.
     private(set) var lastPaired: Date?
     /// This Mac typed the other's code (rather than showing its own).
-    /// The code was typed here (not shown): the user is at this Mac, so this one picks how syncing starts
-    /// and the other waits for it.
-    private(set) var pairedByTyping = UserDefaults.standard.bool(forKey: "syncPairedByTyping") {
+    /// The code was typed here (true) or shown here (false), last time a Mac was paired; nil: not known
+    /// (paired by an older Decibel). The Mac it was typed on picks how syncing starts; the other waits.
+    private(set) var pairedByTyping: Bool? = UserDefaults.standard.object(forKey: "syncPairedByTyping") as? Bool {
         didSet { UserDefaults.standard.set(pairedByTyping, forKey: "syncPairedByTyping") }
     }
     @ObservationIgnored private var typingCode = false
