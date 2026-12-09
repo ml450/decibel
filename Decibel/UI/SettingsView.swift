@@ -513,7 +513,9 @@ private struct SyncRow: View {
 
     var body: some View {
         let paused = Set(model.linkedMacs.filter(\.isPaused).map(\.id))
-        let count = model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) && !paused.contains($0.id) }.count
+        // Only once syncing has started: paired but not started isn't syncing with anyone yet.
+        let count = !model.syncSetUp ? 0
+            : model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) && !paused.contains($0.id) }.count
         Button(action: action) {
             HStack {
                 Text(L("Sync")).font(.system(size: 13))

@@ -1397,7 +1397,7 @@ private struct SettingsGear: View {
             withAnimation(.easeOut(duration: 0.3)) { turn += 90 }
             // On Settings it takes you back, like the back arrow.
             if model.page == .settings { model.goBack(); return }
-            if model.page == .sync { model.page = .settings; return }
+            if model.page == .sync { model.goBack(); return }   // as the back arrow: an unfinished pairing is let go
             model.backPage = model.page   // Back from Settings returns here (a device, the Loudness tab)
             model.page = .settings
         } label: {

@@ -132,8 +132,12 @@ final class AppModel {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
         if page == .sync {
-            // Opened and left without pairing anything: as if never turned on.
-            if syncEnabled, !syncSetUp, linkedMacs.isEmpty, syncPeers.isEmpty { syncEnabled = false }
+            // Left before Start Syncing: as if never turned on. A Mac paired meanwhile is let go (it hears it,
+            // and goes back to the codes), so next time starts from the codes, not halfway.
+            if syncEnabled, !syncSetUp {
+                for mac in linkedMacs { link?.disconnect(mac.id) }
+                syncEnabled = false
+            }
             page = .settings
             return
         }
