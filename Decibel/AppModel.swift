@@ -132,11 +132,12 @@ final class AppModel {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
         if page == .sync {
-            // Left before Start Syncing: as if never turned on. A Mac paired meanwhile is let go (it hears it,
-            // and goes back to the codes), so next time starts from the codes, not halfway.
+            // Left before Start Syncing: a Mac paired meanwhile is let go (it hears it, and goes back to the
+            // codes), so next time starts from the codes, not halfway. The code shown keeps its minute (back
+            // in time, it's still there); then syncing goes off, as if never turned on.
             if syncEnabled, !syncSetUp {
                 for mac in linkedMacs { link?.disconnect(mac.id) }
-                syncEnabled = false
+                if pairingCode == nil, linkedMacs.isEmpty { syncEnabled = false }
             }
             page = .settings
             return
@@ -1338,14 +1339,20 @@ final class AppModel {
     }
 
     /// Shows a code for another Mac to type (three minutes).
-    /// A new code every minute while one shows.
+    /// A new code every minute while Sync's page shows the codes.
     func showPairingCode() {
+        guard !isSnapshot else { return }
+        if !syncEnabled { syncEnabled = true }
         guard let link else { return }
         pairingCode = link.showCode()
         pairingCodeExpires = Date().addingTimeInterval(LocalLink.codeLife)
         let code = pairingCode
         DispatchQueue.main.asyncAfter(deadline: .now() + LocalLink.codeLife) { [weak self] in
-            if let self, self.pairingCode == code { self.showPairingCode() }
+            guard let self, self.pairingCode == code else { return }
+            if self.page == .sync { self.showPairingCode(); return }
+            // Gone from the page, and its code ran out: as if never turned on (unless syncing started).
+            self.hidePairingCode()
+            if self.syncEnabled, !self.syncSetUp, self.linkedMacs.isEmpty { self.syncEnabled = false }
         }
     }
 
@@ -1381,6 +1388,7 @@ final class AppModel {
             link?.stop()
             link = nil
             pairingCode = nil
+            pairingCodeExpires = nil
             if !syncPeers.isEmpty { syncPeers = [] }
             applyEarlierListening()
             return

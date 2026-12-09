@@ -53,9 +53,13 @@ struct SyncPage: View {
             .padding(12)
             .animation(.smooth(duration: 0.3), value: stage)
         }
-        .onAppear { if stage == .code { model.showPairingCode() } }
+        // A code whenever the codes show and there's none (a code still in its minute stays, also after
+        // going out and back in).
+        .onAppear { codeIfNeeded() }
+        .onChange(of: model.page) { codeIfNeeded() }
+        .onChange(of: model.pairingCode == nil) { codeIfNeeded() }
         .onChange(of: stage) { old, new in
-            if new == .code { model.showPairingCode() } else if old == .code { model.hidePairingCode(); codeProblem = nil }
+            if new == .code { codeIfNeeded() } else if old == .code { model.hidePairingCode(); codeProblem = nil }
         }
         // The other Mac picked and this one followed: the same check as when picking here.
         .onChange(of: model.syncSetUp) { was, now in
@@ -69,10 +73,12 @@ struct SyncPage: View {
         }
         // Not when the page went and came back at once (this one still sliding out as the new one came):
         // that would take the new one's code away.
-        .onDisappear {
-            if model.page != .sync { model.hidePairingCode() }
-            rightClicks.stop()
-        }
+        .onDisappear { rightClicks.stop() }
+    }
+
+    private func codeIfNeeded() {
+        guard model.page == .sync, stage == .code, model.pairingCode == nil else { return }
+        model.showPairingCode()
     }
 
     /// The other Macs, but not ones disconnected from.
