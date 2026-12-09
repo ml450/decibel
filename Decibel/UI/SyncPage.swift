@@ -491,15 +491,15 @@ private struct CodeTimer: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: expires == nil)) { context in
             let seconds = expires.map { max(0, $0.timeIntervalSince(context.date)) } ?? LocalLink.codeLife
             ZStack {
-                Circle().stroke(Color.primary.opacity(0.12), lineWidth: 2)
+                Circle().stroke(Color.primary.opacity(0.12), lineWidth: 3.5)
                 Circle().trim(from: 0, to: seconds / LocalLink.codeLife)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int(seconds.rounded(.up)))")
                     .font(.system(size: 9, weight: .semibold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            .frame(width: 22, height: 22)
+            .frame(width: 24, height: 24)
         }
         .opacity(expires == nil ? 0 : 1)
         .accessibilityHidden(true)
