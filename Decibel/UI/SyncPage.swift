@@ -110,8 +110,6 @@ struct SyncPage: View {
                                 .textSelection(.enabled)
                                 .contentTransition(.numericText())
                                 .animation(.smooth(duration: 0.3), value: model.pairingCode)
-                            CodeTimer(expires: model.pairingCodeExpires)
-                                .padding(.bottom, 4)
                             caption(L("Enter this code on your other Mac"))
                         }
                         .opacity(findingThere ? 0 : 1)
@@ -121,6 +119,12 @@ struct SyncPage: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 2)
+                // Top right: the seconds the code has left, in a ring that empties.
+                .overlay(alignment: .topTrailing) {
+                    CodeTimer(expires: model.pairingCodeExpires)
+                        .opacity(findingThere ? 0 : 1)
+                        .animation(.smooth(duration: 0.3), value: findingThere)
+                }
             }
             Card {
                 VStack(spacing: 8) {
@@ -479,18 +483,23 @@ struct SyncPage: View {
     }()
 }
 
-/// A thin line under the code, shrinking over the minute it works; a new code fills it again.
+/// The seconds a code has left, inside a ring that empties over its minute; a new code fills it again.
 private struct CodeTimer: View {
     let expires: Date?
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: expires == nil)) { context in
-            let left = expires.map { max(0, $0.timeIntervalSince(context.date)) / LocalLink.codeLife } ?? 1
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(Theme.accent.opacity(0.7)).frame(width: 120 * left)
+            let seconds = expires.map { max(0, $0.timeIntervalSince(context.date)) } ?? LocalLink.codeLife
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.12), lineWidth: 2)
+                Circle().trim(from: 0, to: seconds / LocalLink.codeLife)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int(seconds.rounded(.up)))")
+                    .font(.system(size: 9, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
-            .frame(width: 120, height: 3)
+            .frame(width: 22, height: 22)
         }
         .opacity(expires == nil ? 0 : 1)
         .accessibilityHidden(true)
