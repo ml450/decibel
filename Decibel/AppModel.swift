@@ -1311,7 +1311,7 @@ final class AppModel {
 
     /// `--snapshot … --page sync`: a code and another Mac found.
     func demoSync(found: Bool = true, running: Bool = false, look: String = "") {
-        pairingCode = "482913"
+        pairingCode = "482913"; pairingCodeExpires = Date().addingTimeInterval(40)
         let studio = SyncPeer(id: "demo", name: "ECM Mac Studio", seen: look == "offline" ? Date().addingTimeInterval(-7200) : Date())
         syncPeers = !found ? [] : look == "two"
             ? [studio, SyncPeer(id: "demo2", name: "Matias’ MacBook Air", seen: Date().addingTimeInterval(-1800))] : [studio]
@@ -1338,19 +1338,25 @@ final class AppModel {
     }
 
     /// Shows a code for another Mac to type (three minutes).
+    /// A new code every minute while one shows.
     func showPairingCode() {
         guard let link else { return }
         pairingCode = link.showCode()
+        pairingCodeExpires = Date().addingTimeInterval(LocalLink.codeLife)
         let code = pairingCode
-        DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
-            if self?.pairingCode == code { self?.hidePairingCode() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + LocalLink.codeLife) { [weak self] in
+            if let self, self.pairingCode == code { self.showPairingCode() }
         }
     }
 
     func hidePairingCode() {
         link?.hideCode()
         pairingCode = nil
+        pairingCodeExpires = nil
     }
+
+    /// When the code shown stops working (and a new one comes).
+    private(set) var pairingCodeExpires: Date?
 
     /// Types another Mac's code.
     func pair(code: String, done: @escaping (Result<LinkedMac, LocalLink.PairError>) -> Void) {

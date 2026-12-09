@@ -67,7 +67,12 @@ struct SyncPage: View {
             // The Mac just paired showed up.
             if addingMac, new.count > old.count { addingMac = false }
         }
-        .onDisappear { model.hidePairingCode(); rightClicks.stop() }
+        // Not when the page went and came back at once (this one still sliding out as the new one came):
+        // that would take the new one's code away.
+        .onDisappear {
+            if model.page != .sync { model.hidePairingCode() }
+            rightClicks.stop()
+        }
     }
 
     /// The other Macs, but not ones disconnected from.
@@ -105,6 +110,8 @@ struct SyncPage: View {
                                 .textSelection(.enabled)
                                 .contentTransition(.numericText())
                                 .animation(.smooth(duration: 0.3), value: model.pairingCode)
+                            CodeTimer(expires: model.pairingCodeExpires)
+                                .padding(.bottom, 4)
                             caption(L("Enter this code on your other Mac"))
                         }
                         .opacity(findingThere ? 0 : 1)
@@ -470,6 +477,24 @@ struct SyncPage: View {
         }
         return battery ? "laptopcomputer" : "desktopcomputer"
     }()
+}
+
+/// A thin line under the code, shrinking over the minute it works; a new code fills it again.
+private struct CodeTimer: View {
+    let expires: Date?
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: expires == nil)) { context in
+            let left = expires.map { max(0, $0.timeIntervalSince(context.date)) / LocalLink.codeLife } ?? 1
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(Theme.accent.opacity(0.7)).frame(width: 120 * left)
+            }
+            .frame(width: 120, height: 3)
+        }
+        .opacity(expires == nil ? 0 : 1)
+        .accessibilityHidden(true)
+    }
 }
 
 /// One choice in a row of them: a symbol over a name (two lines at most), outlined in the accent when picked.

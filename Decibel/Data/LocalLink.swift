@@ -160,11 +160,14 @@ final class LocalLink {
     private var wrongTries = 0
 
     /// Six digits, good for three minutes.
+    /// How long a code shown works before a new one takes its place.
+    static let codeLife: TimeInterval = 60
+
     func showCode() -> String {
         let digits = (0..<6).map { _ in String(Int.random(in: 0...9)) }.joined()
         code = digits
         wrongTries = 0
-        codeExpires = Date().addingTimeInterval(180)
+        codeExpires = Date().addingTimeInterval(Self.codeLife + 5)   // a moment's grace for a code typed at the end
         codeKey = Curve25519.KeyAgreement.PrivateKey()
         hostOnRelay(digits)
         return digits
