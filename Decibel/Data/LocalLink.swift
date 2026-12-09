@@ -90,7 +90,8 @@ final class LocalLink {
     func start() {
         guard listener == nil else { return }
         if relay != nil {
-            relayTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            // Often enough that a change shows up on the other Mac in seconds; unchanged boxes answer 304.
+            relayTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pull() }
             }
             pull()

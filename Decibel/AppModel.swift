@@ -542,10 +542,11 @@ final class AppModel {
         relaunch()
     }
 
-    func relaunch() {
+    func relaunch(background: Bool = false) {
         flush()
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
+        if background { config.arguments = ["--background"]; config.activates = false }
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
@@ -1359,6 +1360,11 @@ final class AppModel {
             engine?.sync()
         }
         engine.onSynced = { [weak link] in link?.push() }
+        // A setting changed here: send it within a couple of seconds, not at the next half-minute round.
+        settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil,
+                                                                  queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSoon() }
+        }
         engine.waiting = !syncSetUp
         self.link = link
         link.start()
@@ -1371,6 +1377,19 @@ final class AppModel {
         sync = engine
         flush()
         engine.start()
+    }
+
+    @ObservationIgnored private var settingsObserver: NSObjectProtocol?
+    @ObservationIgnored private var syncSoonPending = false
+
+    private func syncSoon() {
+        guard !syncSoonPending, sync != nil else { return }
+        syncSoonPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self else { return }
+            self.syncSoonPending = false
+            self.sync?.sync()
+        }
     }
 
     /// Writes this Mac's latest now (on quit), not at the next round.
@@ -1412,6 +1431,11 @@ final class AppModel {
             applyEarlierListening()
         }
         settingsRevision += 1
+        // macOS picks an app's language at launch: a new one from another Mac needs a quiet restart.
+        if keys.contains("AppleLanguages"), let code = d.stringArray(forKey: "AppleLanguages")?.first,
+           (code.hasPrefix("nb") ? "nb" : "en") != language {
+            relaunch(background: true)
+        }
     }
 
     /// Listening, devices or measurements came from another Mac.

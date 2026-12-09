@@ -1330,11 +1330,38 @@ private struct FooterBar: View {
 
     @ViewBuilder
     private var controls: some View {
+        SyncActivityIcon()
         PinButton()
         if showsSettings { settingsButton }
     }
 
     private var settingsButton: some View { SettingsGear() }
+}
+
+/// Turning while something goes to or comes from another Mac; gone otherwise. A click opens Sync.
+private struct SyncActivityIcon: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let busy = !model.syncBusy.isEmpty
+        Button {
+            withAnimation(.smooth(duration: 0.3)) { model.page = .sync }
+        } label: {
+            TimelineView(.animation(paused: !busy)) { context in
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 13, weight: .regular))
+                    .rotationEffect(.degrees(busy ? context.date.timeIntervalSinceReferenceDate * 180 : 0))
+            }
+            .frame(width: 22, height: 22)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(IconButton(active: false))
+        .opacity(busy ? 1 : 0)
+        .allowsHitTesting(busy)
+        .animation(.smooth(duration: 0.3), value: busy)
+        .accessibilityLabel(L("Syncing"))
+        .accessibilityHidden(!busy)
+    }
 }
 
 /// Always there: grey, it lets the panel close on clicks elsewhere; in the accent, it's pinned open. A
