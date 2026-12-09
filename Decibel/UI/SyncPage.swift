@@ -599,7 +599,7 @@ private struct CodeBox: View {
     @State private var hovering = false
     @State private var pairing = false
     @State private var wrong = false
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -607,14 +607,10 @@ private struct CodeBox: View {
                 Text("000 000").font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(.tertiary)
                     .frame(width: 100)
             } else {
-            TextField("", text: $typed, prompt: Text("000 000"))
-                .textFieldStyle(.plain)
-                .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(wrong ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
-                .multilineTextAlignment(.center)
-                .focused($focused)
-                .disabled(pairing)
-                .frame(width: 100)
+            // AppKit's own field, so the text sits at the same height typing as not (SwiftUI's moved up a
+            // few points once clicked into).
+            CodeField(text: $typed, focused: $focused, wrong: wrong, enabled: !pairing)
+                .frame(width: 100, height: 30)
                 .opacity(hovering || focused || !typed.isEmpty ? 1 : 0.8)
                 .onChange(of: typed) { _, new in
                     let digits = String(new.filter(\.isNumber).prefix(6))
@@ -655,3 +651,93 @@ private struct CodeBox: View {
     }
 }
 
+
+/// The code box's field: a plain AppKit text field whose text is drawn, edited and selected in the same
+/// vertically centred place, so nothing moves when it's clicked into.
+private struct CodeField: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var focused: Bool
+    let wrong: Bool
+    let enabled: Bool
+
+    private static let font: NSFont = {
+        let base = NSFont.systemFont(ofSize: 20, weight: .semibold)
+        let rounded = base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor
+        let digits = rounded.addingAttributes([.featureSettings: [[
+            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]]])
+        return NSFont(descriptor: digits, size: 20) ?? base
+    }()
+
+    final class Cell: NSTextFieldCell {
+        private func centred(_ rect: NSRect) -> NSRect {
+            let height = ceil(font.map { $0.ascender - $0.descender + $0.leading } ?? rect.height)
+            return NSRect(x: rect.minX, y: rect.minY + floor((rect.height - height) / 2), width: rect.width, height: height)
+        }
+        override func titleRect(forBounds rect: NSRect) -> NSRect { centred(super.titleRect(forBounds: rect)) }
+        override func drawInterior(withFrame frame: NSRect, in view: NSView) {
+            super.drawInterior(withFrame: centred(frame), in: view)
+        }
+        override func edit(withFrame rect: NSRect, in view: NSView, editor: NSText, delegate: Any?, event: NSEvent?) {
+            super.edit(withFrame: centred(rect), in: view, editor: editor, delegate: delegate, event: event)
+        }
+        override func select(withFrame rect: NSRect, in view: NSView, editor: NSText, delegate: Any?, start: Int, length: Int) {
+            super.select(withFrame: centred(rect), in: view, editor: editor, delegate: delegate, start: start, length: length)
+        }
+    }
+
+    final class Field: NSTextField {
+        override class var cellClass: AnyClass? { get { Cell.self } set {} }
+        var onFocus: ((Bool) -> Void)?
+        override func becomeFirstResponder() -> Bool {
+            let became = super.becomeFirstResponder()
+            if became { onFocus?(true) }
+            return became
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: CodeField
+        init(_ parent: CodeField) { self.parent = parent }
+        func controlTextDidChange(_ note: Notification) {
+            guard let field = note.object as? NSTextField else { return }
+            parent.text = field.stringValue
+        }
+        func controlTextDidEndEditing(_ note: Notification) { parent.focused = false }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> Field {
+        let field = Field()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.alignment = .center
+        field.font = Self.font
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.placeholderAttributedString = NSAttributedString(string: "000 000", attributes: [
+            .font: Self.font, .foregroundColor: NSColor.tertiaryLabelColor,
+            .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
+        field.delegate = context.coordinator
+        field.onFocus = { [weak coordinator = context.coordinator] _ in
+            DispatchQueue.main.async { coordinator?.parent.focused = true }
+        }
+        return field
+    }
+
+    func updateNSView(_ field: Field, context: Context) {
+        context.coordinator.parent = self
+        if field.stringValue != text { field.stringValue = text }
+        field.textColor = wrong ? .systemRed : .labelColor
+        field.isEnabled = enabled
+        let isFirst = field.currentEditor() != nil
+        if focused, !isFirst, let window = field.window {
+            DispatchQueue.main.async { window.makeFirstResponder(field) }
+        } else if !focused, isFirst {
+            DispatchQueue.main.async { field.window?.makeFirstResponder(nil) }
+        }
+    }
+}
