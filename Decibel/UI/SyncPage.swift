@@ -430,7 +430,7 @@ private struct LevelBars: View {
 }
 
 /// Dots lighting up one after another, from one Mac to the other.
-private struct TravellingDots: View {
+struct TravellingDots: View {
     var size: CGFloat = 5
     var count = 4
 

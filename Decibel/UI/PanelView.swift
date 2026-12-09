@@ -1338,7 +1338,8 @@ private struct FooterBar: View {
     private var settingsButton: some View { SettingsGear() }
 }
 
-/// Turning while something goes to or comes from another Mac; gone otherwise. A click opens Sync.
+/// Three travelling dots (as on Sync's page) while something goes to or comes from another Mac; gone
+/// otherwise. A click opens Sync.
 private struct SyncActivityIcon: View {
     @Environment(AppModel.self) private var model
 
@@ -1347,10 +1348,8 @@ private struct SyncActivityIcon: View {
         Button {
             withAnimation(.smooth(duration: 0.3)) { model.page = .sync }
         } label: {
-            TimelineView(.animation(paused: !busy)) { context in
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 13, weight: .regular))
-                    .rotationEffect(.degrees(busy ? context.date.timeIntervalSinceReferenceDate * 180 : 0))
+            Group {
+                if busy { TravellingDots(size: 4, count: 3) }
             }
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
