@@ -1373,6 +1373,13 @@ final class AppModel {
             self.linkedMacs = link.linked
             self.disconnectedMacs = Self.readDisconnected()
             engine?.sync()
+            // The last Mac removed: the next one paired starts over, with picking whose settings and listening.
+            if self.syncSetUp, link.linked.isEmpty,
+               self.syncPeers.allSatisfy({ self.disconnectedMacs.contains($0.id) }) {
+                self.syncSetUp = false
+                UserDefaults.standard.set(false, forKey: "syncSetUp")
+                engine?.waiting = true
+            }
         }
         engine.onSynced = { [weak link] in link?.push() }
         // A setting changed here: send it within a couple of seconds, not at the next half-minute round.
