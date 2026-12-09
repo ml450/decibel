@@ -515,7 +515,7 @@ private struct SyncRow: View {
         let count = model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) }.count
         Button(action: action) {
             HStack {
-                Text(L("Sync with Other Macs")).font(.system(size: 13))
+                Text(L("Sync")).font(.system(size: 13))
                 Spacer()
                 Text(!model.syncEnabled ? L("Off") : count == 0 ? L("On") : count == 1 ? L("1 Mac") : L("%lld Macs", count))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
