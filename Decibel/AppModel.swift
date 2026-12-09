@@ -1231,6 +1231,15 @@ final class AppModel {
         link?.setConnected(id, on)
     }
 
+    /// Macs hidden from Sync's list (and disconnected), this Mac's own choice.
+    private(set) var hiddenSyncMacs = Set(UserDefaults.standard.stringArray(forKey: "syncHiddenMacs") ?? [])
+
+    /// Hiding disconnects it too; showing it again leaves it disconnected until switched on.
+    func setSyncMacHidden(_ id: String, _ hidden: Bool) {
+        if hidden { hiddenSyncMacs.insert(id); link?.setConnected(id, false) } else { hiddenSyncMacs.remove(id) }
+        UserDefaults.standard.set(hiddenSyncMacs.sorted(), forKey: "syncHiddenMacs")
+    }
+
     /// Takes it off the list on both Macs; each keeps what it has so far.
     func removeMac(_ id: String) {
         link?.disconnect(id)

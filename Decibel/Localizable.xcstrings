@@ -252,6 +252,26 @@
         }
       }
     },
+    "Are you sure you want to hide this Mac? You'll be disconnected from it. Both Macs keep everything synced so far.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er du sikker på at du vil skjule denne Mac-en? Du blir koblet fra den. Begge Mac-ene beholder alt som er synkronisert så langt."
+          }
+        }
+      }
+    },
+    "Are you sure you want to remove this Mac? You'll be disconnected, and it's taken off the list on both Macs. Both keep everything synced so far.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er du sikker på at du vil fjerne denne Mac-en? Du blir koblet fra, og den fjernes fra lista på begge Mac-ene. Begge beholder alt som er synkronisert så langt."
+          }
+        }
+      }
+    },
     "Audio Access Needed": {
       "localizations": {
         "nb": {
@@ -278,16 +298,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tilbake"
-          }
-        }
-      }
-    },
-    "Both Macs keep everything synced so far. To sync again, add it with a new code.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Begge Mac-ene beholder alt som er synkronisert så langt. For å synkronisere igjen, legg den til med en ny kode."
           }
         }
       }
@@ -878,6 +888,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skjul"
+          }
+        }
+      }
+    },
+    "Hide “%@”?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjule «%@»?"
           }
         }
       }

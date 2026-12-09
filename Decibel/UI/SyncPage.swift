@@ -20,6 +20,7 @@ struct SyncPage: View {
     @State private var rightClicks = RightClickWatcher()
     /// The Mac row swiped open, if any.
     @State private var openRow: String?
+    @State private var showHidden = false
 
     private enum Phase { case idle, syncing, done }
 
@@ -257,25 +258,44 @@ struct SyncPage: View {
                 VStack(spacing: 10) {
                     TimelineView(.periodic(from: .now, by: 10)) { context in
                         VStack(spacing: 8) {
-                            ForEach(Array(peers.enumerated()), id: \.element.id) { i, peer in
+                            ForEach(Array(listed.enumerated()), id: \.element.id) { i, peer in
                                 if i > 0 { Divider() }
                                 peerRow(peer, now: context.date)
+                                    .opacity(model.hiddenSyncMacs.contains(peer.id) ? 0.5 : 1)
+                            }
+                            if hiddenCount > 0 {
+                                if !listed.isEmpty { Divider() }
+                                Button {
+                                    withAnimation(.smooth(duration: 0.35)) { showHidden.toggle() }
+                                } label: {
+                                    Text("\(showHidden ? L("Hide") : L("Show")) \(hiddenCount) hidden")
+                                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
                 .frame(maxWidth: .infinity)
             }
+            .animation(.smooth(duration: 0.35), value: model.hiddenSyncMacs)
             Button(L("Add Mac")) { withAnimation(.smooth(duration: 0.3)) { addingMac = true } }
                 .buttonStyle(.pill(.prominent, wide: true))
                 .padding(.top, 2)
         }
     }
 
+    /// The Macs in the list: hidden ones only while shown.
+    private var listed: [SyncPeer] { peers.filter { showHidden || !model.hiddenSyncMacs.contains($0.id) } }
+    private var hiddenCount: Int { peers.filter { model.hiddenSyncMacs.contains($0.id) }.count }
+
     private func peerRow(_ peer: SyncPeer, now: Date) -> some View {
         let link = model.linkedMacs.first { $0.id == peer.id }
         let paired = model.isSnapshot || link != nil
         let connected = !(link?.isPaused ?? (Self.demoLook == "paused"))
+        let hidden = model.hiddenSyncMacs.contains(peer.id)
         return HStack(spacing: 10) {
             Image(systemName: Self.symbol(for: peer.name)).font(.system(size: 16))
                 .foregroundStyle(.secondary)
@@ -303,6 +323,7 @@ struct SyncPage: View {
                             .init(connected ? L("Disconnect") : L("Connect")) {
                                 withAnimation(.smooth(duration: 0.3)) { model.setMacConnected(peer.id, !connected) }
                             },
+                            .init(hidden ? L("Unhide") : L("Hide")) { setHidden(peer, !hidden) },
                             .init(L("Remove"), destructive: true) { remove(peer) },
                         ], for: event)
                     }
@@ -310,12 +331,12 @@ struct SyncPage: View {
                 }
             } else { rightClicks.stop() }
         }
-        // As on the other pages: swipe right to disconnect (or connect again), left to remove.
+        // As on the other pages: swipe right to hide (or unhide), left to remove.
         .modifier(Swipeable(
             id: peer.id, open: $openRow,
-            leading: SwipeButton(title: connected ? L("Disconnect") : L("Connect"),
-                                 symbol: connected ? "wifi.slash" : "wifi", color: nil) {
-                withAnimation(.smooth(duration: 0.3)) { model.setMacConnected(peer.id, !connected) }
+            leading: SwipeButton(title: hidden ? L("Unhide") : L("Hide"),
+                                 symbol: hidden ? "eye.fill" : "eye.slash.fill", color: nil) {
+                setHidden(peer, !hidden)
             },
             trailing: SwipeButton(title: L("Remove"), symbol: "trash.fill", color: nil) { remove(peer) },
             enabled: paired,
@@ -325,6 +346,7 @@ struct SyncPage: View {
         .accessibilityAction(named: connected ? L("Disconnect") : L("Connect")) {
             if paired { model.setMacConnected(peer.id, !connected) }
         }
+        .accessibilityAction(named: hidden ? L("Unhide") : L("Hide")) { if paired { setHidden(peer, !hidden) } }
         .accessibilityAction(named: L("Remove")) { if paired { remove(peer) } }
     }
 
@@ -346,11 +368,24 @@ struct SyncPage: View {
         .animation(.smooth(duration: 0.3), value: model.syncBusy)
     }
 
+    private func setHidden(_ peer: SyncPeer, _ hide: Bool) {
+        if hide {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = L("Hide “%@”?", peer.name)
+            alert.informativeText = L("Are you sure you want to hide this Mac? You'll be disconnected from it. Both Macs keep everything synced so far.")
+            alert.addButton(withTitle: L("Hide"))
+            alert.addButton(withTitle: L("Cancel"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        withAnimation(.smooth(duration: 0.35)) { model.setSyncMacHidden(peer.id, hide) }
+    }
+
     private func remove(_ peer: SyncPeer) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Remove “%@”?", peer.name)
-        alert.informativeText = L("Both Macs keep everything synced so far. To sync again, add it with a new code.")
+        alert.informativeText = L("Are you sure you want to remove this Mac? You'll be disconnected, and it's taken off the list on both Macs. Both keep everything synced so far.")
         alert.addButton(withTitle: L("Remove")).hasDestructiveAction = true
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }

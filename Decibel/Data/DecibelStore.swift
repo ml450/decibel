@@ -196,7 +196,7 @@ final class DecibelStore {
     /// Everything the user has set up. UserDefaults already outlives updates; this copy brings it all back
     /// after Uninstall (keeping history) or on a new Mac with the old database. A new setting belongs here.
     static let keptSettings = ["deviceDefaultOffsets", "deviceImpedances", "deviceSymbols",
-                               "jackOutputs", "jackCurrent", "calibrationReference", "gameHubEQ",
+                               "jackOutputs", "jackCurrent", "syncHiddenMacs", "calibrationReference", "gameHubEQ",
                                "gameHubEQPreset", "gameHubEQManual", "gameHubEQSaved", "gameHubAttenuation",
                                // Settings
                                "showLevelInMenuBar", "openCombo", "pinCombo", "AppleLanguages",

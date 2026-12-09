@@ -198,7 +198,7 @@ final class SyncEngine {
     /// Everything kept with the history, but not what belongs to this Mac's own hardware (the headphone jack,
     /// its speakers' EQ).
     func syncedKeys() -> [String] {
-        let fixed = DecibelStore.keptSettings.filter { !["jackOutputs", "jackCurrent"].contains($0) }
+        let fixed = DecibelStore.keptSettings.filter { !Self.ownSettings.contains($0) }
         let eq = defaults.dictionaryRepresentation().keys.filter(Self.isSyncedEQ)
         return fixed + eq.sorted()
     }
@@ -208,8 +208,11 @@ final class SyncEngine {
     }
 
     private func isSynced(_ key: String) -> Bool {
-        (DecibelStore.keptSettings.contains(key) && !["jackOutputs", "jackCurrent"].contains(key)) || Self.isSyncedEQ(key)
+        (DecibelStore.keptSettings.contains(key) && !Self.ownSettings.contains(key)) || Self.isSyncedEQ(key)
     }
+
+    /// Kept, but this Mac's own: its headphone jack, and which Macs it hides from its list.
+    static let ownSettings: Set<String> = ["jackOutputs", "jackCurrent", "syncHiddenMacs"]
 
     private func currentValue(_ key: String) -> String {
         defaults.object(forKey: key)
