@@ -512,7 +512,8 @@ private struct SyncRow: View {
     @State private var hovering = false
 
     var body: some View {
-        let count = model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) }.count
+        let paused = Set(model.linkedMacs.filter(\.isPaused).map(\.id))
+        let count = model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) && !paused.contains($0.id) }.count
         Button(action: action) {
             HStack {
                 Text(L("Sync")).font(.system(size: 13))

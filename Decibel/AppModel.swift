@@ -1226,7 +1226,13 @@ final class AppModel {
     @ObservationIgnored private var typingCode = false
 
     /// Stops syncing with a paired Mac; both keep everything up to now.
-    func disconnectMac(_ id: String) {
+    /// Off: stops syncing with it for now, still listed (the other Mac switches off too). On: again.
+    func setMacConnected(_ id: String, _ on: Bool) {
+        link?.setConnected(id, on)
+    }
+
+    /// Takes it off the list on both Macs; each keeps what it has so far.
+    func removeMac(_ id: String) {
         link?.disconnect(id)
     }
 

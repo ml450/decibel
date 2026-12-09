@@ -440,7 +440,22 @@ enum SelfTest {
                     return FileManager.default.fileExists(atPath: farFile.path)
                 }
                 check("paired Macs apart send their files, encrypted", (try? Data(contentsOf: farFile)) == big, "")
-                // R disconnects: S hears it and stops too; what S got from R stays (frozen), nothing is sent anymore.
+                // R switches S off: S follows, both keep it listed; R switches it on again: S follows again.
+                lr.setConnected("mac-s", false)
+                waitLong {
+                    ls.pull()
+                    return ls.linked.first?.isPaused == true
+                }
+                let bothOff = lr.linked.first?.isPaused == true && ls.linked.first?.isPaused == true
+                lr.setConnected("mac-s", true)
+                waitLong {
+                    ls.pull()
+                    return ls.linked.first?.isPaused == false
+                }
+                check("disconnecting for now: both switch off, then on again, still listed",
+                      bothOff && lr.linked.count == 1 && ls.linked.first?.isPaused == false,
+                      "off: \(bothOff), S paused: \(String(describing: ls.linked.first?.paused))")
+                                // R disconnects: S hears it and stops too; what S got from R stays (frozen), nothing is sent anymore.
                 lr.disconnect("mac-s")
                 waitLong {
                     ls.pull()

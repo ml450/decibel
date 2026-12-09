@@ -10,6 +10,12 @@ struct LinkedMac: Codable, Equatable, Identifiable {
     var id: String
     var name: String
     var key: String   // 32 bytes, base64
+    /// Disconnected for now (either Mac switched it off): still listed, nothing goes either way.
+    var paused: Bool? = nil
+    /// When it was last switched off or on, on either Mac: the later switch wins.
+    var switched: Double? = nil
+
+    var isPaused: Bool { paused == true }
 }
 
 /// Syncing with Macs on other Apple Accounts, over the local network or, when they're apart, through Decibel's relay. One Mac shows a six-digit code, the other
@@ -51,7 +57,9 @@ final class LocalLink {
     /// Listening, settings or devices going to or coming from a paired Mac (not just its "still here").
     var onActivity: ((String, Bool) -> Void)?
 
-    private static func isNews(_ name: String) -> Bool { name != SyncEngine.aliveFile && name != byeFile }
+    private static func isNews(_ name: String) -> Bool {
+        name != SyncEngine.aliveFile && name != byeFile && name != pauseFile && name != resumeFile
+    }
 
     private(set) var linked: [LinkedMac]
     /// The code on screen, while one is.
@@ -289,6 +297,58 @@ final class LocalLink {
     }
 
     static let byeFile = "bye.json"
+    static let pauseFile = "pause.json"
+    static let resumeFile = "resume.json"
+
+    /// Disconnects (off) or connects again (on) a paired Mac, keeping it listed; the other Mac follows.
+    func setConnected(_ id: String, _ on: Bool) {
+        guard let i = linked.firstIndex(where: { $0.id == id }), linked[i].isPaused == on else { return }
+        let at = Date().timeIntervalSince1970
+        apply(i, on: on, at: at)
+        guard let key = linked[i].symmetricKey else { return }
+        if !on {
+            // Off: a list with only that, where its files were listed; nothing more goes until it's on again.
+            if let endpoint = nearby[id], let plain = try? JSONEncoder().encode([Self.pauseFile: Data(String(at).utf8).base64EncodedString()]),
+               let box = try? ChaChaPoly.seal(plain, using: key).combined {
+                let connection = NWConnection(to: endpoint, using: .tcp)
+                connection.start(queue: .main)
+                send(Message(kind: "files", machine: machine, box: box.base64EncodedString()), on: connection) { _ in connection.cancel() }
+            }
+            if let relay, let list = try? JSONEncoder().encode([Self.pauseFile: at]), let box = Self.seal(list, key) {
+                let index = Self.fileBox(key, machine, "index")
+                Task { try? await relay.put(index, box, ttl: Self.fileLife) }
+            }
+        } else {
+            if let endpoint = nearby[id], let plain = try? JSONEncoder().encode([Self.resumeFile: Data(String(at).utf8).base64EncodedString()]),
+               let box = try? ChaChaPoly.seal(plain, using: key).combined {
+                let connection = NWConnection(to: endpoint, using: .tcp)
+                connection.start(queue: .main)
+                send(Message(kind: "files", machine: machine, box: box.base64EncodedString()), on: connection) { _ in connection.cancel() }
+            }
+            push()
+            pull()
+        }
+    }
+
+    /// The other Mac switched it: follows, unless this one switched it later.
+    private func switched(_ id: String, on: Bool, at: Double) {
+        guard let i = linked.firstIndex(where: { $0.id == id }), at > (linked[i].switched ?? 0) else { return }
+        guard linked[i].isPaused == on else { linked[i].switched = at; save(); return }
+        apply(i, on: on, at: at)
+        if on { push() }
+    }
+
+    private func apply(_ i: Int, on: Bool, at: Double) {
+        let id = linked[i].id
+        linked[i].paused = on ? nil : true
+        linked[i].switched = at
+        save()
+        // On again: everything goes over once more, so both are up to date.
+        sent[id] = nil
+        relaySent[id] = nil
+        relayGot[id] = nil
+        onDisconnected?(id)
+    }
 
     func forget(_ id: String) {
         if let mac = linked.first(where: { $0.id == id }), let relay, let key = mac.symmetricKey {
@@ -313,7 +373,7 @@ final class LocalLink {
     func push(overriding endpoints: [String: NWEndpoint]? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: outbox, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         pushToRelay(files)
-        for mac in linked where !sending.contains(mac.id) {
+        for mac in linked where !sending.contains(mac.id) && !mac.isPaused {
             guard let endpoint = endpoints?[mac.id] ?? nearby[mac.id],
                   let keyData = Data(base64Encoded: mac.key) else { continue }
             var batch: [String: String] = [:]
@@ -388,6 +448,12 @@ final class LocalLink {
             disconnect(mac.id, tell: false)
             return
         }
+        for (control, on) in [(Self.pauseFile, false), (Self.resumeFile, true)] {
+            if let at = files[control].flatMap({ Data(base64Encoded: $0) }).flatMap({ Double(String(decoding: $0, as: UTF8.self)) }) {
+                switched(mac.id, on: on, at: at)
+            }
+        }
+        guard linked.first(where: { $0.id == mac.id })?.isPaused == false else { return }
         if files.keys.contains(where: Self.isNews) {
             onActivity?(mac.id, true)
             onActivity?(mac.id, false)
@@ -395,6 +461,7 @@ final class LocalLink {
         for (name, base64) in files {
             // Only plain file names: nothing outside its folder.
             guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json"),
+                  name != Self.pauseFile, name != Self.resumeFile,
                   let data = Data(base64Encoded: base64) else { continue }
             try? data.write(to: folder.appendingPathComponent(name), options: .atomic)
         }
@@ -495,7 +562,7 @@ final class LocalLink {
         guard !relayPushing else { relayPushAgain = true; return }
         var jobs: [(mac: String, uploads: [(String, Data)], index: (String, Data), dates: [String: Date])] = []
         let json = files.filter { $0.pathExtension == "json" }
-        for mac in linked {
+        for mac in linked where !mac.isPaused {
             guard let key = mac.symmetricKey else { continue }
             var uploads: [(String, Data)] = []
             var dates: [String: Date] = [:]
@@ -509,6 +576,7 @@ final class LocalLink {
                 uploads.append((Self.fileBox(key, machine, "file|\(name)"), box))
                 dates[name] = date
             }
+            if let at = mac.switched { index[Self.resumeFile] = at }   // switched back on: the other Mac follows
             guard !uploads.isEmpty, let list = try? JSONEncoder().encode(index), let box = Self.seal(list, key) else { continue }
             jobs.append((mac.id, uploads, (Self.fileBox(key, machine, "index"), box), dates))
         }
@@ -552,13 +620,20 @@ final class LocalLink {
                     if self.linked.contains(where: { $0.id == mac.id }) { self.disconnect(mac.id, tell: false); any = true }
                     continue
                 }
+                if let at = index[Self.pauseFile] { self.switched(mac.id, on: false, at: at) }
+                if let at = index[Self.resumeFile] { self.switched(mac.id, on: true, at: at) }
+                guard self.linked.first(where: { $0.id == mac.id })?.isPaused == false else {
+                    self.relayIndexTag[mac.id] = tag
+                    continue
+                }
                 let folder = self.inbox.appendingPathComponent(mac.id, isDirectory: true)
                 var complete = true
                 let news = index.contains { self.relayGot[mac.id]?[$0.key] != $0.value && Self.isNews($0.key) }
                 if news { self.onActivity?(mac.id, true) }
                 defer { if news { self.onActivity?(mac.id, false) } }
                 for (name, date) in index where self.relayGot[mac.id]?[name] != date {
-                    guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json") else { continue }
+                    guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json"),
+                          name != Self.pauseFile, name != Self.resumeFile else { continue }
                     guard case .data(let box, _)? = try? await relay.get(Self.fileBox(key, mac.id, "file|\(name)"), etag: nil),
                           let plain = Self.open(box, key), self.linked.contains(where: { $0.id == mac.id }) else { complete = false; continue }
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

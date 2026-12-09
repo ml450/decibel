@@ -282,12 +282,12 @@
         }
       }
     },
-    "Both Macs keep everything synced so far. From now on, changes stay on each Mac.": {
+    "Both Macs keep everything synced so far. To sync again, add it with a new code.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Begge Mac-ene beholder alt som er synkronisert til nå. Fra nå av blir endringer på hver Mac."
+            "value": "Begge Mac-ene beholder alt som er synkronisert så langt. For å synkronisere igjen, legg den til med en ny kode."
           }
         }
       }
@@ -428,6 +428,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kommando ⌘"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble til"
           }
         }
       }
@@ -718,26 +728,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Koble fra"
-          }
-        }
-      }
-    },
-    "Disconnect from “%@”?": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koble fra «%@»?"
-          }
-        }
-      }
-    },
-    "Disconnect…": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koble fra …"
           }
         }
       }

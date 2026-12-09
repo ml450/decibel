@@ -271,7 +271,9 @@ struct SyncPage: View {
     }
 
     private func peerRow(_ peer: SyncPeer, now: Date) -> some View {
-        let paired = model.isSnapshot || model.linkedMacs.contains { $0.id == peer.id }
+        let link = model.linkedMacs.first { $0.id == peer.id }
+        let paired = model.isSnapshot || link != nil
+        let connected = !(link?.isPaused ?? (Self.demoLook == "paused"))
         return HStack(spacing: 10) {
             Image(systemName: Self.symbol(for: peer.name)).font(.system(size: 16))
                 .foregroundStyle(.secondary)
@@ -282,9 +284,9 @@ struct SyncPage: View {
                 status(of: peer, now: now)
             }
             Spacer(minLength: 8)
-            // On while they sync; off disconnects (each Mac keeps what it has).
-            Toggle(L("Sync with %@", peer.name), isOn: Binding(get: { true }, set: { on in
-                if !on { disconnect(peer) }
+            // On while they sync; off disconnects for now (each Mac keeps what it has, and the row stays).
+            Toggle(L("Sync with %@", peer.name), isOn: Binding(get: { connected }, set: { on in
+                withAnimation(.smooth(duration: 0.3)) { model.setMacConnected(peer.id, on) }
             }))
             .labelsHidden().toggleStyle(PanelSwitchStyle())
             .disabled(!paired)
@@ -295,14 +297,19 @@ struct SyncPage: View {
             if inside {
                 rightClicks.start { event in
                     DispatchQueue.main.async {
-                        PopupMenu.show([.init(L("Disconnect…"), destructive: true) { disconnect(peer) }], for: event)
+                        PopupMenu.show([
+                            .init(connected ? L("Disconnect") : L("Connect")) {
+                                withAnimation(.smooth(duration: 0.3)) { model.setMacConnected(peer.id, !connected) }
+                            },
+                            .init(L("Remove"), destructive: true) { remove(peer) },
+                        ], for: event)
                     }
                     return true
                 }
             } else { rightClicks.stop() }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: L("Disconnect…")) { if paired { disconnect(peer) } }
+        .accessibilityAction(named: L("Remove")) { if paired { remove(peer) } }
     }
 
     @ViewBuilder private func status(of peer: SyncPeer, now: Date) -> some View {
@@ -323,15 +330,15 @@ struct SyncPage: View {
         .animation(.smooth(duration: 0.3), value: model.syncBusy)
     }
 
-    private func disconnect(_ peer: SyncPeer) {
+    private func remove(_ peer: SyncPeer) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = L("Disconnect from “%@”?", peer.name)
-        alert.informativeText = L("Both Macs keep everything synced so far. From now on, changes stay on each Mac.")
-        alert.addButton(withTitle: L("Disconnect")).hasDestructiveAction = true
+        alert.messageText = L("Remove “%@”?", peer.name)
+        alert.informativeText = L("Both Macs keep everything synced so far. To sync again, add it with a new code.")
+        alert.addButton(withTitle: L("Remove")).hasDestructiveAction = true
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        withAnimation(.smooth(duration: 0.3)) { model.disconnectMac(peer.id) }
+        withAnimation(.smooth(duration: 0.3)) { model.removeMac(peer.id) }
     }
 
     // MARK: Pieces
