@@ -372,12 +372,32 @@
         }
       }
     },
+    "Choose Here": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg her"
+          }
+        }
+      }
+    },
     "Choose a Mac to continue": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Velg en Mac for å fortsette"
+          }
+        }
+      }
+    },
+    "Choose settings and listening on %@.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg innstillinger og lytting på %@."
           }
         }
       }
@@ -2458,6 +2478,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volumtaster"
+          }
+        }
+      }
+    },
+    "Waiting for %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venter på %@"
           }
         }
       }

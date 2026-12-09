@@ -18,6 +18,8 @@ struct SyncPage: View {
     @State private var nudge = false
     @State private var phase = Phase.idle
     @State private var rightClicks = RightClickWatcher()
+    /// Picking here after all, though the other Mac was where the code was typed.
+    @State private var chooseHere = false
     /// The Mac row swiped open, if any.
     @State private var openRow: String?
     @State private var showHidden = false
@@ -42,7 +44,8 @@ struct SyncPage: View {
             ZStack(alignment: .top) {
                 switch stage {
                 case .code: codes.transition(.opacity)
-                case .choose: choose.transition(.opacity)
+                case .choose:
+                    if let leader = leader { waitingFor(leader).transition(.opacity) } else { choose.transition(.opacity) }
                 case .starting: starting.transition(.opacity)
                 case .running: running.transition(.opacity)
                 }
@@ -53,6 +56,12 @@ struct SyncPage: View {
         .onAppear { if stage == .code { model.showPairingCode() } }
         .onChange(of: stage) { old, new in
             if new == .code { model.showPairingCode() } else if old == .code { model.hidePairingCode(); codeProblem = nil }
+        }
+        // The other Mac picked and this one followed: the same check as when picking here.
+        .onChange(of: model.syncSetUp) { was, now in
+            guard now, !was, phase == .idle else { return }
+            phase = .done
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { withAnimation(.smooth(duration: 0.4)) { phase = .idle } }
         }
         .onChange(of: peers.map(\.id)) { old, new in
             // The Mac just paired showed up.
@@ -141,6 +150,36 @@ struct SyncPage: View {
     }
 
     // MARK: Choosing
+
+    /// The Mac that picks how syncing starts, while this one waits: the one the code was typed on.
+    private var leader: SyncPeer? {
+        if Self.demoLook == "waitfor" { return peers.first }
+        guard !chooseHere, !model.pairedByTyping else { return nil }
+        let linked = Set(model.linkedMacs.map(\.id))
+        return peers.first { linked.contains($0.id) }
+    }
+
+    private func waitingFor(_ mac: SyncPeer) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: Self.thisMacSymbol)
+                TravellingDots()
+                Image(systemName: Self.symbol(for: mac.name))
+            }
+            .font(.system(size: 24))
+            .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text(L("Waiting for %@", mac.name)).font(.system(size: 14, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                caption(L("Choose settings and listening on %@.", mac.name))
+            }
+            Button(L("Choose Here")) { withAnimation(.smooth(duration: 0.3)) { chooseHere = true } }
+                .buttonStyle(.pill(.normal))
+                .padding(.top, 4)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 240)
+    }
 
     private var choose: some View {
         VStack(spacing: 8) {
