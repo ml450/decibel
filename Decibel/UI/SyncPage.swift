@@ -1,298 +1,453 @@
 import AppKit
+import IOKit.ps
 import SwiftUI
 
-/// Sync's own page, like a device's: this Mac's code and a box for the other's, the Macs it syncs with,
-/// and (once) which Mac to start from.
+/// Sync's own page. First the codes (this Mac's, and a box for the other's); once another Mac is there,
+/// which Mac's settings and whose listening to start from; then the Macs it syncs with, live.
 struct SyncPage: View {
     @Environment(AppModel.self) private var model
-    @State private var settingsFrame: CGRect = .zero
-    @State private var listeningFrame: CGRect = .zero
-    /// Before syncing starts: the Mac to start from ("" = this one) and whose earlier listening counts.
-    @State private var startFrom: String?
-    @State private var pendingEarlier: String?
-    @State private var rightClicks = RightClickWatcher()
-    /// Why the typed code didn't pair, under its box.
-    @State private var codeProblem: String?
     /// Pairing one more Mac, when there already are some.
     @State private var addingMac = false
+    /// Why the typed code didn't pair, under its box.
+    @State private var codeProblem: String?
+    @State private var searching = false
+    /// Before starting: the Mac whose settings everyone gets ("" = this one), and whose listening (nil = all).
+    @State private var settingsFrom: String?
+    @State private var listeningFrom: String?
+    /// Start Syncing pressed with no Mac picked: the tiles light up for a moment.
+    @State private var nudge = false
+    @State private var phase = Phase.idle
+    @State private var rightClicks = RightClickWatcher()
+
+    private enum Phase { case idle, syncing, done }
+
+    /// Snapshots only (`--page sync <look>`): a moment of the page to show.
+    nonisolated(unsafe) static var demoLook = ""
+
+    init() {
+        let look = Self.demoLook
+        _searching = State(initialValue: look == "here")
+        _settingsFrom = State(initialValue: look == "picked" ? "" : nil)
+        _phase = State(initialValue: look == "syncing" ? .syncing : look == "done" ? .done : .idle)
+    }
+    private enum Stage { case code, choose, starting, running }
 
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "Sync")
             Divider()
-            VStack(spacing: 8) {
-                if pairing { codes.transition(.opacity) }
-                // Before starting, the Macs are the choices in Start From.
-                if starting { start } else if !rows.isEmpty { macs }
-                if model.syncSetUp && !model.syncPeers.isEmpty { choices }
-                if !pairing {
-                    AddMacButton { withAnimation(.smooth(duration: 0.3)) { addingMac = true } }
-                        .padding(.top, 2)
-                        .transition(.opacity)
+            ZStack(alignment: .top) {
+                switch stage {
+                case .code: codes.transition(.opacity)
+                case .choose: choose.transition(.opacity)
+                case .starting: starting.transition(.opacity)
+                case .running: running.transition(.opacity)
                 }
             }
             .padding(12)
-            .animation(.smooth(duration: 0.3), value: model.syncPeers)
-            .animation(.smooth(duration: 0.3), value: model.syncSetUp)
-            .animation(.smooth(duration: 0.3), value: model.linkedMacs)
+            .animation(.smooth(duration: 0.3), value: stage)
         }
-        .onAppear { if pairing && model.pairingCode == nil { model.showPairingCode() } }
-        .onChange(of: pairing) { _, now in
-            if now { model.showPairingCode() } else { model.hidePairingCode(); addingMac = false; codeProblem = nil }
+        .onAppear { if stage == .code { model.showPairingCode() } }
+        .onChange(of: stage) { old, new in
+            if new == .code { model.showPairingCode() } else if old == .code { model.hidePairingCode(); codeProblem = nil }
         }
-        .onChange(of: model.linkedMacs) { withAnimation(.smooth(duration: 0.3)) { addingMac = false } }
+        .onChange(of: peers.map(\.id)) { old, new in
+            // The Mac just paired showed up.
+            if addingMac, new.count > old.count { addingMac = false }
+        }
         .onDisappear { model.hidePairingCode(); rightClicks.stop() }
     }
 
-    /// The code card: until there's another Mac, or while adding one more.
-    private var pairing: Bool { rows.isEmpty || addingMac }
-    private var starting: Bool { !model.syncSetUp && !model.syncPeers.isEmpty }
+    /// The other Macs, but not ones disconnected from.
+    private var peers: [SyncPeer] { model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) } }
+
+    private var stage: Stage {
+        if phase != .idle { return .starting }
+        if addingMac || peers.isEmpty { return .code }
+        return model.syncSetUp ? .running : .choose
+    }
+
+    /// A code went through and the other Mac's first files are on their way.
+    private var waitingForMac: Bool {
+        let seen = Set(peers.map(\.id))
+        let justPaired = model.lastPaired.map { Date().timeIntervalSince($0) < 90 } ?? false
+        return justPaired && model.linkedMacs.contains { !seen.contains($0.id) }
+    }
+
+    /// Looking, where it happened: in the box this Mac typed into, or in place of the code the other Mac typed.
+    private var findingHere: Bool { searching || (waitingForMac && model.pairedByTyping) }
+    private var findingThere: Bool { Self.demoLook == "there" || (!searching && waitingForMac && !model.pairedByTyping) }
 
     // MARK: Codes
 
-    /// This Mac's code, there from the start, and a box for the other Mac's.
     private var codes: some View {
-        SectionCard(title: "Pair with a Code") {
-            row("This Mac") {
-                Text(model.pairingCode.map { $0.prefix(3) + " " + $0.suffix(3) } ?? "–")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(Theme.accent)
-                    .textSelection(.enabled)
-                    .contentTransition(.numericText())
+        VStack(spacing: 8) {
+            Card {
+                VStack(spacing: 4) {
+                    heading("This Mac")
+                    ZStack {
+                        VStack(spacing: 4) {
+                            Text(model.pairingCode.map { $0.prefix(3) + " " + $0.suffix(3) } ?? "––– –––")
+                                .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                                .foregroundStyle(Theme.accent)
+                                .textSelection(.enabled)
+                                .contentTransition(.numericText())
+                                .animation(.smooth(duration: 0.3), value: model.pairingCode)
+                            caption(L("Enter this code on your other Mac"))
+                        }
+                        .opacity(findingThere ? 0 : 1)
+                        looking.opacity(findingThere ? 1 : 0)
+                    }
+                    .animation(.smooth(duration: 0.3), value: findingThere)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
             }
-            Divider()
-            row("Other Mac") { CodeBox { codeProblem = $0 } }
-            if let codeProblem {
-                Text(codeProblem).font(.caption).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
+            Card {
+                VStack(spacing: 8) {
+                    heading("Other Mac")
+                    ZStack {
+                        VStack(spacing: 8) {
+                            CodeBox(problem: { codeProblem = $0 }, searching: $searching)
+                            if let codeProblem {
+                                Text(codeProblem).font(.caption).foregroundStyle(.red)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
+                            } else {
+                                caption(L("Or enter the code your other Mac shows"))
+                            }
+                        }
+                        .opacity(findingHere ? 0 : 1)
+                        .allowsHitTesting(!findingHere)
+                        looking.opacity(findingHere ? 1 : 0)
+                    }
+                    .animation(.smooth(duration: 0.3), value: findingHere)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .animation(.smooth(duration: 0.3), value: codeProblem)
     }
 
-    // MARK: Macs
-
-    private struct Row: Identifiable { let id: String; let name: String; let detail: String; let paired: Bool }
-
-    /// Found ones (through iCloud or paired), and paired ones that haven't sent anything yet.
-    private var rows: [Row] {
-        let linked = Set(model.linkedMacs.map(\.id))
-        var out = model.syncPeers.map {
-            Row(id: $0.id, name: $0.name,
-                detail: model.syncSetUp ? $0.seen.formatted(.relative(presentation: .named)) : L("Found"),
-                paired: linked.contains($0.id))
+    private var looking: some View {
+        VStack(spacing: 8) {
+            LevelBars()
+            caption(L("Looking for the other Mac…"))
         }
-        for mac in model.linkedMacs where !out.contains(where: { $0.id == mac.id }) {
-            out.append(Row(id: mac.id, name: mac.name, detail: L("Waiting"), paired: true))
-        }
-        return out
     }
 
-    private var macs: some View {
-        let rows = rows
-        return SectionCard(title: "Macs") {
-            if rows.isEmpty {
-                HStack(spacing: 8) {
-                    Text(L("Looking for your other Macs…")).font(.system(size: 13)).foregroundStyle(.secondary)
-                    Spacer()
-                    ProgressView().controlSize(.small)
+    // MARK: Choosing
+
+    private var choose: some View {
+        VStack(spacing: 8) {
+            Card {
+                VStack(spacing: 10) {
+                    heading("Settings")
+                    HStack(spacing: 6) {
+                        tile(L("This Mac"), symbol: Self.thisMacSymbol, picked: settingsFrom == "") { settingsFrom = "" }
+                        ForEach(peers) { peer in
+                            tile(peer.name, symbol: Self.symbol(for: peer.name), picked: settingsFrom == peer.id) { settingsFrom = peer.id }
+                        }
+                    }
+                    Group {
+                        if let settingsFrom {
+                            comesFrom(L("Settings come from"), settingsFrom.isEmpty ? L("this Mac") : name(of: settingsFrom))
+                        } else {
+                            caption(L("Choose a Mac to continue"))
+                        }
+                    }
+                    .contentTransition(.opacity)
                 }
-                .frame(minHeight: 30)
-            } else {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
-                    if i > 0 { Divider() }
-                    macRow(row)
-                }
+                .frame(maxWidth: .infinity)
             }
+            Card {
+                VStack(spacing: 10) {
+                    heading("Listening")
+                    HStack(spacing: 6) {
+                        tile(L("This Mac"), symbol: Self.thisMacSymbol, picked: listeningFrom == model.syncMachineID) {
+                            listeningFrom = model.syncMachineID
+                        }
+                        tile(L("Combine"), symbol: "arrow.triangle.merge", rotated: true, picked: listeningFrom == nil, nudges: false) {
+                            listeningFrom = nil
+                        }
+                        ForEach(peers) { peer in
+                            tile(peer.name, symbol: Self.symbol(for: peer.name), picked: listeningFrom == peer.id, nudges: false) {
+                                listeningFrom = peer.id
+                            }
+                        }
+                    }
+                    comesFrom(L("Listening comes from"), listeningFrom.map { $0 == model.syncMachineID ? L("this Mac") : name(of: $0) }
+                              ?? (peers.count > 1 ? L("all Macs") : L("both Macs")))
+                        .contentTransition(.opacity)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Button(L("Start Syncing")) { start() }
+                .buttonStyle(.pill(settingsFrom == nil ? .normal : .prominent, wide: true))
+                .animation(.smooth(duration: 0.3), value: settingsFrom)
+                .padding(.top, 2)
+        }
+        .animation(.smooth(duration: 0.2), value: settingsFrom)
+        .animation(.smooth(duration: 0.2), value: listeningFrom)
+    }
+
+    /// A Mac (or Combine) to pick, like a card of its own: outlined in the accent when picked.
+    private func tile(_ title: String, symbol: String, rotated: Bool = false, picked: Bool, nudges: Bool = true,
+                      _ pick: @escaping () -> Void) -> some View {
+        TileButton(title: title, symbol: symbol, rotated: rotated, picked: picked, nudged: nudges && nudge, action: pick)
+    }
+
+    private func start() {
+        guard let settingsFrom else {
+            withAnimation(.smooth(duration: 0.25)) { nudge = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { withAnimation(.smooth(duration: 0.4)) { nudge = false } }
+            return
+        }
+        let listening = listeningFrom
+        phase = .syncing
+        // The page fades first, then the work.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            model.startSyncing(from: settingsFrom.isEmpty ? nil : settingsFrom, earlier: listening)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { phase = .done }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+            phase = .idle
+            self.settingsFrom = nil
+            listeningFrom = nil
         }
     }
 
-    /// Like a device in Devices: the round icon, the name, and on the right when it last synced.
-    private func macRow(_ row: Row) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: "desktopcomputer").font(.system(size: 13, weight: .semibold))
+    // MARK: Starting
+
+    private var starting: some View {
+        ZStack {
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: Self.thisMacSymbol)
+                    TravellingDots()
+                    Image(systemName: peers.count == 1 ? Self.symbol(for: peers[0].name) : "desktopcomputer")
+                }
+                .font(.system(size: 24))
                 .foregroundStyle(.secondary)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.primary.opacity(0.12)))
-            Text(row.name).font(.system(size: 13)).lineLimit(1)
-            Spacer(minLength: 8)
-            Text(row.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                caption(L("Syncing…"))
+            }
+            .opacity(phase == .syncing ? 1 : 0)
+            VStack(spacing: 14) {
+                Circle().fill(Color.green)
+                    .frame(width: 56, height: 56)
+                    .overlay(Image(systemName: "checkmark").font(.system(size: 25, weight: .heavy)).foregroundStyle(.white))
+                    .scaleEffect(phase == .done ? 1 : 0.4)
+                    .animation(.spring(duration: 0.5, bounce: 0.45), value: phase)
+                Text(L("Sync complete!")).font(.system(size: 14, weight: .semibold))
+            }
+            .opacity(phase == .done ? 1 : 0)
         }
-        .frame(minHeight: 30)
+        .frame(maxWidth: .infinity, minHeight: 240)
+        .animation(.smooth(duration: 0.35), value: phase)
+    }
+
+    // MARK: Running
+
+    private var running: some View {
+        VStack(spacing: 8) {
+            Card {
+                VStack(spacing: 10) {
+                    TimelineView(.periodic(from: .now, by: 10)) { context in
+                        VStack(spacing: 8) {
+                            ForEach(Array(peers.enumerated()), id: \.element.id) { i, peer in
+                                if i > 0 { Divider() }
+                                peerRow(peer, now: context.date)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Button(L("Add Mac")) { withAnimation(.smooth(duration: 0.3)) { addingMac = true } }
+                .buttonStyle(.pill(.prominent, wide: true))
+                .padding(.top, 2)
+        }
+    }
+
+    private func peerRow(_ peer: SyncPeer, now: Date) -> some View {
+        let paired = model.isSnapshot || model.linkedMacs.contains { $0.id == peer.id }
+        return HStack(spacing: 10) {
+            Image(systemName: Self.symbol(for: peer.name)).font(.system(size: 16))
+                .foregroundStyle(.secondary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.primary.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(peer.name).font(.system(size: 13)).lineLimit(1)
+                status(of: peer, now: now)
+            }
+            Spacer(minLength: 8)
+            // On while they sync; off disconnects (each Mac keeps what it has).
+            Toggle(L("Sync with %@", peer.name), isOn: Binding(get: { true }, set: { on in
+                if !on { disconnect(peer) }
+            }))
+            .labelsHidden().toggleStyle(PanelSwitchStyle())
+            .disabled(!paired)
+        }
         .contentShape(Rectangle())
-        // Paired with a code: right-click to forget it.
         .onHover { inside in
-            guard row.paired else { return }
+            guard paired else { return }
             if inside {
                 rightClicks.start { event in
                     DispatchQueue.main.async {
-                        PopupMenu.show([.init(L("Forget"), destructive: true) { forget(row) }], for: event)
+                        PopupMenu.show([.init(L("Disconnect…"), destructive: true) { disconnect(peer) }], for: event)
                     }
                     return true
                 }
             } else { rightClicks.stop() }
         }
-        .accessibilityAction(named: L("Forget")) { if row.paired { forget(row) } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: L("Disconnect…")) { if paired { disconnect(peer) } }
     }
 
-    private func forget(_ row: Row) {
+    @ViewBuilder private func status(of peer: SyncPeer, now: Date) -> some View {
+        Group {
+            if model.syncBusy.contains(peer.id) {
+                HStack(spacing: 5) {
+                    TravellingDots(size: 4, count: 3)
+                    Text(L("Syncing")).foregroundStyle(Theme.accent)
+                }
+            } else {
+                Text(now.timeIntervalSince(peer.seen) < 60 ? L("Synced just now")
+                     : L("Synced %@", peer.seen.formatted(.relative(presentation: .named))))
+                    .foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .font(.system(size: 11))
+        .transition(.opacity)
+        .animation(.smooth(duration: 0.3), value: model.syncBusy)
+    }
+
+    private func disconnect(_ peer: SyncPeer) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = L("Forget “%@”?", row.name)
-        alert.informativeText = L("This Mac stops syncing with it, and its listening goes from here.")
-        alert.addButton(withTitle: L("Forget")).hasDestructiveAction = true
+        alert.messageText = L("Disconnect from “%@”?", peer.name)
+        alert.informativeText = L("Both Macs keep everything synced so far. From now on, changes stay on each Mac.")
+        alert.addButton(withTitle: L("Disconnect")).hasDestructiveAction = true
         alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        withAnimation(.smooth(duration: 0.3)) { model.forgetLinkedMac(row.id) }
+        withAnimation(.smooth(duration: 0.3)) { model.disconnectMac(peer.id) }
     }
 
-    // MARK: Starting
+    // MARK: Pieces
 
-    /// Once, before anything is shared: whose settings and calibration every Mac starts with.
-    private var start: some View {
-        let chosen = startFrom ?? model.syncPeers.first?.id ?? ""
-        return SectionCard(title: "Start From") {
-            choice(L("This Mac"), id: "", chosen: chosen)
-            ForEach(model.syncPeers) { peer in
-                Divider()
-                choice(peer.name, id: peer.id, chosen: chosen)
-            }
-            Divider()
-            row("Earlier listening") { listeningButton }
-            Button(L("Start Syncing")) {
-                withAnimation(.smooth(duration: 0.3)) {
-                    model.startSyncing(from: chosen.isEmpty ? nil : chosen, earlier: pendingEarlier)
-                }
-            }
-            .buttonStyle(.pill(.prominent, wide: true))
-            .padding(.top, 4)
+    private func heading(_ title: String) -> some View {
+        Text(L(title)).font(Theme.cardHeading).foregroundStyle(.secondary)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// "Settings come from **ECM Mac Studio**".
+    private func comesFrom(_ lead: String, _ who: String) -> some View {
+        (Text(lead + " ").foregroundStyle(.secondary) + Text(who).fontWeight(.semibold).foregroundStyle(.primary))
+            .font(.system(size: 11))
+            .multilineTextAlignment(.center)
+    }
+
+    private func name(of id: String) -> String {
+        peers.first { $0.id == id }?.name ?? L("Other Mac")
+    }
+
+    /// A laptop for MacBooks, a desktop for the rest.
+    static func symbol(for name: String) -> String {
+        name.localizedCaseInsensitiveContains("MacBook") ? "laptopcomputer" : "desktopcomputer"
+    }
+
+    /// A laptop when this Mac has a battery of its own.
+    static let thisMacSymbol: String = {
+        let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+        let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
+        let battery = sources.contains { source in
+            let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+            return description?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
         }
-    }
-
-    /// A row that's picked with a click, ticked on the right like a menu.
-    private func choice(_ title: String, id: String, chosen: String) -> some View {
-        Button { withAnimation(.smooth(duration: 0.2)) { startFrom = id } } label: {
-            HStack {
-                Text(title).font(.system(size: 13)).lineLimit(1)
-                Spacer()
-                Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .opacity(chosen == id ? 1 : 0)
-            }
-            .frame(minHeight: 30)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: Where they differ
-
-    private var choices: some View {
-        SectionCard(title: "When They Differ") {
-            row("Settings and calibration") {
-                Button { settingsMenu() } label: { PillLabel(title: L("Newest change"), weight: .semibold) }
-                    .buttonStyle(.plain).fixedSize()
-                    .background(frameReader($settingsFrame))
-            }
-            Divider()
-            row("Earlier listening") { listeningButton }
-        }
-    }
-
-    private var listeningButton: some View {
-        Button { listeningMenu() } label: { PillLabel(title: listeningLabel, weight: .semibold) }
-            .buttonStyle(.plain).fixedSize()
-            .background(frameReader($listeningFrame))
-    }
-
-    private func row(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
-        HStack {
-            Text(L(title)).font(.system(size: 13))
-            Spacer()
-            trailing()
-        }
-        .frame(minHeight: 30)
-    }
-
-    private func frameReader(_ frame: Binding<CGRect>) -> some View {
-        GeometryReader { g in
-            Color.clear.onAppear { frame.wrappedValue = g.frame(in: .named(PanelRoot.space)) }
-                .onChange(of: g.frame(in: .named(PanelRoot.space))) { _, f in frame.wrappedValue = f }
-        }
-    }
-
-    private func peerName(_ id: String) -> String {
-        model.syncPeers.first { $0.id == id }?.name ?? L("Other Mac")
-    }
-
-    /// The newest change wins; or, once, every Mac starts from one Mac's settings.
-    private func settingsMenu() {
-        let menu = NSMenu()
-        let newest = ClosureMenuItem(L("Newest change wins")) {}
-        newest.state = .on
-        menu.addItem(newest)
-        menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(L("Use This Mac’s Everywhere")) {
-            guard confirm(L("Use this Mac’s settings on all your Macs?"),
-                          L("Calibration, EQ and settings on your other Macs are replaced with this Mac’s."),
-                          button: L("Use This Mac’s")) else { return }
-            model.syncUseThisMac()
-        })
-        for peer in model.syncPeers {
-            menu.addItem(ClosureMenuItem(L("Use %@’s Here", peer.name)) {
-                guard confirm(L("Use %@’s settings on this Mac?", peer.name),
-                              L("Calibration, EQ and settings here are replaced with %@’s.", peer.name),
-                              button: L("Use %@’s", peer.name)) else { return }
-                model.syncAdopt(from: peer.id)
-            })
-        }
-        PanelMenu.popUp(menu, below: settingsFrame, trailing: true)
-    }
-
-    /// Before Start, the pick waits here; after, it's the shared setting.
-    private var earlierMac: String? { model.syncSetUp ? model.earlierListeningMac : pendingEarlier }
-
-    private func setEarlier(_ mac: String?) {
-        if model.syncSetUp { model.keepEarlierListening(from: mac) } else { pendingEarlier = mac }
-    }
-
-    private var listeningLabel: String {
-        guard let mac = earlierMac else { return model.syncPeers.count > 1 ? L("All Macs") : L("Both Macs") }
-        return mac == model.syncMachineID ? L("This Mac") : peerName(mac)
-    }
-
-    /// Listening from before now: every Mac's added up, or only one Mac's (from now on, all of it counts).
-    private func listeningMenu() {
-        let menu = NSMenu()
-        let current = earlierMac
-        func item(_ title: String, _ mac: String?) {
-            let i = ClosureMenuItem(title) { if current != mac { setEarlier(mac) } }
-            i.state = current == mac ? .on : .off
-            menu.addItem(i)
-        }
-        item(model.syncPeers.count > 1 ? L("All Macs Added Up") : L("Both Macs Added Up"), nil)
-        menu.addItem(.separator())
-        item(L("Only This Mac’s"), model.syncMachineID)
-        for peer in model.syncPeers { item(L("Only %@’s", peer.name), peer.id) }
-        if let current, current != model.syncMachineID, !model.syncPeers.contains(where: { $0.id == current }) {
-            item(L("Only %@’s", peerName(current)), current)
-        }
-        PanelMenu.popUp(menu, below: listeningFrame, trailing: true)
-    }
-
-    private func confirm(_ title: String, _ text: String, button: String) -> Bool {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        alert.addButton(withTitle: button)
-        alert.addButton(withTitle: L("Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn
-    }
-
+        return battery ? "laptopcomputer" : "desktopcomputer"
+    }()
 }
 
+/// One choice in a row of them: a symbol over a name (two lines at most), outlined in the accent when picked.
+private struct TileButton: View {
+    let title: String
+    let symbol: String
+    var rotated = false
+    let picked: Bool
+    let nudged: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 19))
+                    .rotationEffect(.degrees(rotated ? 90 : 0))
+                    .foregroundStyle(picked ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                    .frame(height: 22)
+                Text(title).font(.system(size: 12)).lineLimit(2).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.vertical, 8).padding(.horizontal, 4)
+            .background(Color.primary.opacity(hovering ? 0.08 : 0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(picked ? 1 : nudged ? 0.7 : 0), lineWidth: 1.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.smooth(duration: 0.3)) { hovering = inside } }
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+}
+
+/// Decibel's level, bouncing: while a code is being looked for.
+private struct LevelBars: View {
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(0..<5, id: \.self) { i in
+                    let phase = (t / 1.0 + [0.1, 0.5, 0.25, 0.7, 0.35][i]).truncatingRemainder(dividingBy: 1)
+                    let level = 0.5 - 0.5 * cos(phase * 2 * .pi)
+                    Capsule().fill(Theme.accent)
+                        .frame(width: 4, height: 5 + 17 * level)
+                        .opacity(0.55 + 0.45 * level)
+                }
+            }
+            .frame(height: 22, alignment: .bottom)
+        }
+        .accessibilityLabel(L("Looking for the other Mac…"))
+    }
+}
+
+/// Dots lighting up one after another, from one Mac to the other.
+private struct TravellingDots: View {
+    var size: CGFloat = 5
+    var count = 4
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: size) {
+                ForEach(0..<count, id: \.self) { i in
+                    let phase = (t / 1.2 - Double(i) * 0.2 / 1.2).truncatingRemainder(dividingBy: 1)
+                    let p = phase < 0 ? phase + 1 : phase
+                    let glow = p < 0.3 ? p / 0.3 : max(0, 1 - (p - 0.3) / 0.4)
+                    Circle().fill(Theme.accent).frame(width: size, height: size).opacity(0.25 + 0.75 * glow)
+                }
+            }
+        }
+    }
+}
 
 /// The other Mac's code, typed into a box like the shortcut boxes: six digits pair at once. The outline
 /// turns the accent while typing and pairing, red when the code was wrong.
@@ -300,6 +455,8 @@ private struct CodeBox: View {
     @Environment(AppModel.self) private var model
     /// nil: paired (or typing again); otherwise what went wrong.
     let problem: (String?) -> Void
+    /// While the typed code is being tried.
+    @Binding var searching: Bool
     @State private var typed = ""
     @State private var hovering = false
     @State private var pairing = false
@@ -308,28 +465,29 @@ private struct CodeBox: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if pairing { ProgressView().controlSize(.mini) }
+            if model.isSnapshot {
+                Text("000 000").font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(.tertiary)
+                    .frame(width: 100)
+            } else {
             TextField("", text: $typed, prompt: Text("000 000"))
                 .textFieldStyle(.plain)
-                .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(wrong ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
                 .multilineTextAlignment(.center)
                 .focused($focused)
                 .disabled(pairing)
-                .frame(width: 64)
+                .frame(width: 100)
+                .opacity(hovering || focused || !typed.isEmpty ? 1 : 0.8)
                 .onChange(of: typed) { _, new in
                     let digits = String(new.filter(\.isNumber).prefix(6))
                     if digits != new { typed = digits; return }
                     if wrong && !digits.isEmpty { wrong = false; problem(nil) }
                     if digits.count == 6 { pair(digits) }
                 }
+            }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(outline, lineWidth: 1.5)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .frame(height: 30)
+        .contentShape(Rectangle())
         .onTapGesture {
             NSApp.activate(ignoringOtherApps: true)
             focused = true
@@ -341,16 +499,12 @@ private struct CodeBox: View {
         .accessibilityLabel(L("Other Mac’s code"))
     }
 
-    private var outline: AnyShapeStyle {
-        if wrong { return AnyShapeStyle(Color.red) }
-        if focused || pairing { return AnyShapeStyle(Theme.accent) }
-        return AnyShapeStyle(Color.primary.opacity(hovering ? 1 : 0.25))
-    }
-
     private func pair(_ code: String) {
         pairing = true
+        searching = true
         model.pair(code: code) { result in
             pairing = false
+            searching = false
             typed = ""
             switch result {
             case .success: focused = false; problem(nil)
@@ -363,18 +517,3 @@ private struct CodeBox: View {
     }
 }
 
-/// Quiet until hovered, like a link.
-private struct AddMacButton: View {
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(L("Add Another Mac")).font(.system(size: 12))
-                .foregroundStyle(hovering ? .primary : .secondary)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { inside in withAnimation(.smooth(duration: 0.3)) { hovering = inside } }
-    }
-}

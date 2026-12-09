@@ -102,6 +102,16 @@
         }
       }
     },
+    "%lld Macs": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Mac-er"
+          }
+        }
+      }
+    },
     "%lld of %lld": {
       "localizations": {
         "nb": {
@@ -128,6 +138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "0 min"
+          }
+        }
+      }
+    },
+    "1 Mac": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Mac"
           }
         }
       }
@@ -182,32 +202,12 @@
         }
       }
     },
-    "Add Another Mac": {
+    "Add Mac": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legg til en Mac til"
-          }
-        }
-      }
-    },
-    "All Macs": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Mac-er"
-          }
-        }
-      }
-    },
-    "All Macs Added Up": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Mac-er lagt sammen"
+            "value": "Legg til Mac"
           }
         }
       }
@@ -282,22 +282,12 @@
         }
       }
     },
-    "Both Macs": {
+    "Both Macs keep everything synced so far. From now on, changes stay on each Mac.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Begge Mac-er"
-          }
-        }
-      }
-    },
-    "Both Macs Added Up": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Begge Mac-er lagt sammen"
+            "value": "Begge Mac-ene beholder alt som er synkronisert til nå. Fra nå av blir endringer på hver Mac."
           }
         }
       }
@@ -342,26 +332,6 @@
         }
       }
     },
-    "Calibration, EQ and settings here are replaced with %@’s.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kalibrering, EQ og innstillinger her erstattes med dem fra %@."
-          }
-        }
-      }
-    },
-    "Calibration, EQ and settings on your other Macs are replaced with this Mac’s.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kalibrering, EQ og innstillinger på de andre Mac-ene dine erstattes med denne Mac-ens."
-          }
-        }
-      }
-    },
     "Cancel": {
       "localizations": {
         "nb": {
@@ -388,6 +358,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ser etter oppdateringer …"
+          }
+        }
+      }
+    },
+    "Choose a Mac to continue": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg en Mac for å fortsette"
           }
         }
       }
@@ -428,6 +408,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Farge under 80 dB"
+          }
+        }
+      }
+    },
+    "Combine": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå sammen"
           }
         }
       }
@@ -722,6 +712,36 @@
         }
       }
     },
+    "Disconnect": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble fra"
+          }
+        }
+      }
+    },
+    "Disconnect from “%@”?": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble fra «%@»?"
+          }
+        }
+      }
+    },
+    "Disconnect…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koble fra …"
+          }
+        }
+      }
+    },
     "Drop to measure": {
       "localizations": {
         "nb": {
@@ -742,12 +762,12 @@
         }
       }
     },
-    "Earlier listening": {
+    "Enter this code on your other Mac": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tidligere lytting"
+            "value": "Skriv inn denne koden på den andre Mac-en"
           }
         }
       }
@@ -798,36 +818,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fil"
-          }
-        }
-      }
-    },
-    "Forget": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glem"
-          }
-        }
-      }
-    },
-    "Forget “%@”?": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glemme «%@»?"
-          }
-        }
-      }
-    },
-    "Found": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Funnet"
           }
         }
       }
@@ -1042,6 +1032,26 @@
         }
       }
     },
+    "Listening": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lytting"
+          }
+        }
+      }
+    },
+    "Listening comes from": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyttingen kommer fra"
+          }
+        }
+      }
+    },
     "Listening…": {
       "localizations": {
         "nb": {
@@ -1062,12 +1072,12 @@
         }
       }
     },
-    "Looking for your other Macs…": {
+    "Looking for the other Mac…": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ser etter de andre Mac-ene dine …"
+            "value": "Ser etter den andre Mac-en …"
           }
         }
       }
@@ -1148,16 +1158,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac-høyttalere"
-          }
-        }
-      }
-    },
-    "Macs": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac-er"
           }
         }
       }
@@ -1268,26 +1268,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trenger tilgang til Tilgjengelighet"
-          }
-        }
-      }
-    },
-    "Newest change": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nyeste endring"
-          }
-        }
-      }
-    },
-    "Newest change wins": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nyeste endring vinner"
           }
         }
       }
@@ -1462,26 +1442,6 @@
         }
       }
     },
-    "Only %@’s": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare fra %@"
-          }
-        }
-      }
-    },
-    "Only This Mac’s": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare denne Mac-ens"
-          }
-        }
-      }
-    },
     "Open %@": {
       "localizations": {
         "nb": {
@@ -1498,6 +1458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tilvalg ⌥"
+          }
+        }
+      }
+    },
+    "Or enter the code your other Mac shows": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eller skriv inn koden den andre Mac-en viser"
           }
         }
       }
@@ -1538,16 +1508,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annen …"
-          }
-        }
-      }
-    },
-    "Pair with a Code": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Par med kode"
           }
         }
       }
@@ -1892,12 +1852,12 @@
         }
       }
     },
-    "Settings and calibration": {
+    "Settings come from": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Innstillinger og kalibrering"
+            "value": "Innstillingene kommer fra"
           }
         }
       }
@@ -2032,16 +1992,6 @@
         }
       }
     },
-    "Start From": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start fra"
-          }
-        }
-      }
-    },
     "Start Syncing": {
       "localizations": {
         "nb": {
@@ -2122,12 +2072,72 @@
         }
       }
     },
+    "Sync complete!": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkronisert!"
+          }
+        }
+      }
+    },
+    "Sync with %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkroniser med %@"
+          }
+        }
+      }
+    },
     "Sync with Other Macs": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Synk med andre Mac-er"
+          }
+        }
+      }
+    },
+    "Synced %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkronisert %@"
+          }
+        }
+      }
+    },
+    "Synced just now": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkronisert akkurat nå"
+          }
+        }
+      }
+    },
+    "Syncing": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkroniserer"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synkroniserer …"
           }
         }
       }
@@ -2208,16 +2218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Denne Mac-en"
-          }
-        }
-      }
-    },
-    "This Mac stops syncing with it, and its listening goes from here.": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denne Mac-en slutter å synke med den, og lyttingen derfra fjernes her."
           }
         }
       }
@@ -2422,66 +2422,6 @@
         }
       }
     },
-    "Use %@’s": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruk %@ sine"
-          }
-        }
-      }
-    },
-    "Use %@’s Here": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruk %@ sine her"
-          }
-        }
-      }
-    },
-    "Use %@’s settings on this Mac?": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruke innstillingene fra %@ på denne Mac-en?"
-          }
-        }
-      }
-    },
-    "Use This Mac’s": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruk denne Mac-ens"
-          }
-        }
-      }
-    },
-    "Use This Mac’s Everywhere": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruk denne Mac-ens overalt"
-          }
-        }
-      }
-    },
-    "Use this Mac’s settings on all your Macs?": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruke denne Mac-ens innstillinger på alle Mac-ene dine?"
-          }
-        }
-      }
-    },
     "Version": {
       "localizations": {
         "nb": {
@@ -2518,16 +2458,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volumtaster"
-          }
-        }
-      }
-    },
-    "Waiting": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Venter"
           }
         }
       }
@@ -2642,6 +2572,26 @@
         }
       }
     },
+    "all Macs": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alle Mac-ene"
+          }
+        }
+      }
+    },
+    "both Macs": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "begge Mac-ene"
+          }
+        }
+      }
+    },
     "from the Mac": {
       "localizations": {
         "nb": {
@@ -2658,6 +2608,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "hodetelefoner"
+          }
+        }
+      }
+    },
+    "this Mac": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "denne Mac-en"
           }
         }
       }

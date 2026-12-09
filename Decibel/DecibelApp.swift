@@ -121,7 +121,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 model.range = range
             }
             if args.contains("--page"), args.contains("settings") { model.page = .settings }
-            if args.contains("--page"), args.contains("sync") { model.page = .sync; model.demoSync() }
+            if args.contains("--page"), args.contains("sync") {
+                model.page = .sync
+                // `--page sync pair`: no other Mac yet, just the codes.
+                let looks = ["here", "there", "picked", "syncing", "done", "offline", "busy", "two"]
+                let look = looks.first { args.contains($0) } ?? ""
+                SyncPage.demoLook = look
+                model.demoSync(found: !args.contains("pair") && look != "here" && look != "there",
+                               running: args.contains("running"), look: look)
+            }
             if args.contains("nearby") {
                 model.nearbyBluetooth = [NearbyDevice(uid: "11-22-33-44-55-66:output", name: "JBL Flip 6"),
                                          NearbyDevice(uid: "11-22-33-44-55-67:output", name: "WH-1000XM6")]

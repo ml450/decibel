@@ -79,6 +79,8 @@ final class SyncEngine {
     nonisolated static var localFolder: URL { supportFolder.appendingPathComponent("Sync", isDirectory: true) }
     /// What paired Macs sent, a folder each.
     nonisolated static var inboxFolder: URL { supportFolder.appendingPathComponent("Paired Macs", isDirectory: true) }
+    /// Macs disconnected from: what they'd sent stays, read like the others' but never changing again.
+    nonisolated static var disconnectedFolder: URL { supportFolder.appendingPathComponent("Disconnected Macs", isDirectory: true) }
     nonisolated private static var supportFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Decibel", isDirectory: true)
@@ -152,6 +154,7 @@ final class SyncEngine {
             if waiting {
                 // Only this Mac's name, so the others (also waiting, perhaps) find it.
                 try writeHello()
+                try writeAlive()
                 try readOthers()
                 onSynced?()
                 return
@@ -159,6 +162,7 @@ final class SyncEngine {
             try? FileManager.default.removeItem(at: own.appendingPathComponent(Self.helloFile))
             try readOthers()
             try writeOwn()
+            try writeAlive()
         } catch {
             log.error("Sync failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -245,6 +249,16 @@ final class SyncEngine {
         helloWritten = true
     }
 
+    /// Every minute or so, so the others can tell this Mac is on (Connected) and not just quiet.
+    static let aliveFile = "alive.json"
+    private var aliveWritten = Date.distantPast
+
+    private func writeAlive() throws {
+        guard Date().timeIntervalSince(aliveWritten) >= 55 else { return }
+        try write(Data("{\"at\":\(Int(Date().timeIntervalSince1970))}".utf8), to: Self.aliveFile)
+        aliveWritten = Date()
+    }
+
     private func write(_ data: Data, to name: String) throws {
         try data.write(to: own.appendingPathComponent(name), options: .atomic)
     }
@@ -271,6 +285,10 @@ final class SyncEngine {
                 }
                 let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
                 guard let modified, seen[file.path] != modified, let data = try? Data(contentsOf: file) else { continue }
+                if name == Self.aliveFile {
+                    seen[file.path] = modified
+                    continue
+                }
                 if name == Self.helloFile {
                     if let hello = try? JSONDecoder().decode(Hello.self, from: data), peerNames[hello.machine] == nil {
                         peerNames[hello.machine] = hello.name
@@ -324,10 +342,11 @@ final class SyncEngine {
         var peers: [String: SyncPeer] = [:]
         for mac in macs where mac.lastPathComponent != machine && mac.hasDirectoryPath {
             let id = mac.lastPathComponent
-            let file = [mac.appendingPathComponent("state.json"), mac.appendingPathComponent(Self.helloFile)]
-                .first { FileManager.default.fileExists(atPath: $0.path) }
-            guard let name = peerNames[id],
-                  let date = (try? file?.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+            // When it was last heard from: its newest file.
+            let date = ["state.json", Self.helloFile, Self.aliveFile]
+                .compactMap { try? mac.appendingPathComponent($0).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+                .max()
+            guard let name = peerNames[id], let date,
                   date > peers[id]?.seen ?? .distantPast else { continue }
             peers[id] = SyncPeer(id: id, name: name, seen: date)
         }

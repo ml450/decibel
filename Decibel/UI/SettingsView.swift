@@ -19,20 +19,11 @@ struct SettingsPage: View {
                               isOn: Binding(get: { model.showLevelInMenuBar }, set: { model.showLevelInMenuBar = $0 }))
                     Divider()
                     // Through a Decibel folder in iCloud Drive: listening, settings, devices and measurements.
-                    row("Sync with Other Macs") {
-                        HStack(spacing: 10) {
-                            if model.syncEnabled {
-                                SyncOpenButton { withAnimation(.smooth(duration: 0.3)) { model.page = .sync } }
-                                    .transition(.opacity)
-                            }
-                            Toggle(L("Sync with Other Macs"), isOn: Binding(get: { model.syncEnabled }, set: { on in
-                                if !on && !confirmSyncOff() { return }
-                                withAnimation(.smooth(duration: 0.3)) { model.syncEnabled = on }
-                                // On: its page, with this Mac's code, at once.
-                                if on { withAnimation(.smooth(duration: 0.3)) { model.page = .sync } }
-                            }))
-                            .labelsHidden().toggleStyle(PanelSwitchStyle())
-                        }
+                    // One row, like System Settings: how many Macs it syncs with, and the way to its page (which
+                    // turns syncing on, with this Mac's code at once; leaving it unpaired turns it off again).
+                    SyncRow {
+                        model.syncEnabled = true
+                        withAnimation(.smooth(duration: 0.3)) { model.page = .sync }
                     }
                 }
 
@@ -89,17 +80,6 @@ struct SettingsPage: View {
 
 
     /// Off starts everything over (see AppModel.forgetSync), so it asks once something is syncing.
-    private func confirmSyncOff() -> Bool {
-        guard model.syncSetUp || !model.linkedMacs.isEmpty else { return true }
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = L("Turn off sync?")
-        alert.informativeText = L("The other Macs’ listening leaves this Mac, and Macs paired with a code are forgotten. Turning it on again starts over.")
-        alert.addButton(withTitle: L("Turn Off"))
-        alert.addButton(withTitle: L("Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn
-    }
-
     // MARK: Building blocks
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -525,21 +505,28 @@ private struct ShortcutField: View {
 
 /// English or Norsk (shown as 🇺🇸 and 🇳🇴), as a menu like the others. Picking the other one restarts Decibel in it.
 /// The way back into the sync window: an arrow, white under the pointer.
-private struct SyncOpenButton: View {
+/// "Sync with Other Macs · 1 Mac ›": opens Sync's page.
+private struct SyncRow: View {
+    @Environment(AppModel.self) private var model
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
+        let count = model.syncPeers.filter { !model.disconnectedMacs.contains($0.id) }.count
         Button(action: action) {
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(hovering ? .primary : .secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-                .onHover { hovering = $0 }
-                .animation(.smooth(duration: 0.3), value: hovering)
+            HStack {
+                Text(L("Sync with Other Macs")).font(.system(size: 13))
+                Spacer()
+                Text(!model.syncEnabled ? L("Off") : count == 0 ? L("On") : count == 1 ? L("1 Mac") : L("%lld Macs", count))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(hovering ? .primary : .secondary)
+            }
+            .frame(minHeight: 30)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L("Sync"))
+        .onHover { inside in withAnimation(.smooth(duration: 0.3)) { hovering = inside } }
     }
 }
 

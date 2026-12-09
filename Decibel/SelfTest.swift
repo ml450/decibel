@@ -366,9 +366,9 @@ enum SelfTest {
 
                 // Pairing with a code over the network (here, this Mac to itself), then files go across.
                 let la = LocalLink(machine: "mac-a", name: "A", outbox: root.appendingPathComponent("outA"),
-                                   inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false, relay: nil)
+                                   inbox: root.appendingPathComponent("inA"), defaults: da, advertise: false, relay: nil, frozenFolder: root.appendingPathComponent("frozen"))
                 let lb = LocalLink(machine: "mac-b", name: "B", outbox: root.appendingPathComponent("outB"),
-                                   inbox: root.appendingPathComponent("inB"), defaults: db, advertise: false, relay: nil)
+                                   inbox: root.appendingPathComponent("inB"), defaults: db, advertise: false, relay: nil, frozenFolder: root.appendingPathComponent("frozen"))
                 la.start(); lb.start()
                 func wait(_ until: () -> Bool) {
                     let deadline = Date().addingTimeInterval(5)
@@ -410,9 +410,9 @@ enum SelfTest {
                 let relay: RelayBoxes = ProcessInfo.processInfo.environment["DECIBEL_RELAY"]
                     .flatMap(URL.init(string:)).map { HTTPRelay(base: $0) } ?? MemoryRelay()
                 let lr = LocalLink(machine: "mac-r", name: "R", outbox: root.appendingPathComponent("outR"),
-                                   inbox: root.appendingPathComponent("inR"), defaults: dr, advertise: false, relay: relay)
+                                   inbox: root.appendingPathComponent("inR"), defaults: dr, advertise: false, relay: relay, frozenFolder: root.appendingPathComponent("frozenf"))
                 let ls = LocalLink(machine: "mac-s", name: "S", outbox: root.appendingPathComponent("outS"),
-                                   inbox: root.appendingPathComponent("inS"), defaults: ds, advertise: false, relay: relay)
+                                   inbox: root.appendingPathComponent("inS"), defaults: ds, advertise: false, relay: relay, frozenFolder: root.appendingPathComponent("frozenf"))
                 func waitLong(_ until: () -> Bool) {
                     let deadline = Date().addingTimeInterval(12)
                     while !until() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
@@ -440,6 +440,16 @@ enum SelfTest {
                     return FileManager.default.fileExists(atPath: farFile.path)
                 }
                 check("paired Macs apart send their files, encrypted", (try? Data(contentsOf: farFile)) == big, "")
+                // R disconnects: S hears it and stops too; what S got from R stays (frozen), nothing is sent anymore.
+                lr.disconnect("mac-s")
+                waitLong {
+                    ls.pull()
+                    return ls.linked.isEmpty
+                }
+                let frozenFile = root.appendingPathComponent("frozenf/mac-r/minutes-2026-12.json")
+                check("disconnecting: both stop, each keeps what it has",
+                      lr.linked.isEmpty && ls.linked.isEmpty && (try? Data(contentsOf: frozenFile)) == big,
+                      "R linked \(lr.linked.count), S linked \(ls.linked.count)")
                 lr.stop(); ls.stop()
             } catch {
                 check("sync", false, error.localizedDescription)

@@ -131,7 +131,12 @@ final class AppModel {
     func goBack() {
         // A measurement's page goes back to the history, which still goes back to Loudness.
         if case .loudnessEntry = page { page = .loudnessHistory; return }
-        if page == .sync { page = .settings; return }
+        if page == .sync {
+            // Opened and left without pairing anything: as if never turned on.
+            if syncEnabled, !syncSetUp, linkedMacs.isEmpty, syncPeers.isEmpty { syncEnabled = false }
+            page = .settings
+            return
+        }
         page = backPage
         backPage = .home
     }
@@ -1187,6 +1192,8 @@ final class AppModel {
         try? fm.removeItem(at: SyncEngine.defaultFolder.appendingPathComponent(me, isDirectory: true))
         try? fm.removeItem(at: SyncEngine.localFolder.appendingPathComponent(me, isDirectory: true))
         try? fm.removeItem(at: SyncEngine.inboxFolder)
+        try? fm.removeItem(at: SyncEngine.disconnectedFolder)
+        disconnectedMacs = []
         let d = UserDefaults.standard
         for key in [LocalLink.linkedKey, "syncSetUp", "syncSince", "syncAdoptFrom"] { d.removeObject(forKey: key) }
         linkedMacs = []
@@ -1204,6 +1211,24 @@ final class AppModel {
     @ObservationIgnored private var link: LocalLink?
     /// Macs paired with a code (other Apple Accounts), over the local network.
     private(set) var linkedMacs: [LinkedMac] = LocalLink.savedLinks()
+    /// Macs disconnected from: their data stays, they're no longer shown as syncing.
+    private(set) var disconnectedMacs: Set<String> = AppModel.readDisconnected()
+
+    nonisolated private static func readDisconnected() -> Set<String> {
+        Set(((try? FileManager.default.contentsOfDirectory(atPath: SyncEngine.disconnectedFolder.path)) ?? []).filter { !$0.hasPrefix(".") })
+    }
+
+    /// When a code last paired this Mac with another (either way): its first files are on their way.
+    private(set) var lastPaired: Date?
+    /// This Mac typed the other's code (rather than showing its own).
+    private(set) var pairedByTyping = false
+    @ObservationIgnored private var typingCode = false
+
+    /// Stops syncing with a paired Mac; both keep everything up to now.
+    func disconnectMac(_ id: String) {
+        link?.disconnect(id)
+    }
+
     /// The code this Mac shows while another types it.
     private(set) var pairingCode: String?
     /// The user's other Macs syncing with this one, and when each last wrote.
@@ -1241,9 +1266,31 @@ final class AppModel {
     }
 
     /// `--snapshot … --page sync`: a code and another Mac found.
-    func demoSync() {
+    func demoSync(found: Bool = true, running: Bool = false, look: String = "") {
         pairingCode = "482913"
-        syncPeers = [SyncPeer(id: "demo", name: "Mac Studio", seen: Date())]
+        let studio = SyncPeer(id: "demo", name: "ECM Mac Studio", seen: look == "offline" ? Date().addingTimeInterval(-7200) : Date())
+        syncPeers = !found ? [] : look == "two"
+            ? [studio, SyncPeer(id: "demo2", name: "Matias’ MacBook Air", seen: Date().addingTimeInterval(-1800))] : [studio]
+        if look == "busy" { syncBusy = ["demo"] }
+        syncSetUp = running
+    }
+
+    /// Paired Macs something is going to or coming from right now.
+    private(set) var syncBusy: Set<String> = []
+    @ObservationIgnored private var busySince: [String: Date] = [:]
+
+    /// Shown for at least a moment, so a quick transfer still reads as one.
+    private func syncActivity(_ id: String, _ on: Bool) {
+        if on {
+            busySince[id] = Date()
+            syncBusy.insert(id)
+        } else {
+            let shown = Date().timeIntervalSince(busySince[id] ?? .distantPast)
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, 1.5 - shown)) { [weak self] in
+                guard let self, Date().timeIntervalSince(self.busySince[id] ?? .distantPast) >= 1.5 else { return }
+                self.syncBusy.remove(id)
+            }
+        }
     }
 
     /// Shows a code for another Mac to type (three minutes).
@@ -1264,25 +1311,11 @@ final class AppModel {
     /// Types another Mac's code.
     func pair(code: String, done: @escaping (Result<LinkedMac, LocalLink.PairError>) -> Void) {
         guard let link else { done(.failure(.notFound)); return }
+        typingCode = true
         link.pair(code: code) { [weak self] result in
-            if let self { self.linkedMacs = link.linked }
+            if let self { self.linkedMacs = link.linked; self.typingCode = false }
             done(result)
         }
-    }
-
-    /// Stops syncing with a Mac paired with a code, and forgets what came from it.
-    func forgetLinkedMac(_ id: String) {
-        if let link { link.forget(id) } else {
-            var saved = LocalLink.savedLinks()
-            saved.removeAll { $0.id == id }
-            UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: LocalLink.linkedKey)
-            try? FileManager.default.removeItem(at: SyncEngine.inboxFolder.appendingPathComponent(id, isDirectory: true))
-        }
-        linkedMacs = LocalLink.savedLinks()
-        try? store.forgetRemoteMinutes(machine: id)
-        syncPeers.removeAll { $0.id == id }
-        firstListeningLoaded = false
-        reloadStats()
     }
 
     /// Every Mac starts from this one's settings, devices and calibration.
@@ -1306,15 +1339,25 @@ final class AppModel {
         applyEarlierListening()
         // Through iCloud Drive when it's on; paired Macs' files come over the network either way.
         let engine = SyncEngine(store: store, folder: SyncEngine.isAvailable ? SyncEngine.defaultFolder : SyncEngine.localFolder,
-                                extraFolders: [SyncEngine.inboxFolder])
+                                extraFolders: [SyncEngine.inboxFolder, SyncEngine.disconnectedFolder])
         let link = LocalLink(machine: engine.machine, name: engine.name, outbox: engine.ownFolder, inbox: SyncEngine.inboxFolder)
         link.onReceived = { [weak engine] in engine?.sync() }
         link.onLinked = { [weak self, weak link] _ in
             guard let self, let link else { return }
             self.linkedMacs = link.linked
+            self.disconnectedMacs = Self.readDisconnected()
             self.pairingCode = nil
+            self.lastPaired = Date()
+            self.pairedByTyping = self.typingCode
         }
         link.onCodeGone = { [weak self] in self?.pairingCode = nil }
+        link.onActivity = { [weak self] id, on in self?.syncActivity(id, on) }
+        link.onDisconnected = { [weak self, weak link, weak engine] _ in
+            guard let self, let link else { return }
+            self.linkedMacs = link.linked
+            self.disconnectedMacs = Self.readDisconnected()
+            engine?.sync()
+        }
         engine.onSynced = { [weak link] in link?.push() }
         engine.waiting = !syncSetUp
         self.link = link

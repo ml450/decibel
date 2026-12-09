@@ -37,6 +37,8 @@ final class LocalLink {
     let defaults: UserDefaults
     let advertise: Bool
     let relay: RelayBoxes?
+    /// Where a disconnected Mac's files are kept.
+    let frozenFolder: URL
 
     /// New files from a paired Mac are in the inbox.
     var onReceived: (() -> Void)?
@@ -44,6 +46,12 @@ final class LocalLink {
     var onLinked: ((LinkedMac) -> Void)?
     /// The code on screen stopped working (too many wrong tries).
     var onCodeGone: (() -> Void)?
+    /// A paired Mac was disconnected (here, or it disconnected from this one).
+    var onDisconnected: ((String) -> Void)?
+    /// Listening, settings or devices going to or coming from a paired Mac (not just its "still here").
+    var onActivity: ((String, Bool) -> Void)?
+
+    private static func isNews(_ name: String) -> Bool { name != SyncEngine.aliveFile && name != byeFile }
 
     private(set) var linked: [LinkedMac]
     /// The code on screen, while one is.
@@ -61,7 +69,7 @@ final class LocalLink {
     private(set) var port: UInt16?
 
     init(machine: String, name: String, outbox: URL, inbox: URL, defaults: UserDefaults = .standard, advertise: Bool = true,
-         relay: RelayBoxes? = LocalLink.defaultRelay()) {
+         relay: RelayBoxes? = LocalLink.defaultRelay(), frozenFolder: URL = SyncEngine.disconnectedFolder) {
         self.machine = machine
         self.name = name
         self.outbox = outbox
@@ -69,6 +77,7 @@ final class LocalLink {
         self.defaults = defaults
         self.advertise = advertise
         self.relay = relay
+        self.frozenFolder = frozenFolder
         linked = (defaults.data(forKey: Self.linkedKey)).flatMap { try? JSONDecoder().decode([LinkedMac].self, from: $0) } ?? []
     }
 
@@ -231,6 +240,8 @@ final class LocalLink {
     }
 
     private func link(_ mac: LinkedMac) {
+        // Paired again after a disconnect: fresh files come, the frozen ones go.
+        try? FileManager.default.removeItem(at: frozenFolder.appendingPathComponent(mac.id, isDirectory: true))
         linked.removeAll { $0.id == mac.id }
         linked.append(mac)
         save()
@@ -239,9 +250,44 @@ final class LocalLink {
         relaySent[mac.id] = nil
         onLinked?(mac)
         push()
-        // It sends its files about now too.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pull() }
+        // It sends its files about now too: look often for a minute.
+        for delay in stride(from: 3.0, through: 60, by: 3) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.pull() }
+        }
     }
+
+    /// Stops syncing with a paired Mac: each keeps what it has so far. `tell`: let it know, so it stops too.
+    func disconnect(_ id: String, tell: Bool = true) {
+        guard let mac = linked.first(where: { $0.id == id }) else { return }
+        if tell, let key = mac.symmetricKey {
+            let bye = [Self.byeFile: Data("{}".utf8).base64EncodedString()]
+            if let endpoint = nearby[id], let plain = try? JSONEncoder().encode(bye),
+               let box = try? ChaChaPoly.seal(plain, using: key).combined {
+                let connection = NWConnection(to: endpoint, using: .tcp)
+                connection.start(queue: .main)
+                send(Message(kind: "files", machine: machine, box: box.base64EncodedString()), on: connection) { _ in connection.cancel() }
+            }
+            if let relay, let list = try? JSONEncoder().encode([Self.byeFile: Date().timeIntervalSince1970]),
+               let box = Self.seal(list, key) {
+                let index = Self.fileBox(key, machine, "index")
+                Task { try? await relay.put(index, box, ttl: Self.fileLife) }
+            }
+        }
+        linked.removeAll { $0.id == id }
+        save()
+        relaySent[id] = nil
+        relayGot[id] = nil
+        relayIndexTag[id] = nil
+        // What it sent stays where the sync engine still reads it, frozen.
+        let fm = FileManager.default
+        let frozen = frozenFolder.appendingPathComponent(id, isDirectory: true)
+        try? fm.createDirectory(at: frozenFolder, withIntermediateDirectories: true)
+        try? fm.removeItem(at: frozen)
+        try? fm.moveItem(at: inbox.appendingPathComponent(id, isDirectory: true), to: frozen)
+        onDisconnected?(id)
+    }
+
+    static let byeFile = "bye.json"
 
     func forget(_ id: String) {
         if let mac = linked.first(where: { $0.id == id }), let relay, let key = mac.symmetricKey {
@@ -337,6 +383,14 @@ final class LocalLink {
               let files = try? JSONDecoder().decode([String: String].self, from: plain) else { return }
         let folder = inbox.appendingPathComponent(mac.id, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if files[Self.byeFile] != nil {
+            disconnect(mac.id, tell: false)
+            return
+        }
+        if files.keys.contains(where: Self.isNews) {
+            onActivity?(mac.id, true)
+            onActivity?(mac.id, false)
+        }
         for (name, base64) in files {
             // Only plain file names: nothing outside its folder.
             guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json"),
@@ -461,6 +515,9 @@ final class LocalLink {
         relayPushing = true
         Task { [weak self] in
             for job in jobs {
+                let news = job.dates.keys.contains(where: Self.isNews)
+                if news { self?.onActivity?(job.mac, true) }
+                defer { if news { self?.onActivity?(job.mac, false) } }
                 do {
                     for (id, box) in job.uploads { try await relay.put(id, box, ttl: Self.fileLife) }
                     try await relay.put(job.index.0, job.index.1, ttl: Self.fileLife)
@@ -490,8 +547,15 @@ final class LocalLink {
                       case .data(let data, let tag)? = try? await relay.get(Self.fileBox(key, mac.id, "index"), etag: self.relayIndexTag[mac.id]),
                       let list = Self.open(data, key), let index = try? JSONDecoder().decode([String: Double].self, from: list)
                 else { continue }
+                if index[Self.byeFile] != nil {
+                    if self.linked.contains(where: { $0.id == mac.id }) { self.disconnect(mac.id, tell: false); any = true }
+                    continue
+                }
                 let folder = self.inbox.appendingPathComponent(mac.id, isDirectory: true)
                 var complete = true
+                let news = index.contains { self.relayGot[mac.id]?[$0.key] != $0.value && Self.isNews($0.key) }
+                if news { self.onActivity?(mac.id, true) }
+                defer { if news { self.onActivity?(mac.id, false) } }
                 for (name, date) in index where self.relayGot[mac.id]?[name] != date {
                     guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".json") else { continue }
                     guard case .data(let box, _)? = try? await relay.get(Self.fileBox(key, mac.id, "file|\(name)"), etag: nil),
