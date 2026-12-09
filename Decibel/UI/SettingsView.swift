@@ -517,7 +517,7 @@ private struct SyncRow: View {
             HStack {
                 Text(L("Sync")).font(.system(size: 13))
                 Spacer()
-                Text(!model.syncEnabled ? L("Off") : count == 0 ? L("On") : count == 1 ? L("1 Mac") : L("%lld Macs", count))
+                Text(!model.syncEnabled || count == 0 ? L("Off") : count == 1 ? L("1 Mac") : L("%lld Macs", count))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(hovering ? .primary : .secondary)
