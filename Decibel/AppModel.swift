@@ -1400,6 +1400,7 @@ final class AppModel {
                 UserDefaults.standard.set(false, forKey: "syncSetUp")
                 engine?.startedFrom = nil
                 engine?.waiting = true
+                engine?.sync()   // its old state goes now, before a Mac is paired again
             }
         }
         engine.onSynced = { [weak link] in link?.push() }

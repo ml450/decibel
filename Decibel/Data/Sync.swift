@@ -172,7 +172,12 @@ final class SyncEngine {
         do {
             try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
             if waiting {
-                // Only this Mac's name, so the others (also waiting, perhaps) find it.
+                // Only this Mac's name, so the others (also waiting, perhaps) find it. Not its state from an
+                // earlier time syncing: the others would take it as started, and follow it without asking.
+                if FileManager.default.fileExists(atPath: own.appendingPathComponent("state.json").path) {
+                    try? FileManager.default.removeItem(at: own.appendingPathComponent("state.json"))
+                    writtenRevision = -1
+                }
                 try writeHello()
                 try writeAlive()
                 try readOthers()

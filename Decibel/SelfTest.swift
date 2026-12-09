@@ -358,6 +358,16 @@ enum SelfTest {
                       heard[ea.machine]?.settingsFrom == ea.machine, "\(heard.count)")
                 ec.onPeerStarted = nil
                 ea.startedFrom = nil
+                // A starts over (waiting again): its old state goes, so a waiting Mac no longer takes it as started.
+                ea.waiting = true
+                ea.sync()
+                heard = [:]
+                ec.onPeerStarted = { mac, start in heard[mac] = start ?? SyncStart(settingsFrom: "", earlier: "") }
+                ec.sync()
+                check("sync: starting over, a Mac's old state doesn't count as started", heard[ea.machine] == nil, "\(heard.keys.count)")
+                ec.onPeerStarted = nil
+                ea.waiting = false
+                ea.sync()
                 // Two Macs both just turned on (nothing picked on either): they still find each other.
                 let lonely = root.appendingPathComponent("waiting")
                 let dw = UserDefaults(suiteName: suites[0] + "w")!
