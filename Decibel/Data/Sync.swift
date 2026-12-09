@@ -62,6 +62,15 @@ struct SyncState: Codable {
     var devices: [SyncDevice]
     var history: [SyncEntry]
     var deletions: [String: Double]
+    /// What the Mac that started syncing picked: the others follow it rather than asking again.
+    var start: SyncStart? = nil
+}
+
+/// Picked on one Mac when syncing starts: whose settings (a machine), and whose earlier listening
+/// (`AppModel.earlierListening`, "" = every Mac's).
+struct SyncStart: Codable, Equatable {
+    var settingsFrom: String
+    var earlier: String
 }
 
 /// Keeps Decibel alike on the user's Macs through a "Decibel" folder in iCloud Drive. Each Mac writes only
@@ -115,6 +124,17 @@ final class SyncEngine {
     var onData: (() -> Void)?
     /// The other Macs syncing here, whenever they're looked at.
     var onPeers: (([SyncPeer]) -> Void)?
+    /// While waiting: a Mac (paired, or on iCloud) that already syncs, and what it started from.
+    var onPeerStarted: ((String, SyncStart?) -> Void)?
+    /// What syncing here started from, told to the others in this Mac's state.
+    var startedFrom: SyncStart? {
+        get { defaults.data(forKey: Self.startKey).flatMap { try? JSONDecoder().decode(SyncStart.self, from: $0) } }
+        set {
+            defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.startKey)
+            writtenRevision = -1
+        }
+    }
+    static let startKey = "syncStart"
     private var peerNames: [String: String] = [:]
 
     private var timer: Timer?
@@ -229,7 +249,7 @@ final class SyncEngine {
         if settingsChanged || store.revision != writtenRevision {
             let state = SyncState(machine: machine, name: name, since: since, settings: try store.syncSettings(),
                                   devices: try store.syncDevices(), history: try store.syncHistory(),
-                                  deletions: try store.deletions())
+                                  deletions: try store.deletions(), start: startedFrom)
             try write(JSONEncoder.stable.encode(state), to: "state.json")
             writtenRevision = store.revision
         }
@@ -303,6 +323,8 @@ final class SyncEngine {
                     // Only who's there; everything is read for real once syncing starts.
                     if name == "state.json", let state = try? JSONDecoder().decode(SyncState.self, from: data) {
                         peerNames[state.machine] = state.name
+                        // Not a Mac disconnected from: its old files say nothing about now.
+                        if !mac.path.hasPrefix(Self.disconnectedFolder.path) { onPeerStarted?(state.machine, state.start) }
                     }
                     continue
                 }

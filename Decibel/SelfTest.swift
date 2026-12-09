@@ -348,6 +348,16 @@ enum SelfTest {
                 check("sync: waiting finds the others, takes nothing",
                       seenByC.count == 2 && dc.string(forKey: "accent") == "orange" && cHeard == 0,
                       "\(seenByC.count) Macs, \(dc.string(forKey: "accent") ?? "none")")
+                // A says what it started from: waiting C hears it, to follow instead of asking.
+                ea.startedFrom = SyncStart(settingsFrom: ea.machine, earlier: "")
+                ea.sync()
+                var heard: [String: SyncStart] = [:]
+                ec.onPeerStarted = { mac, start in if let start { heard[mac] = start } }
+                ec.sync()
+                check("sync: a waiting Mac hears what another started from",
+                      heard[ea.machine]?.settingsFrom == ea.machine, "\(heard.count)")
+                ec.onPeerStarted = nil
+                ea.startedFrom = nil
                 // Two Macs both just turned on (nothing picked on either): they still find each other.
                 let lonely = root.appendingPathComponent("waiting")
                 let dw = UserDefaults(suiteName: suites[0] + "w")!

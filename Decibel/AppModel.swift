@@ -1183,6 +1183,26 @@ final class AppModel {
         flush()
         if let mac { sync.adopt(from: mac) } else { sync.useThisMac() }
         keepEarlierListening(from: earlier)
+        // The others follow this choice instead of asking again.
+        sync.startedFrom = SyncStart(settingsFrom: mac ?? syncMachineID, earlier: earlierListening)
+        sync.sync()
+    }
+
+    /// Waiting here, and another Mac already syncs: start with what was picked there.
+    private func follow(_ leader: String, _ start: SyncStart?) {
+        guard let sync, !syncSetUp else { return }
+        syncSetUp = true
+        UserDefaults.standard.set(true, forKey: "syncSetUp")
+        sync.waiting = false
+        flush()
+        if start?.settingsFrom == syncMachineID { sync.useThisMac() } else { sync.adopt(from: leader) }
+        if let start {
+            earlierListening = start.earlier
+            UserDefaults.standard.set(earlierListening, forKey: "syncEarlierListening")
+            applyEarlierListening()
+        }
+        sync.startedFrom = start ?? SyncStart(settingsFrom: leader, earlier: earlierListening)
+        sync.sync()
     }
 
     /// Turned off: as if it had never been on. This Mac's files leave iCloud (the others drop its listening),
@@ -1196,7 +1216,7 @@ final class AppModel {
         try? fm.removeItem(at: SyncEngine.disconnectedFolder)
         disconnectedMacs = []
         let d = UserDefaults.standard
-        for key in [LocalLink.linkedKey, "syncSetUp", "syncSince", "syncAdoptFrom"] { d.removeObject(forKey: key) }
+        for key in [LocalLink.linkedKey, "syncSetUp", "syncSince", "syncAdoptFrom", SyncEngine.startKey] { d.removeObject(forKey: key) }
         linkedMacs = []
         syncSetUp = false
         earlierListening = ""
@@ -1378,6 +1398,7 @@ final class AppModel {
                self.syncPeers.allSatisfy({ self.disconnectedMacs.contains($0.id) }) {
                 self.syncSetUp = false
                 UserDefaults.standard.set(false, forKey: "syncSetUp")
+                engine?.startedFrom = nil
                 engine?.waiting = true
             }
         }
@@ -1392,6 +1413,9 @@ final class AppModel {
         link.start()
         engine.onSettings = { [weak self] keys in self?.takeSyncedSettings(keys) }
         engine.onData = { [weak self] in self?.takeSyncedData() }
+        engine.onPeerStarted = { [weak self] leader, start in
+            DispatchQueue.main.async { self?.follow(leader, start) }
+        }
         engine.onPeers = { [weak self] peers in
             guard let self, peers != self.syncPeers else { return }
             self.syncPeers = peers
