@@ -18,6 +18,8 @@ struct SyncPage: View {
     @State private var nudge = false
     @State private var phase = Phase.idle
     @State private var rightClicks = RightClickWatcher()
+    /// The Mac row swiped open, if any.
+    @State private var openRow: String?
 
     private enum Phase { case idle, syncing, done }
 
@@ -308,7 +310,21 @@ struct SyncPage: View {
                 }
             } else { rightClicks.stop() }
         }
+        // As on the other pages: swipe right to disconnect (or connect again), left to remove.
+        .modifier(Swipeable(
+            id: peer.id, open: $openRow,
+            leading: SwipeButton(title: connected ? L("Disconnect") : L("Connect"),
+                                 symbol: connected ? "wifi.slash" : "wifi", color: nil) {
+                withAnimation(.smooth(duration: 0.3)) { model.setMacConnected(peer.id, !connected) }
+            },
+            trailing: SwipeButton(title: L("Remove"), symbol: "trash.fill", color: nil) { remove(peer) },
+            enabled: paired,
+            bleed: 9,
+            snapshotOpen: Self.demoLook == "swipeleft" ? -1 : Self.demoLook == "swiperight" ? 1 : 0))
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: connected ? L("Disconnect") : L("Connect")) {
+            if paired { model.setMacConnected(peer.id, !connected) }
+        }
         .accessibilityAction(named: L("Remove")) { if paired { remove(peer) } }
     }
 

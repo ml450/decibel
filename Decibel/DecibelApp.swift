@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if args.contains("--page"), args.contains("sync") {
                 model.page = .sync
                 // `--page sync pair`: no other Mac yet, just the codes.
-                let looks = ["here", "there", "picked", "syncing", "done", "offline", "busy", "two", "paused"]
+                let looks = ["here", "there", "picked", "syncing", "done", "offline", "busy", "two", "paused", "swipeleft", "swiperight"]
                 let look = looks.first { args.contains($0) } ?? ""
                 SyncPage.demoLook = look
                 model.demoSync(found: !args.contains("pair") && look != "here" && look != "there",
